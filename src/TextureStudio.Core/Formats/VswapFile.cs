@@ -34,7 +34,7 @@ public sealed class VswapFile
         SoundStart = ReadU16(4);
         if (ChunkCount is < 0 or > 1400 || SpriteStart > SoundStart || SoundStart > ChunkCount)
         {
-            throw new InvalidDataException("Invalid VSWAP header — is this a VSWAP.BS6/VSWAP.VSI file?");
+            throw new InvalidDataException("Invalid VSWAP header, is this a VSWAP.BS6/VSWAP.VSI file?");
         }
         var dataStart = 6 + ChunkCount * 4 + ChunkCount * 2;
         if (dataStart > bytes.Length)

@@ -137,13 +137,30 @@ window.studioInterop = {
   // would just re-run the old version.
   async applyUpdate() {
     const registration = this._swRegistration;
-    if (!registration || !registration.waiting) {
-      location.reload();
+    if (registration && registration.waiting) {
+      navigator.serviceWorker.addEventListener(
+        "controllerchange", () => location.reload(), { once: true });
+      registration.waiting.postMessage({ type: "SKIP_WAITING" });
       return;
     }
-    navigator.serviceWorker.addEventListener(
-      "controllerchange", () => location.reload(), { once: true });
-    registration.waiting.postMessage({ type: "SKIP_WAITING" });
+    // No waiting worker, so nothing is going to swap the responses out from under us and a
+    // plain reload re-serves whatever the HTTP cache already holds — which is how a stale
+    // stylesheet survives a reload. Re-fetch the document and its same-origin assets with
+    // cache: "reload", which bypasses the cache on the way out and overwrites the entries on
+    // the way back in, so the reload that follows reads fresh copies.
+    await this._refillHttpCache();
+    location.reload();
+  },
+
+  async _refillHttpCache() {
+    const urls = new Set([location.pathname]);
+    for (const el of document.querySelectorAll("link[rel=stylesheet][href], script[src]")) {
+      const raw = el.getAttribute("href") || el.getAttribute("src");
+      const url = new URL(raw, location.href);
+      if (url.origin === location.origin) urls.add(url.pathname + url.search);
+    }
+    await Promise.all([...urls].map(u =>
+      fetch(u, { cache: "reload" }).catch(() => {})));
   },
 
   // ---- Window controls overlay ----

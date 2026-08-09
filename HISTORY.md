@@ -421,3 +421,44 @@ It was not the detection code — that was wired correctly all along.
     worker that installs fine and is then superseded also ends up `redundant`, so
     the check now requires reaching redundant *without* ever having been installed.
     A diagnostic that cries wolf is worse than the silence it replaced.
+
+## 2026-08-10: Settle a Design System, and Move Progress Out of the Banner
+
+- **Tokenised the whole surface.** Every colour now comes from `:root` with a
+  light and a dark entry: surfaces, ink, control states, fields, and three
+  semantic colours (CTA, destructive, warning). Before this, dark mode was a
+  handful of overrides and most of the newer UI carried light-theme literals.
+- **Split `--cta` from `--accent`.** They had been one value, which is why the
+  dark Generate button looked washed out: white text on `#4f9dde` is 2.9:1, below
+  even the large-text floor. A link wants a *light* blue to read as text on dark;
+  a filled button wants a *deep* one to carry white. Two roles, two tokens.
+- **Corners are `border-radius` + `corner-shape: superellipse(1.6)`.** Learned the
+  hard way that a border follows `corner-shape` but a box-shadow's spread does
+  not — an active ring drawn with `box-shadow: 0 0 0 1.5px` renders as a rounded
+  rect around a squircle fill. Rings are transparent borders, coloured on state.
+- **Settings became cards.** Each group is a heading outside a filled, bordered
+  squircle card whose rows are divided by hairlines; label left, control right.
+  A row is any child that is not a `.hint`, since a hint is the description
+  belonging to the row above it.
+- **One job card, two hosts.** `JobsPanel` and `JobToasts` had separate markup for
+  the same object and drifted apart the moment either was restyled. Both now
+  render `JobCard`; the toast adds only float and animation. Tabs took the same
+  treatment as miniatures, sharing the status palette through `--job-ink`.
+- **Errors are the only ad-hoc banner.** `SetStatus` used to write two things: a
+  `Status` property read by nothing, and a `Banner` filtered by a category that
+  74 of 84 call sites never passed — so the category was guessed from the message
+  wording, priority-ordered, with "workspace" (a word half the app's messages use)
+  tested before "generation". That is why what appeared felt random, and why the
+  notification toggles never matched it. `ClassifyStatus` is gone. Progress now
+  reports where the user is waiting: an overlay for a workspace load, an inline
+  bar with a cancel for packing, job cards for generation.
+- **Locked the edition once tiles are curated.** It keys the engine reference
+  table every tile is named from and picks the pack's asset directory, so changing
+  it after the fact re-labels curated work and re-targets the output. It stays
+  editable while the workspace is empty, because detection can be wrong and
+  correcting it costs nothing until something is indexed against it.
+- **Dev server runs `dotnet watch`.** The old `dotnet run` meant every Razor change
+  needed a manual restart. The trap that replaced it: running `dotnet build`
+  alongside watch re-fingerprints the framework assets underneath the live server
+  and the app stops booting. Separately, the Update button now refills the HTTP
+  cache before reloading, because a plain reload re-serves stale CSS and JS.

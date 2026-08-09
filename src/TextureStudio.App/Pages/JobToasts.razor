@@ -8,62 +8,12 @@
 <div class="job-toasts">
     @foreach (var card in _cards)
     {
-        var job = card.Job;
-        <div class="job-toast @(card.Closing ? "closing" : "")"
-             role="button" @onclick="() => OpenJob(job)">
-            @if (job.State is JobState.AwaitingReview or JobState.Failed)
-            {
-                <button class="toast-dismiss close-btn" title="dismiss"
-                        @onclick:stopPropagation @onclick="() => Dismiss(job)"><IconDismiss Size="11" /></button>
-            }
-            <div class="job-line">
-                <strong>@job.Group.Name <span class="tab-num">#@job.Number</span></strong>
-                <span class="job-kind">@job.KindLabel</span>
-                @if (job.VariantLabel is not null)
-                {
-                    <span class="job-kind">@job.VariantLabel</span>
-                }
-            </div>
-            <div class="job-line">
-                <span class="job-state">
-                    @if (job.CancelRequested && job.State is JobState.Queued or JobState.Running)
-                    {
-                        <FluentProgressRing Style="width:14px;height:14px" />
-                        <text> Cancelling…</text>
-                    }
-                    else
-                    {
-                        @switch (job.State)
-                        {
-                            case JobState.Queued:
-                                <FluentProgressRing Style="width:14px;height:14px" />
-                                <text> @(job.Countdown > 0 ? $"Starting in {job.Countdown}s…" : "Queued…")</text>
-                                break;
-                            case JobState.Running:
-                                <FluentProgressRing Style="width:14px;height:14px" />
-                                <text> Running</text>
-                                break;
-                            case JobState.AwaitingReview:
-                                <text>⏸ Ready for Review</text>
-                                break;
-                            case JobState.Failed:
-                                <text>✕ Failed</text>
-                                break;
-                            case JobState.Cancelled:
-                                <text>⊘ Cancelled</text>
-                                break;
-                        }
-                    }
-                </span>
-                @if (!job.CancelRequested && job.State is JobState.Queued or JobState.Running)
-                {
-                    <button class="toast-cancel" title="stop this run"
-                            @onclick:stopPropagation @onclick="() => State.CancelJob(job)">
-                        Cancel
-                    </button>
-                }
-            </div>
-        </div>
+        <JobCard Job="card.Job"
+                 ExtraClass="@("job-toast" + (card.Closing ? " closing" : ""))"
+                 Dismissable="@(card.Job.State is JobState.AwaitingReview or JobState.Failed)"
+                 DismissTitle="dismiss"
+                 OnDismiss="Dismiss"
+                 OnSelect="() => OpenJob(card.Job)" />
     }
 </div>
 

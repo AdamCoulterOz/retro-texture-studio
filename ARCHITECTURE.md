@@ -521,8 +521,8 @@ where it goes, **which tile's redraw supplies its pixels** (not always the tile
 the file is for — a derived dark is made from its light source's art) and what
 transform to apply. Planning is pure, so the same plan drives both callers:
 
-- **In the app** — the *Pack* button in the title bar writes
-  `<workspace>/pack/…` straight through the workspace handle, reading redraws
+- **In the app** — the *Pack* button in the Game drawer, under "Installing a
+  pack", writes `<workspace>/pack/…` straight through the workspace handle, reading redraws
   from memory and encoding each PNG in the browser. Each encode is an interop
   round trip, which yields on its own, so the UI stays responsive; the status
   line is throttled to every 25 files.
@@ -544,15 +544,27 @@ spelled-out commands, which differ per platform and go stale here.
 
 ## UI composition
 
-- **Shell** (`Home.razor`) — topbar (brand, game chip, source/redraw segmented
-  toggle, Pack button, Settings menu), collapsible Items sidebar, optional Properties column,
-  main pane, statusbar (workspace split button, busy ring, Jobs button with
-  status pills), and the drawer host (Game / Model API / Style / Generation /
-  Application). The game chip shows the workspace's game and edition and opens
-  the Game drawer.
+- **Shell** (`Home.razor`) — topbar (update pill, Preview toggle, Settings cog),
+  collapsible Items sidebar, optional Properties column, main pane, statusbar
+  (game chip, workspace split button, busy ring, Jobs button with status pills),
+  and the drawer host (Game / Model API / Style / Generation / Application). The
+  game chip shows the workspace's game and edition and opens the Game drawer.
+- **Job card** (`JobCard.razor`) — one job, drawn one way. Both the jobs list
+  (`JobsPanel`) and the bottom-right toasts (`JobToasts`) render this component,
+  so a job looks identical floating above the Jobs button and settled in the list.
+  Three columns: status glyph, group + run number + status text, one action
+  (Cancel while running, dismiss once finished). The hosts differ only in what
+  dismiss means, passed as a parameter.
 - **Main pane** (`GroupPane.razor`) — a tab strip whose first tab is always the
   group grid; each opened job gets a closable tab, fully decoupled from the group
-  selection. Notification banners render at the top of this pane.
+  selection. The tab strip is the pane's title bar, aligned with the sidebar's
+  section header; with no tabs open the group toolbar takes that role instead
+  (`.pane-header.as-title-bar`). Error banners render at the top of this pane.
+- **Progress reporting** — progress belongs where the user is waiting for it, not
+  in a banner: a blocking overlay for a workspace load (`StudioState.LoadingStep`),
+  an inline bar with a cancel in the Pack row (`PackProgress` / `CancelPack`), and
+  job cards for generation. `SetStatus` only raises a banner for errors; there is
+  no message-text classification any more.
 - **Group grid (platter)** — absolutely positioned from the layout manifest, so it
   is a true miniature of the sheet that will be sent. Joined runs render as a
   single flex strip; ghost cells show the remaining capacity.

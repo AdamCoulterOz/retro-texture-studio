@@ -12,40 +12,50 @@
 <PageTitle>Retro Texture Studio</PageTitle>
 
 <div class="topbar">
-    @if (Updates.UpdateAvailable)
+    @if (Updates.ShouldPrompt)
     {
-        <button class="update-btn" title="reload into the newly published version"
-                @onclick="Updates.ApplyAsync">Update</button>
+        <span class="update-offer">
+            <button class="update-btn" title="reload into the newly published version"
+                    @onclick="Updates.ApplyAsync">Update</button>
+            <button class="update-dismiss nested-close" title="keep running this version"
+                    @onclick="Updates.Dismiss"><IconDismiss /></button>
+        </span>
     }
-    <div class="seg view-seg" title="which art the item grid and platter display">
-        <button class="seg-btn @(!State.ShowRedraw ? "active" : "")" title="show source art"
-                @onclick="() => SetShowRedraw(false)">
-            <span class="seg-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 3.00031C15.6569 3.00031 17 4.34345 17 6.00031V14.0003C16.9998 15.657 15.6568 17.0003 14 17.0003H6C4.34324 17.0003 3.00015 15.657 3 14.0003V11.0003H4V14.0003C4.00005 14.3728 4.10188 14.7222 4.2793 15.0208L8.94824 10.4319C9.53183 9.85851 10.4682 9.85851 11.0518 10.4319L15.7207 15.0208C15.8981 14.7222 15.9999 14.3728 16 14.0003V6.00031C16 4.89574 15.1046 4.00031 14 4.00031H10.8926L10.9121 3.92706C10.9955 3.61577 11.0145 3.30229 10.9805 3.00031H14ZM10.3506 11.1458C10.1561 10.9547 9.84394 10.9547 9.64941 11.1458L4.98828 15.7259C5.28506 15.9002 5.63091 16.0003 6 16.0003H14C14.3691 16.0003 14.7149 15.9002 15.0117 15.7259L10.3506 11.1458ZM5.5 3.00031C6.32843 3.00031 7 3.67188 7 4.50031V8.50031C6.99985 9.3286 6.32833 10.0003 5.5 10.0003H2.5C1.67167 10.0003 1.00015 9.3286 1 8.50031V4.50031C1 3.67188 1.67157 3.00031 2.5 3.00031H5.5ZM12.5 6.00031C13.3284 6.00031 14 6.67188 14 7.50031C13.9998 8.3286 13.3283 9.00031 12.5 9.00031C11.6717 9.00031 11.0002 8.3286 11 7.50031C11 6.67188 11.6716 6.00031 12.5 6.00031ZM4.18652 2.00031C4.44553 1.27046 5.22539 0.850353 5.98633 1.05402L8.88477 1.83038C9.68482 2.0449 10.1597 2.86816 9.94531 3.66827L8.91016 7.53156C8.78081 8.01394 8.4293 8.37619 7.99609 8.5423C7.99632 8.52841 7.99899 8.51425 7.99902 8.50031V4.50031C7.99902 4.02509 7.86557 3.58117 7.63379 3.20343C7.19508 2.48277 6.40433 2.0004 5.49902 2.00031H4.18652ZM12.5 7.00031C12.2239 7.00031 12 7.22416 12 7.50031C12.0002 7.77632 12.224 8.00031 12.5 8.00031C12.776 8.00031 12.9998 7.77632 13 7.50031C13 7.22416 12.7761 7.00031 12.5 7.00031Z" fill="currentColor"/></svg></span>
-        </button>
-        <button class="seg-btn @(State.ShowRedraw ? "active" : "")" title="show redrawn art"
-                @onclick="() => SetShowRedraw(true)">
-            <span class="seg-icon"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.12226 0.282251L4.77398 1.35305C4.66568 1.67859 4.48288 1.97441 4.24012 2.21699C3.99735 2.45957 3.70131 2.64223 3.37552 2.75044L2.3039 3.09845L2.28247 3.10381C2.19987 3.13292 2.12835 3.18692 2.07776 3.25836C2.02717 3.3298 2 3.41516 2 3.50268C2 3.5902 2.02717 3.67556 2.07776 3.747C2.12835 3.81844 2.19987 3.87244 2.28247 3.90155L3.35409 4.24956C3.67988 4.35778 3.97592 4.54044 4.21869 4.78302C4.46145 5.0256 4.64425 5.32141 4.75255 5.64696L5.10082 6.71775C5.12996 6.80029 5.184 6.87175 5.2555 6.92231C5.32699 6.97286 5.41242 7.00001 5.5 7.00001C5.58758 7.00001 5.67301 6.97286 5.7445 6.92231C5.75156 6.91732 5.75843 6.91213 5.76514 6.90675C5.82641 6.85755 5.87291 6.79215 5.89918 6.71775L6.24745 5.64696C6.26617 5.59014 6.28716 5.53422 6.31034 5.47932C6.42037 5.21872 6.57977 4.98116 6.78032 4.77999C6.81846 4.74173 6.85792 4.70496 6.89861 4.66973C7.11698 4.48064 7.37081 4.33588 7.64592 4.24421L8.71753 3.8962C8.80013 3.86708 8.87165 3.81308 8.92224 3.74164C8.97283 3.6702 9 3.58484 9 3.49733C9 3.40981 8.97283 3.32445 8.92224 3.25301C8.87165 3.18157 8.80013 3.12757 8.71753 3.09845L7.64592 2.75044C7.32409 2.63941 7.03232 2.45549 6.79344 2.21307C6.55456 1.97065 6.37503 1.67631 6.26889 1.35305L5.92061 0.282251C5.89147 0.19972 5.83743 0.128252 5.76594 0.0776997C5.69444 0.0271473 5.60902 0 5.52143 0C5.43385 0 5.34842 0.0271473 5.27693 0.0776997C5.20543 0.128252 5.15139 0.19972 5.12226 0.282251ZM0.217072 8.21319L0.982513 7.96461C1.21522 7.88731 1.42668 7.75684 1.60008 7.58357C1.77349 7.4103 1.90406 7.199 1.98141 6.96647L2.23018 6.20161C2.25099 6.14266 2.2896 6.09161 2.34066 6.05551C2.39173 6.0194 2.45275 6.00001 2.51531 6.00001C2.57787 6.00001 2.63889 6.0194 2.68996 6.05551C2.74102 6.09161 2.77962 6.14266 2.80044 6.20161L3.0492 6.96647C3.12502 7.19737 3.25325 7.40762 3.42389 7.58077C3.59452 7.75392 3.80292 7.8853 4.0328 7.96461L4.79824 8.21319C4.85723 8.23398 4.90832 8.27255 4.94446 8.32358C4.98059 8.37461 5 8.43558 5 8.4981C5 8.56061 4.98059 8.62158 4.94446 8.67261C4.90832 8.72364 4.85723 8.76221 4.79824 8.78301L4.0328 9.03158C3.79968 9.10926 3.58795 9.24032 3.41452 9.41428C3.24109 9.58824 3.11074 9.80031 3.0339 10.0335L2.78513 10.7984C2.76431 10.8574 2.72571 10.9084 2.67465 10.9445C2.62358 10.9806 2.56256 11 2.5 11C2.43744 11 2.37642 10.9806 2.32535 10.9445C2.27429 10.9084 2.23569 10.8574 2.21487 10.7984L1.9661 10.0335C1.88875 9.80101 1.75818 9.58972 1.58478 9.41645C1.41137 9.24317 1.19991 9.11271 0.967204 9.03541L0.201763 8.78683C0.142767 8.76603 0.0916796 8.72746 0.0555429 8.67643C0.0194063 8.62541 0 8.56443 0 8.50192C0 8.43941 0.0194063 8.37844 0.0555429 8.32741C0.0916796 8.27638 0.142767 8.23781 0.201763 8.21701L0.217072 8.21319ZM3 14V11.9009C3.08531 11.8659 3.16702 11.8221 3.24386 11.7696C3.46406 11.6094 3.6242 11.399 3.72429 11.1486L3.98453 10.3473C3.9894 10.3343 3.99452 10.3213 4 10.3084V14C4 14.3726 4.10191 14.7215 4.27937 15.0201L8.94868 10.432C9.53227 9.85859 10.4677 9.85859 11.0513 10.432L15.7206 15.0201C15.8981 14.7215 16 14.3726 16 14V6C16 4.89543 15.1046 4 14 4H9.9091C9.96903 3.84162 10 3.67231 10 3.49611C10 3.32279 9.97003 3.15614 9.91202 3H14C15.6569 3 17 4.34315 17 6V14C17 15.6569 15.6569 17 14 17H6C4.34315 17 3 15.6569 3 14ZM14 7.5C14 8.32843 13.3284 9 12.5 9C11.6716 9 11 8.32843 11 7.5C11 6.67157 11.6716 6 12.5 6C13.3284 6 14 6.67157 14 7.5ZM13 7.5C13 7.22386 12.7761 7 12.5 7C12.2239 7 12 7.22386 12 7.5C12 7.77614 12.2239 8 12.5 8C12.7761 8 13 7.77614 13 7.5ZM14 16C14.3692 16 14.7149 15.9 15.0118 15.7256L10.3504 11.1453C10.1559 10.9542 9.84409 10.9542 9.64956 11.1453L4.98824 15.7256C5.28505 15.9 5.63085 16 6 16H14Z" fill="currentColor"/></svg></span>
-        </button>
-    </div>
-    <button class="pack-btn" disabled="@(!State.CanPack || State.Busy)"
-            title="@(State.CanPack
-                       ? $"build the {State.Game.Name} pack into {State.Workspace.Name}/{StudioState.PackFolderName}"
-                       : State.Workspace.IsOpen
-                           ? "apply some redraws first"
-                           : "open a workspace first")"
-            @onclick="State.PackAsync">Pack</button>
+    <button class="preview-btn @(State.ShowRedraw ? "active" : "")"
+            title="@(State.ShowRedraw ? "showing redrawn art, click for the original" : "showing the original art, click to preview redraws")"
+            @onclick="() => SetShowRedraw(!State.ShowRedraw)">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.98444 8.62471L2.98346 8.62815C2.91251 8.8948 2.63879 9.05404 2.37202 8.9833C1.94098 8.86907 2.01687 8.37186 2.01687 8.37186L2.03453 8.31047C2.03453 8.31047 2.06063 8.22636 2.08166 8.1653C2.12369 8.04329 2.18795 7.87274 2.27931 7.66977C2.46154 7.26493 2.75443 6.72477 3.19877 6.18295C4.09629 5.08851 5.60509 4 8.00017 4C10.3952 4 11.904 5.08851 12.8016 6.18295C13.2459 6.72477 13.5388 7.26493 13.721 7.66977C13.8124 7.87274 13.8766 8.04329 13.9187 8.1653C13.9397 8.22636 13.9552 8.27541 13.9658 8.31047C13.9711 8.328 13.9752 8.34204 13.9781 8.35236L13.9816 8.365L13.9827 8.36916L13.9832 8.37069L13.9835 8.37186C14.0542 8.63878 13.8952 8.91253 13.6283 8.9833C13.3618 9.05397 13.0885 8.89556 13.0172 8.62937L13.0169 8.62815L13.0159 8.62471L13.0085 8.5997L13.0014 8.57616L12.9898 8.53927L12.9732 8.49095C12.9399 8.39422 12.8866 8.25227 12.8091 8.08023C12.6538 7.73508 12.4041 7.27523 12.0283 6.81706C11.2857 5.9115 10.0445 5 8.00017 5C5.95584 5 4.71464 5.9115 3.97201 6.81706C3.59627 7.27523 3.34655 7.73508 3.19119 8.08023C3.11375 8.25227 3.06047 8.39422 3.02715 8.49095C3.01051 8.53927 2.9989 8.57616 2.99179 8.5997L2.98444 8.62471ZM8.00024 7C6.61953 7 5.50024 8.11929 5.50024 9.5C5.50024 10.8807 6.61953 12 8.00024 12C9.38096 12 10.5002 10.8807 10.5002 9.5C10.5002 8.11929 9.38096 7 8.00024 7ZM6.50024 9.5C6.50024 8.67157 7.17182 8 8.00024 8C8.82867 8 9.50024 8.67157 9.50024 9.5C9.50024 10.3284 8.82867 11 8.00024 11C7.17182 11 6.50024 10.3284 6.50024 9.5Z" fill="currentColor"/></svg>
+        Preview
+    </button>
     <div class="settings-wrap">
-        <button class="@(_settingsOpen || _drawer != Drawer.None ? "active" : "")"
-                @onclick="() => _settingsOpen = !_settingsOpen">Settings <IconChevron Dir="down" Size="14" /></button>
+        <button class="icon-btn @(_settingsOpen || _drawer != Drawer.None ? "active" : "")"
+                title="settings" @onclick="() => _settingsOpen = !_settingsOpen">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.99994 6C6.89537 6 5.99994 6.89543 5.99994 8C5.99994 9.10457 6.89537 10 7.99994 10C9.10451 10 9.99994 9.10457 9.99994 8C9.99994 6.89543 9.10451 6 7.99994 6ZM6.99994 8C6.99994 7.44772 7.44765 7 7.99994 7C8.55222 7 8.99994 7.44772 8.99994 8C8.99994 8.55228 8.55222 9 7.99994 9C7.44765 9 6.99994 8.55228 6.99994 8ZM10.618 4.39833C10.233 4.46825 9.86392 4.21413 9.7937 3.83074L9.53397 2.41496C9.50816 2.27427 9.39961 2.16301 9.25912 2.13325C8.84818 2.04621 8.42685 2.00195 8 2.00195C7.57289 2.00195 7.1513 2.04627 6.74013 2.13341C6.5996 2.1632 6.49104 2.27452 6.46529 2.41527L6.20629 3.8308C6.1994 3.86844 6.18942 3.90551 6.17647 3.9416C6.04476 4.30859 5.6392 4.49978 5.27062 4.36863L3.91115 3.88463C3.77603 3.83652 3.62511 3.87431 3.52891 3.98033C2.96005 4.60729 2.52892 5.34708 2.2672 6.15302C2.22305 6.28899 2.26562 6.43805 2.37502 6.53053L3.47694 7.46206C3.50626 7.48685 3.53352 7.51399 3.55843 7.5432C3.81177 7.84027 3.77528 8.28558 3.47693 8.53783L2.37502 9.46935C2.26562 9.56183 2.22305 9.71089 2.2672 9.84685C2.52892 10.6528 2.96005 11.3926 3.52891 12.0196C3.62511 12.1256 3.77603 12.1634 3.91115 12.1153L5.27068 11.6312C5.30687 11.6184 5.3441 11.6084 5.38196 11.6015C5.76701 11.5316 6.13608 11.7857 6.2063 12.1691L6.46529 13.5846C6.49104 13.7254 6.5996 13.8367 6.74013 13.8665C7.1513 13.9536 7.57289 13.9979 8 13.9979C8.42685 13.9979 8.84818 13.9537 9.25912 13.8666C9.39961 13.8369 9.50816 13.7256 9.53397 13.5849L9.79368 12.1692C9.8006 12.1314 9.81058 12.0944 9.82353 12.0583C9.95524 11.6913 10.3608 11.5001 10.7294 11.6312L12.0888 12.1153C12.224 12.1634 12.3749 12.1256 12.4711 12.0196C13.04 11.3926 13.4711 10.6528 13.7328 9.84685C13.777 9.71089 13.7344 9.56183 13.625 9.46935L12.5231 8.53782C12.4937 8.51303 12.4665 8.48589 12.4416 8.45667C12.1882 8.1596 12.2247 7.71429 12.5231 7.46205L13.625 6.53053C13.7344 6.43805 13.777 6.28899 13.7328 6.15302C13.4711 5.34708 13.04 4.60729 12.4711 3.98033C12.3749 3.87431 12.224 3.83652 12.0888 3.88463L10.7293 4.36865C10.6931 4.38152 10.6559 4.39146 10.618 4.39833ZM3.99863 4.97726L4.93522 5.3107C5.82017 5.62559 6.79872 5.16815 7.11769 4.2794C7.14903 4.19207 7.17324 4.1021 7.18996 4.01078L7.36738 3.04113C7.5757 3.01512 7.78684 3.00195 8 3.00195C8.213 3.00195 8.42397 3.0151 8.63214 3.04107L8.81011 4.01117C8.98053 4.9408 9.87266 5.55003 10.7967 5.38225C10.8877 5.36572 10.9775 5.34176 11.0647 5.31073L12.0014 4.97726C12.2564 5.31084 12.4684 5.67476 12.6319 6.06064L11.8774 6.6984C11.1566 7.30787 11.0675 8.38649 11.6807 9.10555C11.7408 9.17609 11.8067 9.24166 11.8775 9.3015L12.6319 9.93924C12.4684 10.3251 12.2564 10.689 12.0014 11.0226L11.0646 10.6891C10.1797 10.3742 9.20128 10.8317 8.88231 11.7205C8.85096 11.8078 8.82677 11.8978 8.81004 11.9891L8.63214 12.9588C8.42397 12.9848 8.213 12.9979 8 12.9979C7.78684 12.9979 7.5757 12.9848 7.36738 12.9587L7.18994 11.989C7.01965 11.0592 6.12743 10.4498 5.2033 10.6176C5.11227 10.6342 5.0225 10.6581 4.93528 10.6892L3.99863 11.0226C3.74357 10.689 3.53161 10.3251 3.36814 9.93924L4.12257 9.30148C4.84343 8.69201 4.93254 7.61339 4.31933 6.89433C4.25917 6.82378 4.19332 6.75822 4.12254 6.69838L3.36814 6.06064C3.53161 5.67476 3.74357 5.31084 3.99863 4.97726Z" fill="currentColor"/></svg>
+        </button>
         @if (_settingsOpen)
         {
             <div class="menu-backdrop" @onclick="() => _settingsOpen = false"></div>
             <div class="settings-menu">
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Game)">Game</button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Model)">Model API</button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Style)">Style</button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Generation)">Generation</button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Application)">Application</button>
+                <button @onclick="() => OpenDrawerFromMenu(Drawer.Game)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4.5C2 3.11929 3.11929 2 4.5 2H11.5C12.8807 2 14 3.11929 14 4.5V11.5C14 12.8807 12.8807 14 11.5 14H4.5C3.11929 14 2 12.8807 2 11.5V4.5ZM3 11V11.5C3 12.3284 3.67157 13 4.5 13H4.63962L5.30629 11H3ZM5.63962 10L6.30629 8H5.26759L3.93426 10H5.63962ZM6.36038 11L5.69371 13H10.3063L9.63962 11H6.36038ZM9.30629 10L8.63962 8H7.36038L6.69371 10H9.30629ZM10.6937 11L11.3604 13H11.5C12.3284 13 13 12.3284 13 11.5V11H10.6937ZM12.0657 10L10.7324 8H9.69371L10.3604 10H12.0657ZM13 4.5C13 3.67157 12.3284 3 11.5 3H4.5C3.67157 3 3 3.67157 3 4.5V7H13V4.5ZM3 9.59861L4.06574 8H3V9.59861ZM13 9.59861V8H11.9343L13 9.59861Z" fill="currentColor"/></svg>
+                    Game
+                </button>
+                <button @onclick="() => OpenDrawerFromMenu(Drawer.Model)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.01323 6.77501C5.52723 6.28801 4.73223 6.28801 4.24523 6.77501L4.02523 6.99501C3.34923 7.67001 2.98523 8.56901 3.00023 9.52401C3.01223 10.28 3.26023 10.994 3.71023 11.583L1.64723 13.646C1.45223 13.841 1.45223 14.158 1.64723 14.353C1.74523 14.451 1.87323 14.499 2.00123 14.499C2.12923 14.499 2.25723 14.45 2.35523 14.353L4.42523 12.283C5.02223 12.718 5.73723 12.935 6.46123 12.935C7.39923 12.935 8.34923 12.572 9.06523 11.855L9.19623 11.724C9.68323 11.237 9.68323 10.444 9.19623 9.95601L6.01423 6.77401L6.01323 6.77501ZM8.48823 11.018L8.35723 11.149C7.36323 12.144 5.76123 12.208 4.78923 11.291C4.29123 10.823 4.01223 10.19 4.00123 9.50801C3.99123 8.82601 4.25123 8.18401 4.73323 7.70201L4.95323 7.48201C5.00223 7.43301 5.06523 7.40901 5.13023 7.40901C5.19523 7.40901 5.25823 7.43301 5.30723 7.48201L8.48923 10.664C8.58723 10.762 8.58723 10.92 8.48923 11.018H8.48823ZM14.3542 1.64601C14.1592 1.45101 13.8422 1.45101 13.6472 1.64601L11.5772 3.71601C10.2072 2.71701 8.20723 2.87301 6.93723 4.14401L6.80623 4.27501C6.31923 4.76201 6.31923 5.55501 6.80623 6.04301L9.98823 9.22501C10.2312 9.46901 10.5512 9.59101 10.8722 9.59101C11.1932 9.59101 11.5132 9.46901 11.7562 9.22501L11.9762 9.00501C12.6522 8.33001 13.0162 7.43101 13.0012 6.47601C12.9892 5.72001 12.7412 5.00601 12.2912 4.41701L14.3542 2.35401C14.5492 2.15901 14.5492 1.84101 14.3542 1.64601ZM11.2682 8.29701L11.0482 8.51701C10.9502 8.61501 10.7922 8.61501 10.6942 8.51701L7.51223 5.33501C7.41423 5.23701 7.41423 5.07901 7.51223 4.98101L7.64323 4.85001C8.16723 4.32601 8.86023 4.06001 9.54023 4.06001C10.1502 4.06001 10.7512 4.27401 11.2112 4.70801C11.7092 5.17601 11.9882 5.80901 11.9992 6.49101C12.0092 7.17301 11.7502 7.81501 11.2682 8.29701Z" fill="currentColor"/></svg>
+                    Model API
+                </button>
+                <button @onclick="() => OpenDrawerFromMenu(Drawer.Style)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3.5 1C3.22386 1 3 1.22386 3 1.5V9C3 10.1046 3.89543 11 5 11H6V13C6 14.1046 6.89543 15 8 15C9.10457 15 10 14.1046 10 13V11H11C12.1046 11 13 10.1046 13 9V1.5C13 1.22386 12.7761 1 12.5 1H3.5ZM4 7V2H8V3.5C8 3.77614 8.22386 4 8.5 4C8.77614 4 9 3.77614 9 3.5V2H10V4.5C10 4.77614 10.2239 5 10.5 5C10.7761 5 11 4.77614 11 4.5V2H12V7H4ZM4 8H12V9C12 9.55229 11.5523 10 11 10H9.5C9.22386 10 9 10.2239 9 10.5V13C9 13.5523 8.55228 14 8 14C7.44772 14 7 13.5523 7 13V10.5C7 10.2239 6.77614 10 6.5 10H5C4.44772 10 4 9.55229 4 9V8Z" fill="currentColor"/></svg>
+                    Style
+                </button>
+                <button @onclick="() => OpenDrawerFromMenu(Drawer.Generation)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6.5 2H4.5C3.11929 2 2 3.11929 2 4.5C2 4.77614 2.22386 5 2.5 5C2.77614 5 3 4.77614 3 4.5C3 3.67157 3.67157 3 4.5 3H6.5C6.77614 3 7 2.77614 7 2.5C7 2.22386 6.77614 2 6.5 2ZM4.5 13H7.5C8.32843 13 9 12.3284 9 11.5V8.5C9 7.67157 8.32843 7 7.5 7H4.5C3.67157 7 3 7.67157 3 8.5V11.5C3 12.3284 3.67157 13 4.5 13ZM4.5 14C3.11929 14 2 12.8807 2 11.5V8.5C2 7.11929 3.11929 6 4.5 6H7.5C8.88071 6 10 7.11929 10 8.5V11.5C10 12.8807 8.88071 14 7.5 14H4.5ZM11.5 14C11.2239 14 11 13.7761 11 13.5C11 13.2239 11.2239 13 11.5 13C12.3284 13 13 12.3284 13 11.5V9.5C13 9.22386 13.2239 9 13.5 9C13.7761 9 14 9.22386 14 9.5V11.5C14 12.8807 12.8807 14 11.5 14ZM14 6.5C14 6.77614 13.7761 7 13.5 7C13.2239 7 13 6.77614 13 6.5V4.5C13 3.67157 12.3284 3 11.5 3H9.5C9.22386 3 9 2.77614 9 2.5C9 2.22386 9.22386 2 9.5 2H11.5C12.8807 2 14 3.11929 14 4.5V6.5Z" fill="currentColor"/></svg>
+                    Generation
+                </button>
+                <button @onclick="() => OpenDrawerFromMenu(Drawer.Application)">
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M11.8105 2.44911C11.2248 1.86332 10.275 1.86332 9.68922 2.44911L7.96197 4.17636C7.81383 3.50372 7.21422 3.00044 6.49707 3.00044H3.49707C2.66864 3.00044 1.99707 3.67202 1.99707 4.50044V12.4985C1.99707 13.0088 2.25188 13.4595 2.64121 13.7305C2.88446 13.9006 3.18051 14.0004 3.49988 14.0004H11.4999C12.3283 14.0004 12.9999 13.3289 12.9999 12.5004V9.50044C12.9999 8.80142 12.5217 8.21408 11.8746 8.04764L13.5812 6.34109C14.167 5.7553 14.167 4.80555 13.5812 4.21977L11.8105 2.44911ZM9.57791 8.00044H7.99707V6.4196L9.57791 8.00044ZM10.3963 3.15621C10.5916 2.96095 10.9082 2.96095 11.1034 3.15621L12.8741 4.92687C13.0694 5.12214 13.0694 5.43872 12.8741 5.63398L11.1034 7.40464C10.9082 7.59991 10.5916 7.59991 10.3963 7.40464L8.62566 5.63398C8.4304 5.43872 8.4304 5.12214 8.62566 4.92687L10.3963 3.15621ZM6.99707 4.50044V8.00044L2.99707 8.00044V4.50044C2.99707 4.2243 3.22093 4.00044 3.49707 4.00044H6.49707C6.77321 4.00044 6.99707 4.2243 6.99707 4.50044ZM2.99988 12.5004L2.99988 9.00044H6.99707V12.9985H3.49707C3.3909 12.9985 3.29245 12.9654 3.21149 12.9089C3.08346 12.8184 2.99988 12.6692 2.99988 12.5004ZM7.99707 9.00044H11.4999C11.776 9.00044 11.9999 9.2243 11.9999 9.50044V12.5004C11.9999 12.7766 11.776 13.0004 11.4999 13.0004H7.99707V9.00044Z" fill="currentColor"/></svg>
+                    Application
+                </button>
             </div>
         }
     </div>
@@ -63,7 +73,7 @@
                     OnNext="() => StepStyleRefLightbox(+1)">
         <LeftContent>
             <label>Context
-                <textarea rows="8" placeholder="context — how should the model use this image?"
+                <textarea rows="8" placeholder="context: how should the model use this image?"
                           value="@lightboxRef.Context"
                           @onchange="e => { lightboxRef.Context = (string?)e.Value ?? string.Empty; State.Notify(); }"></textarea>
             </label>
@@ -77,18 +87,33 @@
     </StudioLightbox>
 }
 
+@* Opening a workspace is one operation the user waits on, so it gets one overlay reporting
+   its current step, rather than four notices fired at the banner as it goes. *@
+@if (State.LoadingStep is { } loadingStep)
+{
+    <div class="loading-overlay">
+        <div class="loading-card">
+            <span class="spinner spinner-big"></span>
+            <strong>Loading workspace</strong>
+            <span class="hint">@loadingStep</span>
+        </div>
+    </div>
+}
+
 @if (_drawer != Drawer.None)
 {
     <div class="drawer-backdrop" @onclick="CloseDrawer"></div>
     <div class="drawer">
+        @* No close button: clicking the backdrop closes the drawer, and dropping it lets the
+           title scroll away with the rest of the column. *@
         <div class="drawer-header">
             <strong>@(_drawer switch { Drawer.Game => "Game", Drawer.Model => "Model API", Drawer.Style => "Style", Drawer.Application => "Application", _ => "Generation" })</strong>
-            <button class="close-btn" @onclick="CloseDrawer"><IconDismiss Size="13" /></button>
         </div>
         @if (_drawer == Drawer.Game)
         {
             <div class="drawer-body">
         <span class="wide"><strong class="ref-heading">Source game</strong></span>
+        <div class="settings-card">
         <span class="hint wide">Each workspace targets one game. The plugin decides how its
             art is read, which tiles pair light/dark, and where a packed texture lands in the
             mod directory.</span>
@@ -101,15 +126,9 @@
                 }
             </select>
         </label>
-        <span class="hint wide">@State.Game.Description</span>
-        @if (!State.CanChangeGame)
-        {
-            <span class="hint wide">Locked: this workspace already has imported or curated
-                tiles, and tile ids mean different things in a different game. Start a fresh
-                workspace to work on another game.</span>
-        }
-        <label class="wide" title="which release of the game — picks the mod-dir folder and the engine reference table">Edition
+        <label class="wide" title="which release of the game, picks the mod-dir folder and the engine reference table">Edition
             <select value="@(State.EditionIsAuto ? "" : State.Project.EditionId)"
+                    disabled="@(!State.CanChangeEdition)"
                     @onchange="e => State.SetEdition((string?)e.Value)">
                 <option value="">auto (@State.Edition.Name)</option>
                 @foreach (var edition in State.Game.Editions)
@@ -118,27 +137,88 @@
                 }
             </select>
         </label>
+        @* One card for both rows above it: the two locks have different triggers, so it says
+           which of them is actually closed rather than implying both always are. *@
+        @if (!State.CanChangeGame || !State.CanChangeEdition)
+        {
+            <div class="warn-card wide">
+                <IconWarn />
+                <span>
+                    @if (!State.CanChangeEdition)
+                    {
+                        <text>Tiles are curated against this game and edition. Start a fresh
+                            workspace to change either.</text>
+                    }
+                    else
+                    {
+                        <text>Game data is imported. The edition stays editable until you
+                            curate a tile.</text>
+                    }
+                </span>
+            </div>
+        }
+        </div>
         <span class="wide"><strong class="ref-heading">Game data</strong></span>
+        <div class="settings-card">
+        <span class="hint wide">@State.Game.Description</span>
         <span class="hint wide">Supply your own legally owned game files: @State.Game.ImportHint.
             They are copied into the workspace and decoded into <code>originals/</code>.</span>
         @if (State.Game.Locator is { } locator)
         {
-            <span class="hint wide">@locator.SearchHint</span>
-            <div class="wide search-row">
-                @if (State.ContentSearch.IsOpen)
+            @* Two ways in, one row each: hunt for the file, or hand it over. The long
+               game-specific guidance moves to each button's tooltip. *@
+            <div class="wide setting-row">
+            <span class="row-text">
+                <span class="row-label">Search a folder</span>
+                <span class="hint">App bundles inside are searched too.</span>
+            </span>
+            <span class="row-controls">
+                @if (State.GameDataVia == StudioState.GameDataRoute.Search && State.Archive is { } viaSearch)
+                {
+                    <span class="loaded-source" title="the file this workspace loaded">
+                        <code>@viaSearch.SourceName</code></span>
+                }
+                else if (State.ContentSearch.IsOpen)
                 {
                     <span class="search-root" title="the folder being searched">
                         🔍 @State.ContentSearch.Name</span>
                     <button disabled="@State.Searching"
                             @onclick="State.SearchForGameDataAsync">Rescan</button>
                     <button class="close-btn" title="stop searching this folder"
-                            @onclick="State.ForgetContentRootAsync"><IconDismiss Size="11" /></button>
+                            @onclick="State.ForgetContentRootAsync"><IconDismiss /></button>
                 }
                 else
                 {
-                    <button disabled="@State.Searching"
-                            @onclick="State.PickAndSearchAsync">Choose a folder to search…</button>
+                    <button disabled="@(State.Searching || State.Archive is not null)"
+                            title="@(State.Archive is null ? locator.SearchHint : "game data is already loaded")"
+                            @onclick="State.PickAndSearchAsync">Folder</button>
                 }
+            </span>
+            </div>
+            <div class="wide setting-row">
+            <span class="row-text">
+                <span class="row-label">Pick the file</span>
+                <span class="hint">If you already know where it is.</span>
+            </span>
+            <span class="row-controls">
+                @if (State.GameDataVia == StudioState.GameDataRoute.File && State.Archive is { } viaFile)
+                {
+                    <span class="loaded-source" title="the file this workspace loaded">
+                        <code>@viaFile.SourceName</code></span>
+                }
+                else
+                {
+                    var pickable = State.Workspace.IsOpen && State.Archive is null;
+                    <label class="file-button @(pickable ? "" : "disabled")"
+                           title="@(State.Archive is not null ? "game data is already loaded"
+                                    : State.Workspace.IsOpen ? $"import {State.Game.ImportHint}"
+                                    : "open a workspace first")">
+                        <span class="btn-label">File</span>
+                        <InputFile OnChange="OnGameDataSelected" accept="@State.Game.ImportAccept"
+                                   disabled="@(!pickable)" />
+                    </label>
+                }
+            </span>
             </div>
             @if (State.Searching)
             {
@@ -166,53 +246,87 @@
                     <span class="hint wide">
                         Nothing found in @found.DirectoriesVisited folder(s).
                         @(found.Exhausted
-                            ? "The search hit its limit — choose a folder closer to the game."
+                            ? "The search hit its limit. Choose a folder closer to the game."
                             : "Try a folder further up, or pick the file yourself below.")</span>
                 }
                 else if (found.Exhausted)
                 {
-                    <span class="hint wide">The search hit its limit, so there may be more —
+                    <span class="hint wide">The search hit its limit, so there may be more,
                         choose a folder closer to the game to be sure.</span>
                 }
             }
         }
-        <div class="wide">
-            <label class="file-button @(State.Workspace.IsOpen ? "" : "disabled")"
-                   title="@(State.Workspace.IsOpen ? $"import {State.Game.ImportHint}" : "open a workspace first")">
-                <span class="btn-label">@(State.Game.Locator is null ? "Import game data" : "Pick the file yourself…")</span>
-                <InputFile OnChange="OnGameDataSelected" accept="@State.Game.ImportAccept"
-                           disabled="@(!State.Workspace.IsOpen)" />
-            </label>
-        </div>
+        @if (State.Game.Locator is null)
+        {
+            <div class="wide">
+                <label class="file-button @(State.Workspace.IsOpen ? "" : "disabled")"
+                       title="@(State.Workspace.IsOpen ? $"import {State.Game.ImportHint}" : "open a workspace first")">
+                    <span class="btn-label">File</span>
+                    <InputFile OnChange="OnGameDataSelected" accept="@State.Game.ImportAccept"
+                               disabled="@(!State.Workspace.IsOpen)" />
+                </label>
+            </div>
+        }
         @if (State.Archive is { } archive)
         {
-            <span class="hint wide">Loaded <code>@archive.SourceName</code> —
-                @State.TileKeys.Count tiles.</span>
+            <span class="hint wide">@State.TileKeys.Count tiles decoded.</span>
         }
+        </div>
         <span class="wide"><strong class="ref-heading">Installing a pack</strong></span>
+        <div class="settings-card">
         @{
             var guide = State.Game.InstallGuide;
             var packFolder = State.Workspace.IsOpen
                 ? $"{State.Workspace.Name}/{StudioState.PackFolderName}"
                 : $"<workspace>/{StudioState.PackFolderName}";
         }
-        <span class="hint wide">Generate the pack with the <strong>Pack</strong> button in the
-            title bar. It is written to <code>@packFolder</code> — keep it anywhere on disk you
-            like. Then reference it with the
-            <a href="@guide.PortUrl" target="_blank" rel="noopener">@guide.PortName</a> launcher;
-            <a href="@guide.PackInstructionsUrl" target="_blank" rel="noopener">instructions here</a>.</span>
-        @if (guide.ExtraStep is { } extraStep)
-        {
-            <span class="hint wide">You will also need to @extraStep@if (guide.ExtraStepUrl is { } extraUrl)
-                {<text> (</text><a href="@extraUrl" target="_blank" rel="noopener">how</a><text>)</text>}<text>.</text></span>
-        }
+        <div class="wide setting-row">
+        <span class="row-text">
+            <span class="row-label">Pack</span>
+            <span class="hint">Generates the mod bundle file export.</span>
+        </span>
+        <span class="row-controls">
+            @if (State.PackProgress is { } packing)
+            {
+                <span class="row-progress" role="status"
+                      title="@packing.Done of @packing.Total textures written">
+                    <span class="progress-track">
+                        <span class="progress-fill"
+                              style="width: @(packing.Total == 0 ? 0 : packing.Done * 100 / packing.Total)%"></span>
+                    </span>
+                    <span class="progress-count">@packing.Done/@packing.Total</span>
+                </span>
+                <button class="close-btn nested-close" title="stop packing"
+                        @onclick="State.CancelPack"><IconDismiss /></button>
+            }
+            else
+            {
+                <button class="pack-btn" disabled="@(!State.CanPack || State.Busy)"
+                        title="@(State.CanPack
+                                   ? $"build the {State.Game.Name} pack into {State.Workspace.Name}/{StudioState.PackFolderName}"
+                                   : State.Workspace.IsOpen
+                                       ? "apply some redraws first"
+                                       : "open a workspace first")"
+                        @onclick="State.PackAsync">Pack</button>
+            }
+        </span>
+        </div>
+        @* Commentary lives at the foot of the card, clear of the action itself. *@
+        <span class="hint wide">Written to <code>@packFolder</code>. Keep the folder
+            anywhere on disk, then point the
+            <a href="@guide.PortUrl" target="_blank" rel="noopener">@guide.PortName</a> launcher
+            at it (<a href="@guide.PackInstructionsUrl" target="_blank" rel="noopener">how</a>).@if (guide.ExtraStep is { } extraStep)
+            {<text> You will also need to </text>@extraStep@if (guide.ExtraStepUrl is { } extraUrl)
+                {<text> (</text><a href="@extraUrl" target="_blank" rel="noopener">how</a><text>)</text>}<text>.</text>}</span>
+        </div>
             </div>
         }
         else if (_drawer == Drawer.Model)
         {
             <div class="drawer-body">
-        <label>Gemini API key <input type="password" @bind="State.ApiKey" placeholder="saved to workspace" /></label>
-        <label>OpenAI API key <input type="password" @bind="State.OpenAiApiKey" placeholder="saved to workspace" /></label>
+        <div class="settings-card">
+        <label title="pasted once, then stored in the workspace, never in the repo">Gemini key <input type="password" @bind="State.ApiKey" placeholder="saved to workspace" /></label>
+        <label title="pasted once, then stored in the workspace, never in the repo">OpenAI key <input type="password" @bind="State.OpenAiApiKey" placeholder="saved to workspace" /></label>
         <label class="wide">Model
             <span class="model-row">
                 <select value="@State.Project.Generation.ModelId" @onchange="OnModelChanged">
@@ -223,13 +337,13 @@
                 </select>
                 <button class="icon-btn" title="refresh the model list from the API"
                         disabled="@(string.IsNullOrWhiteSpace(State.ApiKey))" @onclick="RefreshModels">
-                    <svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4 10C4 6.68629 6.68629 4 10 4C11.7766 4 13.3732 4.77191 14.4723 6H12.5C12.2239 6 12 6.22386 12 6.5C12 6.77614 12.2239 7 12.5 7H15.5C15.7761 7 16 6.77614 16 6.5V3.5C16 3.22386 15.7761 3 15.5 3C15.2239 3 15 3.22386 15 3.5V5.10109C13.7299 3.80499 11.9591 3 10 3C6.13401 3 3 6.13401 3 10C3 13.866 6.13401 17 10 17C13.866 17 17 13.866 17 10C17 9.8191 16.9931 9.6397 16.9796 9.46207C16.9587 9.18673 16.7185 8.98049 16.4431 9.00144C16.1678 9.02239 15.9615 9.26258 15.9825 9.53793C15.9941 9.69034 16 9.84443 16 10C16 13.3137 13.3137 16 10 16C6.68629 16 4 13.3137 4 10Z" fill="currentColor"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M7.14645 0.646447C7.34171 0.451184 7.65829 0.451184 7.85355 0.646447L9.35355 2.14645C9.54882 2.34171 9.54882 2.65829 9.35355 2.85355L7.85355 4.35355C7.65829 4.54882 7.34171 4.54882 7.14645 4.35355C6.95118 4.15829 6.95118 3.84171 7.14645 3.64645L7.7885 3.00439C5.12517 3.11522 3 5.30943 3 8C3 9.56799 3.72118 10.9672 4.85185 11.8847C5.06627 12.0587 5.09904 12.3736 4.92503 12.588C4.75103 12.8024 4.43615 12.8352 4.22172 12.6612C2.86712 11.5619 2 9.88205 2 8C2 4.75447 4.57689 2.1108 7.79629 2.00339L7.14645 1.35355C6.95118 1.15829 6.95118 0.841709 7.14645 0.646447ZM11.075 3.41199C11.249 3.19756 11.5639 3.1648 11.7783 3.3388C13.1329 4.43806 14 6.11795 14 8C14 11.2455 11.4231 13.8892 8.20371 13.9966L8.85355 14.6464C9.04882 14.8417 9.04882 15.1583 8.85355 15.3536C8.65829 15.5488 8.34171 15.5488 8.14645 15.3536L6.64645 13.8536C6.55268 13.7598 6.5 13.6326 6.5 13.5C6.5 13.3674 6.55268 13.2402 6.64645 13.1464L8.14645 11.6464C8.34171 11.4512 8.65829 11.4512 8.85355 11.6464C9.04882 11.8417 9.04882 12.1583 8.85355 12.3536L8.2115 12.9956C10.8748 12.8848 13 10.6906 13 8C13 6.43201 12.2788 5.03283 11.1482 4.1153C10.9337 3.94129 10.901 3.62641 11.075 3.41199Z" fill="currentColor"/></svg>
                 </button>
             </span>
         </label>
         @if (StudioState.ThinkingLevelsFor(State.Project.Generation.ModelId) is { Length: > 0 } levels)
         {
-            <label title="model reasoning effort — higher can improve layout/instruction compliance at some latency/cost">Effort
+            <label title="model reasoning effort, higher can improve layout/instruction compliance at some latency/cost">Effort
                 <select value="@ResolvedDrawerThinking" @onchange="OnThinkingSettingChanged">
                     @foreach (var level in levels)
                     {
@@ -243,7 +357,7 @@
             <span class="hint">this model has no thinking control</span>
         }
         <div class="inline-selects wide">
-            <label title="each Generate click produces this many versions, generated one after another (in series) with different top-p values">Versions per generate
+            <label title="each Generate click produces this many versions, generated one after another (in series) with different top-p values">Versions
                 <select @bind="State.Project.Generation.VersionCount" @bind:after="State.Notify">
                     <option value="1">1</option>
                     <option value="2">2</option>
@@ -251,7 +365,7 @@
                     <option value="4">4</option>
                 </select>
             </label>
-            <label title="how many jobs may call the API at once — 1 runs everything in series (rate-limit friendly); takes effect for jobs started after the change">Max concurrent jobs
+            <label title="how many jobs may call the API at once, 1 runs everything in series (rate-limit friendly); takes effect for jobs started after the change">Concurrency
                 <select @bind="State.Project.Generation.MaxConcurrentJobs" @bind:after="State.Notify">
                     <option value="1">1</option>
                     <option value="2">2</option>
@@ -262,11 +376,13 @@
             </label>
         </div>
         <span class="hint">output size is computed per sheet from its cell grid and tile px</span>
+        </div>
             </div>
         }
         else if (_drawer == Drawer.Style)
         {
             <div class="drawer-body">
+        <div class="settings-card">
         <label class="wide" title='injected into every generation prompt as "Style Description: …"'>Description
             <textarea rows="4" @bind="State.Project.Generation.StylePrompt"
                       @bind:event="oninput" @bind:after="State.Notify"></textarea>
@@ -275,7 +391,7 @@
             <div class="ref-header">
                 <strong title="attached in order after the sheet; each context is quoted against its image index in the prompt">Reference images</strong>
                 <label class="file-button ref-add" title="add reference images">
-                    <IconAdd Size="14" />
+                    <IconAdd />
                     <InputFile OnChange="OnStyleRefsSelected" multiple />
                 </label>
                 <button class="@(_styleRefEdit ? "active" : "")"
@@ -308,13 +424,13 @@
                         }
                     </div>
                     <textarea class="style-ref-context" rows="3"
-                              placeholder="context — how should the model use this image?"
+                              placeholder="context: how should the model use this image?"
                               value="@styleRef.Context"
                               @onchange="e => { styleRef.Context = (string?)e.Value ?? string.Empty; State.Notify(); }"></textarea>
                     @if (_styleRefEdit)
                     {
                         <span class="frame-remove" title="detach this reference"
-                              @onclick="() => State.RemoveStyleRef(styleRef)"><IconDismiss Size="11" /></span>
+                              @onclick="() => State.RemoveStyleRef(styleRef)"><IconDismiss /></span>
                     }
                 </div>
             }
@@ -326,47 +442,36 @@
                      @ondrop="() => DropStyleRef(State.Project.Generation.StyleRefs.Count)">drop here to move to end</div>
             }
         </div>
+        </div>
             </div>
         }
         else if (_drawer == Drawer.Application)
         {
             <div class="drawer-body">
         <span class="wide"><strong class="ref-heading">Notifications</strong></span>
-        <span class="hint wide">Choose which notification banners appear at the top of the
-            main pane. Hidden kinds still show in the jobs list and statuses.</span>
-        <div class="notif-filter">
-            <button class="@(_notifFilterOpen ? "active" : "")"
-                    @onclick="() => _notifFilterOpen = !_notifFilterOpen">
-                Shown notifications <IconChevron Dir="@(_notifFilterOpen ? "up" : "down")" Size="14" /></button>
-            @if (_notifFilterOpen)
-            {
-                <div class="notif-list">
-                    @foreach (var kind in StudioState.NotificationKinds)
-                    {
-                        var notifKind = kind;
-                        <label class="toggle notif-row">
-                            <input type="checkbox"
-                                   checked="@(!State.Project.Ui.HiddenNotifications.Contains(notifKind))"
-                                   @onchange="() => State.ToggleNotificationKind(notifKind)" />
-                            @(notifKind switch
-                            {
-                                "Errors" => "Errors & warnings",
-                                "Jobs" => "Job updates",
-                                "Progress" => "Progress",
-                                "Workspace" => "Workspace",
-                                _ => "General info",
-                            })
-                        </label>
-                    }
-                </div>
-            }
+        <div class="settings-card">
+        <div class="wide setting-row">
+            <span class="row-text">
+                <span class="row-label">Error banners</span>
+                <span class="hint">Progress shows where you are waiting for it; only errors
+                    interrupt.</span>
+            </span>
+            <span class="row-controls">
+                <label class="toggle">
+                    <input type="checkbox"
+                           checked="@(!State.Project.Ui.HiddenNotifications.Contains("Errors"))"
+                           @onchange='() => State.ToggleNotificationKind("Errors")' />
+                </label>
+            </span>
+        </div>
         </div>
             </div>
         }
         else
         {
             <div class="drawer-body dark-panel">
-            <span class="wide"><strong class="ref-heading">Sprite Size (pixels)</strong></span>
+            <span class="wide"><strong class="ref-heading">Sprite Size (px)</strong></span>
+            <div class="settings-card">
             <span class="hint wide">If 1:1, no scaling will be applied, otherwise the generated
                 image will be scaled up or down to the target size. Both persist with the project.</span>
             <div class="inline-selects wide">
@@ -379,7 +484,7 @@
                             <option value="512">512</option>
                         </select>
                     </label>
-                    <span class="hint">what the model paints each cell at — the sheet's output
+                    <span class="hint">what the model paints each cell at, the sheet's output
                         size is computed per group from its cell grid</span>
                 </span>
                 <span class="field-col">
@@ -393,20 +498,22 @@
                     <span class="hint">what each cell becomes in the workspace after slicing</span>
                 </span>
             </div>
+            </div>
             <span class="wide"><strong class="ref-heading">Dark variants</strong></span>
+            <div class="settings-card">
             <span class="hint wide">Adjust the sliders until each pair matches as closely as
-                possible — left is the light original darkened live, right is the true 1993 dark.</span>
-            <label>multiply @State.Project.DarkParams.Multiply.ToString("F2")
+                possible, left is the light original darkened live, right is the true 1993 dark.</span>
+            <label class="range-row">Multiply<span class="range-value">@State.Project.DarkParams.Multiply.ToString("F2")</span>
                 <input type="range" min="0.30" max="1.00" step="0.01"
                        value="@State.Project.DarkParams.Multiply"
                        @oninput="e => SetDark(m: double.Parse((string)e.Value!))" />
             </label>
-            <label>gamma @State.Project.DarkParams.Gamma.ToString("F2")
+            <label class="range-row">Gamma<span class="range-value">@State.Project.DarkParams.Gamma.ToString("F2")</span>
                 <input type="range" min="0.70" max="1.40" step="0.01"
                        value="@State.Project.DarkParams.Gamma"
                        @oninput="e => SetDark(g: double.Parse((string)e.Value!))" />
             </label>
-            <label>saturation @State.Project.DarkParams.Saturation.ToString("F2")
+            <label class="range-row">Saturation<span class="range-value">@State.Project.DarkParams.Saturation.ToString("F2")</span>
                 <input type="range" min="0.50" max="1.30" step="0.01"
                        value="@State.Project.DarkParams.Saturation"
                        @oninput="e => SetDark(s: double.Parse((string)e.Value!))" />
@@ -425,25 +532,27 @@
             }
             else
             {
-                <span class="hint wide">no native light/dark pairs available — import game data first</span>
+                <span class="hint wide">no native light/dark pairs available, import game data first</span>
             }
+            </div>
             <span class="wide"><strong class="ref-heading">Lighten dark variants</strong></span>
+            <div class="settings-card">
             <span class="hint wide">Alternate Dark originals are brightened with this transform
                 before entering generation sheets, so the model redraws them as light art (dark
                 inputs tend to come back as noise); the result is re-darkened for display and
                 packing by the Dark variants transform above. Match each lightened dark (left)
                 to its light sibling (right).</span>
-            <label>multiply @State.Project.LightenParams.Multiply.ToString("F2")
+            <label class="range-row">Multiply<span class="range-value">@State.Project.LightenParams.Multiply.ToString("F2")</span>
                 <input type="range" min="1.00" max="2.50" step="0.01"
                        value="@State.Project.LightenParams.Multiply"
                        @oninput="e => SetLighten(m: double.Parse((string)e.Value!))" />
             </label>
-            <label>gamma @State.Project.LightenParams.Gamma.ToString("F2")
+            <label class="range-row">Gamma<span class="range-value">@State.Project.LightenParams.Gamma.ToString("F2")</span>
                 <input type="range" min="0.50" max="1.20" step="0.01"
                        value="@State.Project.LightenParams.Gamma"
                        @oninput="e => SetLighten(g: double.Parse((string)e.Value!))" />
             </label>
-            <label>saturation @State.Project.LightenParams.Saturation.ToString("F2")
+            <label class="range-row">Saturation<span class="range-value">@State.Project.LightenParams.Saturation.ToString("F2")</span>
                 <input type="range" min="0.60" max="1.40" step="0.01"
                        value="@State.Project.LightenParams.Saturation"
                        @oninput="e => SetLighten(s: double.Parse((string)e.Value!))" />
@@ -462,8 +571,9 @@
             }
             else
             {
-                <span class="hint wide">no Alternate Dark pairs available — import game data first</span>
+                <span class="hint wide">no Alternate Dark pairs available, import game data first</span>
             }
+            </div>
             </div>
         }
     </div>
@@ -474,7 +584,7 @@
     @if (_collapsed[0])
     {
         <div class="sidebar-strip" title="expand the Items sidebar" @onclick="ToggleSidebar">
-            <span class="chevron"><IconChevron Dir="right" Size="14" /></span>
+            <span class="chevron"><IconChevron Dir="right" /></span>
             <span class="strip-label">Items</span>
         </div>
     }
@@ -484,22 +594,19 @@
             <div class="side-section grow">
                 <h5>
                     <span class="collapse-ctl" title="collapse the sidebar"
-                          @onclick="ToggleSidebar"><span class="chevron"><IconChevron Dir="down" Size="14" /></span></span>
+                          @onclick="ToggleSidebar"><span class="chevron"><IconChevron Dir="down" /></span></span>
                     Items
                     <span class="size-controls" @onclick:stopPropagation>
-                        @if (PairableSelectedCount() >= 2)
-                        {
-                            <button title="@($"apply {State.Game.Name}'s {State.Game.AutoPairDescription} to unclassified tiles")"
-                                    @onclick="State.AutoPairTiles">Auto-pair</button>
-                        }
+                        @* Auto-pair temporarily removed at the user's request. PairableSelectedCount()
+                           and State.AutoPairTiles are left in place to restore it. *@
                         <div class="seg zoom-seg">
-                            <button class="seg-btn" title="smaller previews" @onclick="() => BumpSize(0, -1)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 10C3 9.72386 3.22386 9.5 3.5 9.5H16.5C16.7761 9.5 17 9.72386 17 10C17 10.2761 16.7761 10.5 16.5 10.5H3.5C3.22386 10.5 3 10.2761 3 10Z" fill="currentColor"/></svg></button>
-                            <button class="seg-btn" title="larger previews" @onclick="() => BumpSize(0, 1)"><IconAdd Size="14" /></button>
+                            <button class="seg-btn" title="smaller previews" @onclick="() => BumpSize(0, -1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 8C3 7.72386 3.22386 7.5 3.5 7.5H12.5C12.7761 7.5 13 7.72386 13 8C13 8.27614 12.7761 8.5 12.5 8.5H3.5C3.22386 8.5 3 8.27614 3 8Z" fill="currentColor"/></svg></button>
+                            <button class="seg-btn" title="larger previews" @onclick="() => BumpSize(0, 1)"><IconAdd /></button>
                         </div>
                         <button class="@(PropsVisible ? "active" : "")"
                                 title="@(HasSelection ? "toggle the properties column" : "select an item first")"
                                 disabled="@(!HasSelection)"
-                                @onclick="TogglePropsColumn"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.75 3H14.25C15.7688 3 17 4.23122 17 5.75V9.59971C16.6832 9.43777 16.3486 9.30564 16 9.20703V5.75C16 4.7835 15.2165 4 14.25 4H5.75C4.7835 4 4 4.7835 4 5.75V14.25C4 15.2165 4.7835 16 5.75 16H9.20703C9.30564 16.3486 9.43777 16.6832 9.59971 17H5.75C4.23122 17 3 15.7688 3 14.25V5.75C3 4.23122 4.23122 3 5.75 3ZM9.5 10H11.3369C10.9338 10.2839 10.5705 10.6206 10.2572 11H9.5C9.22386 11 9 10.7761 9 10.5C9 10.2239 9.22386 10 9.5 10ZM6.75 8C7.16421 8 7.5 7.66421 7.5 7.25C7.5 6.83579 7.16421 6.5 6.75 6.5C6.33579 6.5 6 6.83579 6 7.25C6 7.66421 6.33579 8 6.75 8ZM7.5 10.25C7.5 10.6642 7.16421 11 6.75 11C6.33579 11 6 10.6642 6 10.25C6 9.83579 6.33579 9.5 6.75 9.5C7.16421 9.5 7.5 9.83579 7.5 10.25ZM7.5 13.25C7.5 13.6642 7.16421 14 6.75 14C6.33579 14 6 13.6642 6 13.25C6 12.8358 6.33579 12.5 6.75 12.5C7.16421 12.5 7.5 12.8358 7.5 13.25ZM9 7.5C9 7.22386 9.22386 7 9.5 7H13.5C13.7761 7 14 7.22386 14 7.5C14 7.77614 13.7761 8 13.5 8H9.5C9.22386 8 9 7.77614 9 7.5ZM12.0657 11.4421C12.369 12.5232 11.723 13.6421 10.6351 13.92L10.174 14.0378C10.159 14.1898 10.1514 14.3439 10.1514 14.5C10.1514 14.6876 10.1625 14.8726 10.184 15.0542L10.5336 15.1369C11.653 15.4016 12.319 16.5537 11.9897 17.6558L11.8633 18.0786C12.1205 18.2819 12.4002 18.4561 12.698 18.5965L13.023 18.2524C13.8128 17.4161 15.1436 17.4168 15.9325 18.2539L16.2698 18.6119C16.5623 18.477 16.8376 18.3096 17.0917 18.1143L16.9356 17.5576C16.6323 16.4765 17.2783 15.3576 18.3662 15.0797L18.8268 14.962C18.8417 14.8101 18.8494 14.656 18.8494 14.5C18.8494 14.3122 18.8383 14.1271 18.8167 13.9454L18.4677 13.8628C17.3483 13.5982 16.6823 12.446 17.0116 11.3439L17.1378 10.9216C16.8806 10.7183 16.6008 10.544 16.303 10.4035L15.9783 10.7473C15.1885 11.5836 13.8577 11.5829 13.0688 10.7458L12.7314 10.3878C12.439 10.5227 12.1636 10.69 11.9095 10.8853L12.0657 11.4421ZM14.5004 15.5C13.9481 15.5 13.5004 15.0523 13.5004 14.5C13.5004 13.9477 13.9481 13.5 14.5004 13.5C15.0527 13.5 15.5004 13.9477 15.5004 14.5C15.5004 15.0523 15.0527 15.5 14.5004 15.5Z" fill="currentColor"/></svg><span class="btn-label">Properties</span></button>
+                                @onclick="TogglePropsColumn"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.49902 7.49998C8.49902 7.22384 8.27517 6.99998 7.99902 6.99998C7.72288 6.99998 7.49902 7.22384 7.49902 7.49998V10.5C7.49902 10.7761 7.72288 11 7.99902 11C8.27517 11 8.49902 10.7761 8.49902 10.5V7.49998ZM8.74807 5.50001C8.74807 5.91369 8.41271 6.24905 7.99903 6.24905C7.58535 6.24905 7.25 5.91369 7.25 5.50001C7.25 5.08633 7.58535 4.75098 7.99903 4.75098C8.41271 4.75098 8.74807 5.08633 8.74807 5.50001ZM8 1C4.13401 1 1 4.13401 1 8C1 11.866 4.13401 15 8 15C11.866 15 15 11.866 15 8C15 4.13401 11.866 1 8 1ZM2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 11.3137 11.3137 14 8 14C4.68629 14 2 11.3137 2 8Z" fill="currentColor"/></svg><span class="btn-label">Properties</span></button>
                     </span>
                 </h5>
                 @if (State.Archive is not null)
@@ -519,7 +626,7 @@
                         else
                         {
                             <p>No workspace open.</p>
-                            <p class="hint">Open a workspace folder from the status bar — everything
+                            <p class="hint">Open a workspace folder from the status bar, everything
                                 you do is stored there. Then choose its game and import the game's
                                 data.</p>
                         }
@@ -542,8 +649,8 @@
                         @(State.FrameEditMode ? "Done" : "Edit")
                     </button>
                     <div class="seg zoom-seg">
-                        <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(1, -1)"><svg width="14" height="14" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 10C3 9.72386 3.22386 9.5 3.5 9.5H16.5C16.7761 9.5 17 9.72386 17 10C17 10.2761 16.7761 10.5 16.5 10.5H3.5C3.22386 10.5 3 10.2761 3 10Z" fill="currentColor"/></svg></button>
-                        <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(1, 1)"><IconAdd Size="14" /></button>
+                        <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(1, -1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 8C3 7.72386 3.22386 7.5 3.5 7.5H12.5C12.7761 7.5 13 7.72386 13 8C13 8.27614 12.7761 8.5 12.5 8.5H3.5C3.22386 8.5 3 8.27614 3 8Z" fill="currentColor"/></svg></button>
+                        <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(1, 1)"><IconAdd /></button>
                     </div>
                     <button class="close-btn" title="close the properties column" @onclick="TogglePropsColumn"><IconDismiss /></button>
                 </span>
@@ -559,24 +666,30 @@
 
 
 <div class="statusbar">
-    <button class="game-chip" title="@($"this workspace targets {State.Game.Name} — {State.Edition.Name}. Click to change.")"
+    <button class="game-chip" title="@($"this workspace targets {State.Game.Name}, {State.Edition.Name}. Click to change.")"
             @onclick="() => OpenDrawer(Drawer.Game)">
         @State.Game.Name
         <span class="game-chip-edition">@State.Edition.Name</span>
     </button>
     @if (State.Workspace.IsOpen)
     {
-        <span class="ws-split" title="@(State.Workspace.WritesBlocked ? "connected read-only — writes refused by the browser" : "workspace folder")">
-            <span class="ws-name @(State.Workspace.WritesBlocked ? "blocked" : "")">
+        @* The warning state earns a real explanation, not just a colour: what is wrong, what it
+           costs, and how to clear it. Sits on .ws-name rather than the wrapper so it is the
+           amber text itself that answers when hovered, the × keeps its own tooltip. *@
+        <span class="ws-split" title="workspace folder">
+            <span class="ws-name @(State.Workspace.WritesBlocked ? "blocked" : "")"
+                  title="@(State.Workspace.WritesBlocked
+                             ? $"Read-only: the browser refused a test write to {State.Workspace.Name}, so nothing you do here will be saved to disk: no redraws, no project file, no packs. Close the workspace with the × and reconnect it, granting edit access when the browser asks."
+                             : null)">
                 @(State.Workspace.WritesBlocked ? "⚠" : "📁") @State.Workspace.Name
             </span>
-            <button class="ws-close close-btn" title="close workspace (flushes a final save)"
-                    @onclick="State.CloseWorkspaceAsync"><IconDismiss Size="11" /></button>
+            <button class="ws-close nested-close close-btn" title="close workspace (flushes a final save)"
+                    @onclick="State.CloseWorkspaceAsync"><IconDismiss /></button>
         </span>
     }
     else
     {
-        <button @onclick="State.OpenWorkspaceAsync">Open workspace…</button>
+        <button @onclick="State.OpenWorkspaceAsync">Open workspace</button>
         @if (_hasStoredWorkspace)
         {
             <button @onclick="() => State.ReconnectWorkspaceAsync(true)">Reconnect</button>
@@ -584,7 +697,7 @@
     }
     @if (State.Busy)
     {
-        <FluentProgressRing Style="width:14px;height:14px" />
+        <span class="spinner"></span>
     }
     <span class="statusbar-spacer"></span>
     @if (State.Jobs.Count > 0)
@@ -607,7 +720,7 @@
                     @onclick="() => _jobsOpen = !_jobsOpen">
                 @if (inProgress > 0)
                 {
-                    <FluentProgressRing Style="width:14px;height:14px" />
+                    <span class="spinner"></span>
                 }
                 Jobs
                 @if (inProgress > 0)
@@ -1006,7 +1119,6 @@
     private int _propsWidth = 340;
     private readonly bool[] _collapsed = new bool[2];
     private bool _jobsOpen;
-    private bool _notifFilterOpen;
     private SplitterKind _dragKind;
 
     private (double X, double Y) _dragOrigin;
@@ -1120,7 +1232,7 @@
     {
         if (!State.Workspace.IsOpen)
         {
-            State.Fail("Open a workspace first — everything you do is stored there.");
+            State.Fail("Open a workspace first. Everything you do is stored there.");
             return;
         }
         try
@@ -1128,7 +1240,7 @@
             using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024 * 1024);
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
-            State.LoadGameData(buffer.ToArray(), e.File.Name);
+            State.LoadGameData(buffer.ToArray(), e.File.Name, StudioState.GameDataRoute.File);
         }
         catch (Exception ex)
         {

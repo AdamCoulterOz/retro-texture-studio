@@ -34,7 +34,7 @@ var game = new GameCatalog().Get(project.GameId);
 var edition = game.Editions.FirstOrDefault(e =>
                   e.Id == editionArg || e.AssetDirectory == editionArg)
               ?? GameCatalog.ResolveEdition(game, project.EditionId, archive: null);
-Console.WriteLine($"game: {game.Name} — {edition.Name}");
+Console.WriteLine($"game: {game.Name}, {edition.Name}");
 
 static RgbaImage LoadPng(string path)
 {
@@ -92,10 +92,10 @@ if (plan.SkippedTileKeys.Count > 0)
 }
 var guide = game.InstallGuide;
 Console.WriteLine($"install: point {guide.PortName} ({guide.PortUrl}) at " +
-                  $"\"{Path.GetFullPath(outDir)}\" — {guide.PackInstructionsUrl}");
+                  $"\"{Path.GetFullPath(outDir)}\", {guide.PackInstructionsUrl}");
 if (guide.ExtraStep is not null)
 {
     Console.WriteLine($"then: {guide.ExtraStep}" +
-                      (guide.ExtraStepUrl is null ? "" : $" — {guide.ExtraStepUrl}"));
+                      (guide.ExtraStepUrl is null ? "" : $", {guide.ExtraStepUrl}"));
 }
 return 0;

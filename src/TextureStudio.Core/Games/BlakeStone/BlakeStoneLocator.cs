@@ -34,7 +34,7 @@ public sealed class BlakeStoneLocator : IGameLocator
     ];
 
     public string SearchHint =>
-        "Grant the folder a copy was installed under — or a broad one like Applications, " +
+        "Grant the folder a copy was installed under, or a broad one like Applications, " +
         "your home folder or a Steam library. Application bundles are searched inside.";
 
     public async Task<GameSearchResult> FindAsync(

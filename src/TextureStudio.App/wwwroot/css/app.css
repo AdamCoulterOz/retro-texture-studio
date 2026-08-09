@@ -117,18 +117,49 @@ code {
 /* Light theme is the default; dark values apply when the system prefers dark. */
 :root {
     color-scheme: light dark;
-    --bg: #f2f3f6; --panel: #ffffff; --panel2: #e9ebef; --edge: #d0d5db;
-    --text: #1d2127; --dim: #68707c; --accent: #2277cc; --ok: #2e9e4a;
-    --overlay: #ffffffcc; --overlay-text: #1d2127;
+    /* The palette, by role. --panel is the global background: the top bar and status bar sit
+       on it and are separated by a border, not a fill. --panel2 is the section background,
+       --edge the section border. --text/--dim are the older names for Headers/Body and are
+       kept pointing at the same values as --ink/--ink-body so both spellings agree. */
+    --bg: #ffffff; --panel: #ffffff; --panel2: #fbfbfb; --edge: #ececec;
+    --text: #0d0d0d; --dim: #616161; --accent: #2277cc; --ok: #2e9e4a;
+    --overlay: #ffffffcc; --overlay-text: #0d0d0d;
+    /* The three button states, in one place so every control family reads from the same
+       source rather than each hardcoding its own greys: unfilled and muted at rest, filled
+       and dark on hover, filled a shade lighter while toggled on. --btn-outline is the
+       separate one for controls that keep a visible border at rest (select, .seg, .ws-split). */
+    --btn-fg: #878787; --btn-fg-strong: #0d0d0d;
+    --btn-hover: #e6e6e6; --btn-active: #f3f3f3; --btn-outline: #ececec;
+    /* Type scale. Helvetica Neue with the system stack behind it — Segoe/system-ui carry
+       Windows and Linux, where Neue does not ship. "Medium" is weight 500; Neue exposes it as
+       a real cut, and the fallbacks synthesise it rather than jumping to bold. */
+    --font: "Helvetica Neue", -apple-system, "Segoe UI", system-ui, sans-serif;
+    --h1-size: 26px; --h2-size: 16px; --h3-size: 15px; --body-size: 14px;
+    --ink: #0d0d0d; --ink-body: #616161;
+    --warn-bg: #fdf8f4; --warn-edge: #f2e7dd; --warn-icon: #d9600b;
+    --danger-fill: #fceae9; --danger-hover: #f5d9d7; --danger-ink: #e12c22;
+    --field: #f1f1f1; --cta: #2277cc;
 }
 @media (prefers-color-scheme: dark) {
     :root {
-        --bg: #17191d; --panel: #1f2228; --panel2: #262a31; --edge: #33383f;
-        --text: #d6d9de; --dim: #8a919b; --accent: #4f9dde; --ok: #59c96d;
-        --overlay: #000000aa; --overlay-text: #d6d9de;
+        --bg: #181818; --panel: #181818; --panel2: #222222; --edge: #313131;
+        --text: #ffffff; --dim: #b2b2b2; --accent: #4f9dde; --ok: #59c96d;
+        --overlay: #000000aa; --overlay-text: #ffffff;
+        --ink: #ffffff; --ink-body: #b2b2b2;
+        /* Rest stays #878787: it is the one value that reads as muted against both grounds.
+           Hover and toggled lift off the section background rather than dropping onto it. */
+        --btn-fg: #878787; --btn-fg-strong: #ffffff;
+        --btn-hover: #313131; --btn-active: #3d3d3d; --btn-outline: #313131;
+        --warn-bg: #2a1c13; --warn-edge: #3d2a1c; --warn-icon: #e8863c;
+        --danger-fill: #362a29; --danger-hover: #4b3230; --danger-ink: #ed716a;
+        --field: #282828;
+        /* #4f9dde as a fill gives white text 2.9:1, which is why it looked
+           washed out. This is 4.7:1 and still reads as the same blue. */
+        --cta: #2f6fe0;
     }
 }
-body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system, "Segoe UI", sans-serif; }
+body { background: var(--bg); color: var(--ink-body);
+    font: 400 var(--body-size)/1.45 var(--font); }
 .studio-main { display: flex; flex-direction: column; height: 100vh; }
 .topbar, .statusbar { display: flex; gap: 8px; align-items: center; padding: 6px 10px; background: var(--panel); border-bottom: 1px solid var(--edge); flex-wrap: wrap; }
 .statusbar { border-top: 1px solid var(--edge); border-bottom: none; color: var(--dim); min-height: 30px;
@@ -159,8 +190,11 @@ body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system,
    space. It has to sit on whichever control comes first, so when the update pill is showing it
    takes the margin and the view toggle gives its up — otherwise two auto margins would split
    the space between them and separate the group instead of keeping it together. */
-.topbar > .view-seg, .topbar > .update-btn { margin-left: auto; }
-.topbar > .update-btn ~ .view-seg { margin-left: 0; }
+.topbar > .preview-btn, .topbar > .update-offer { margin-left: auto; }
+.topbar > .update-offer ~ .preview-btn { margin-left: 0; }
+/* The Preview toggle: a labelled icon button, so it keeps the base rule's states — muted and
+   unfilled while showing the original art, filled via .active once redraws are showing. */
+
 /* Only the structural changes are gated on the overlay actually showing. A fixed height, not
    min-height: matching the OS title bar is what makes the window read as native, and a bar
    that wrapped to two rows would drag from somewhere the OS is not. */
@@ -182,36 +216,64 @@ body { background: var(--bg); color: var(--text); font: 13px/1.45 -apple-system,
 :root.wco .topbar button, :root.wco .topbar .seg { -webkit-app-region: no-drag; }
 /* The workspace's game, in the status bar beside the workspace it belongs to — click to open
    the Game drawer. Height matches .statusbar button so it sits on the same baseline. */
-.game-chip { display: inline-flex; gap: 6px; align-items: center; height: 28px; padding: 0 8px;
-    color: var(--dim); font-size: 12px; flex: none; }
+.game-chip { display: inline-flex; gap: 9px; align-items: center; height: 28px; padding: 0 8px;
+    color: var(--btn-fg); font-size: 16px; flex: none; }
 .game-chip-edition { color: var(--dim); opacity: 0.75; }
 .game-chip-edition::before { content: "·"; margin-right: 6px; }
-/* No border: the pill-style controls (update-btn, cta-btn) already went borderless, and a flat
-   fill reads calmer than an outlined chip at this density. Squircle rather than a plain
-   border-radius arc — the curvature eases into the straight edge instead of meeting it at a
-   visible tangent. Both are ignored gracefully by anything that predates them, leaving an
-   ordinary rounded-rect button. */
-/* height + inline-flex rather than relying on padding: a fixed height needs the content
-   centred explicitly, since line-height alone won't reliably centre 16px text in a 27px box
-   across every button (icon-only ones especially). More specific rules above set their own
-   explicit height (26px bumped to 27px alongside this one) or width for icon-square buttons,
-   which still wins the cascade over this. */
-/* A literal value, not --panel2: a specific flat grey the button fill and the dropdown outline
-   are meant to share (see select, below) — not the theme's general-purpose panel tone, which
-   still applies everywhere else. Deliberately the same in both colour schemes; nothing here
-   swaps it for dark mode. */
-button, .file-button { background: #ececec; color: var(--text); border: none;
-    border-radius: 5px; corner-shape: squircle; height: 28px; padding: 0 10px;
-    font-size: 16px; display: inline-flex; align-items: center; justify-content: center;
-    cursor: pointer; }
-button:hover, .file-button:hover { background: color-mix(in srgb, #ececec 92%, #000); }
-button:disabled { opacity: 0.45; cursor: default; }
-/* Border-color was the only active signal before; without a border, active needs its own tint
-   to stay visible — the same idea .seg-btn.active already uses at a lower strength. */
-button.active { background: color-mix(in srgb, var(--accent) 14%, #ececec); color: var(--accent); }
-button.active:hover { background: color-mix(in srgb, var(--accent) 14%, color-mix(in srgb, #ececec 92%, #000)); }
+/* ---- The one button rule ----
+   Three states, applied to every button in the app rather than per-family:
+     rest    — no background at all, symbol/text at --btn-fg
+     hover   — the containing squircle fills with --btn-hover, content at --btn-fg-strong
+     active  — toggled on without hover: fill stays at --btn-active, content --btn-fg-strong
+   Borderless and squircle throughout. height + inline-flex rather than padding alone, because
+   a fixed height needs its content centred explicitly — line-height won't reliably centre 16px
+   text in a 28px box, least of all for icon-only buttons. Deliberately scheme-independent:
+   these are literal greys, not theme tokens.
+
+   The three coloured buttons — Update (yellow), Generate (accent), destructive (red) — are not
+   exceptions to this rule, they are palette swaps of it: each re-points --btn-rest/-hover/-fg
+   locally and the declarations below do the rest, so shape, size, states and transitions stay
+   identical and only the hue differs. --btn-rest defaults to none, which is what makes an
+   ordinary button unfilled until hovered. */
+/* Keyed on the classes as well as the <button> tag: several controls are <label> or <span>
+   because they wrap a file input or need to nest a click target, and matching only `button`
+   silently skipped them — that is why the character-reference button had no hover or state
+   colour while looking identical in the markup. */
+button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn {
+    background: var(--btn-rest, none); color: var(--btn-fg); border: none;
+    border-radius: 999px; corner-shape: superellipse(1.6); height: 28px; padding: 0 8px;
+    font: 400 16px/1.2 var(--font); display: inline-flex; align-items: center;
+    justify-content: center; gap: 9px; cursor: pointer; }
+button:hover, .file-button:hover, .icon-btn:hover, .close-btn:hover, .cta-btn:hover,
+.cta2-btn:hover, .danger-btn:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
+button:disabled, .cta-btn:disabled, .cta2-btn:disabled, .danger-btn:disabled { opacity: 0.45; cursor: default; }
+button.active, .file-button.active, .icon-btn.active, .close-btn.active {
+    background: var(--btn-active); color: var(--btn-fg-strong); }
+button.active:hover, .file-button.active:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
+/* ---- Focus ----
+   No control draws a ring. The browser's default is an OS-accent outline (gold on this Mac)
+   that clashes with the palette, and every attempt to keep a "keyboard only" version of it
+   failed the same way: :focus-visible is not mouse-versus-keyboard, it is "would keystrokes
+   go here". A clicked select qualifies the moment it opens; a clicked text field qualifies
+   immediately. So every rule scoped to :focus-visible still fired on plain mouse use — first
+   as an outline, then, after that was removed, as a border-colour swap doing the same job.
+
+   Fields carry their own affordances instead: a text field shows a caret, a select opens its
+   list, and both fill on hover. Nothing here should reintroduce an outline, a border-colour
+   change or a box-shadow on :focus or :focus-visible for these controls. */
+button:focus, select:focus, input:focus, textarea:focus, [tabindex]:focus,
+button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible,
+[tabindex]:focus-visible { outline: none; }
+select:focus, select:focus-visible { border-color: var(--btn-outline); box-shadow: none; }
+input:focus, input:focus-visible, textarea:focus, textarea:focus-visible { box-shadow: none; }
 .file-button input[type=file] { display: none; }
-input, textarea { background: var(--panel2); color: var(--text); border: 1px solid var(--edge); border-radius: 5px; padding: 3px 7px; }
+/* Borderless: the fill alone marks the field. Squircle to match every other control, and a
+   28px min-height so a single-line input lines up with the buttons beside it — textarea keeps
+   growing past that. */
+input, textarea { background: var(--field); color: var(--text); border: none;
+    border-radius: 999px; corner-shape: superellipse(1.6); padding: 0 8px; min-height: 28px;
+    font: 400 16px/1.45 var(--font); }
+textarea { border-radius: 12px; padding: 6px 8px; }
 /* Dropdowns keep their outline rather than going borderless like buttons — they read as a
    field, not a command — and stay unfilled until hovered, so a page of them doesn't turn into
    a wall of panel2 boxes. The browser's own arrow is replaced with the app's chevron: a native
@@ -224,16 +286,21 @@ input, textarea { background: var(--panel2); color: var(--text); border: 1px sol
    not add to it, or a field would stand 2px taller than a same-height borderless button next
    to it in the same bar. */
 select { box-sizing: border-box; background: transparent; color: var(--text);
-    border: 1px solid #ececec; border-radius: 5px; corner-shape: squircle;
-    height: 28px; padding: 0 26px 0 7px;
+    border: 1px solid var(--btn-outline); border-radius: 999px; corner-shape: superellipse(1.6);
+    height: 28px; font: 400 16px/1.2 var(--font);
+    /* Same rhythm as a trailing-icon button: 8px edge, text, 9px, 16px chevron, 8px edge.
+       The right padding is 8 + 16 + 9 = 33px, since the chevron is painted as a background
+       image and takes no layout space of its own. */
+    padding: 0 33px 0 8px;
     appearance: none; -webkit-appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='14' height='14'%3E%3Cpath fill='%2368707c' d='M15.8537 7.64582C16.0493 7.84073 16.0499 8.15731 15.855 8.35292L10.39 13.8374C10.1751 14.0531 9.82574 14.0531 9.6108 13.8374L4.14582 8.35292C3.9509 8.15731 3.95147 7.84073 4.14708 7.64582C4.34269 7.4509 4.65927 7.45147 4.85418 7.64708L10.0004 12.8117L15.1466 7.64708C15.3415 7.45147 15.6581 7.4509 15.8537 7.64582Z'/%3E%3C/svg%3E");
-    background-repeat: no-repeat; background-position: right 6px center; background-size: 14px 14px; }
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='16' height='16'%3E%3Cpath fill='%23878787' d='M15.8537 7.64582C16.0493 7.84073 16.0499 8.15731 15.855 8.35292L10.39 13.8374C10.1751 14.0531 9.82574 14.0531 9.6108 13.8374L4.14582 8.35292C3.9509 8.15731 3.95147 7.84073 4.14708 7.64582C4.34269 7.4509 4.65927 7.45147 4.85418 7.64708L10.0004 12.8117L15.1466 7.64708C15.3415 7.45147 15.6581 7.4509 15.8537 7.64582Z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 8px center; background-size: 16px 16px; }
 /* Same #ececec as the button fill, on purpose: hovering a dropdown is meant to read as the
    same weight of surface a button sits on at rest. */
-select:hover { background-color: #ececec; }
+select:hover { background-color: var(--btn-hover); }
 @media (prefers-color-scheme: dark) {
-    select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='14' height='14'%3E%3Cpath fill='%238a919b' d='M15.8537 7.64582C16.0493 7.84073 16.0499 8.15731 15.855 8.35292L10.39 13.8374C10.1751 14.0531 9.82574 14.0531 9.6108 13.8374L4.14582 8.35292C3.9509 8.15731 3.95147 7.84073 4.14708 7.64582C4.34269 7.4509 4.65927 7.45147 4.85418 7.64708L10.0004 12.8117L15.1466 7.64708C15.3415 7.45147 15.6581 7.4509 15.8537 7.64582Z'/%3E%3C/svg%3E"); }
+    select { background-color: var(--field);
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='16' height='16'%3E%3Cpath fill='%239D9D9D' d='M15.8537 7.64582C16.0493 7.84073 16.0499 8.15731 15.855 8.35292L10.39 13.8374C10.1751 14.0531 9.82574 14.0531 9.6108 13.8374L4.14582 8.35292C3.9509 8.15731 3.95147 7.84073 4.14708 7.64582C4.34269 7.4509 4.65927 7.45147 4.85418 7.64708L10.0004 12.8117L15.1466 7.64708C15.3415 7.45147 15.6581 7.4509 15.8537 7.64582Z'/%3E%3C/svg%3E"); }
 }
 label { display: inline-flex; gap: 6px; align-items: center; }
 .settings { display: flex; gap: 12px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--edge); flex-wrap: wrap; align-items: flex-start; }
@@ -250,27 +317,47 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: var(--bg); border-bottom: 1px solid var(--edge); }
 .pane-header.category-bar select { flex: 1 1 auto; width: 100%; min-width: 0; }
 .tile-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-.tile-cell { position: relative; width: 68px; height: 68px; border: 2px solid transparent; border-radius: 4px; background: var(--panel2); cursor: pointer; }
+.tile-cell { position: relative; width: 68px; height: 68px; border: 2px solid transparent; border-radius: 4px; corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; }
 .tile-cell img { width: 64px; height: 64px; image-rendering: pixelated; display: block; }
 .tile-cell.selected { border-color: var(--accent); }
 .tile-placeholder { width: 64px; height: 64px; background: var(--panel2); }
 .badge { position: absolute; font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: 3px; background: var(--overlay); color: var(--overlay-text); }
 .badge.redraw { right: 2px; top: 2px; width: 8px; height: 8px; background: var(--ok); border-radius: 50%; }
 .badge.role { left: 2px; bottom: 2px; color: var(--dim); }
-.join-btn { height: 28px; padding: 0 10px; font-size: 12px; }
+.join-btn { height: 28px; font-size: 16px; }
 .join-btn.ticked { border-color: var(--accent); color: var(--accent); }
 /* Main-area tabs: the grid is the permanent first tab; every opened job/import result
    gets its own closable tab, decoupled from the group selection. */
-.main-tabs { display: flex; gap: 2px; margin-bottom: 10px; flex-wrap: wrap;
-    border-bottom: 1px solid var(--edge); }
-.main-tab { display: inline-flex; align-items: center; gap: 6px; padding: 5px 8px 6px 10px;
-    border: none; border-bottom: 2px solid transparent; margin-bottom: -1px;
-    border-radius: 6px 6px 0 0; background: transparent;
-    color: var(--dim); cursor: pointer; user-select: none; font-size: 12px; }
-.main-tab:hover { background: var(--panel); color: var(--text); }
-.main-tab.active { background: var(--panel); color: var(--text);
-    border-bottom-color: var(--accent); }
-.main-tab .tab-close { padding: 0 4px; font-size: 11px; }
+/* Tabs are the card in miniature: same status tint, same squircle, same numbered chip, and
+   the active ring is a border in the status colour rather than an underline in one fixed
+   accent. No rule under the row — the tabs are the objects, not a strip they sit in. */
+/* The tab row is the main pane's title bar, so it lines up with the sidebar's ITEMS header:
+   the negative margins cancel .pane's 10px padding so it spans the full width and starts at
+   the very top, and it repeats that header's 5px/10px padding, panel fill and hairline so
+   the two read as one bar across the app. */
+.main-tabs, .pane-header.as-title-bar {
+    margin: -10px -10px 10px; padding: 5px 10px; box-sizing: border-box;
+    background: var(--panel); border-bottom: 1px solid var(--edge); }
+.main-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.main-tab { display: inline-flex; align-items: center; gap: 9px; padding: 0 8px;
+    min-height: 28px; box-sizing: border-box; border: 1.5px solid transparent;
+    border-radius: 9px; corner-shape: superellipse(1.6);
+    --job-ink: var(--dim);
+    cursor: pointer; user-select: none; font: 500 var(--h3-size)/1.3 var(--font);
+    /* Inactive tabs sit back: a fraction of the tint and body-weight ink. The open one takes
+       the full card tint, the full-strength ring and heading ink, so which is open reads at
+       a glance rather than from a 2px underline. */
+    background: color-mix(in srgb, var(--job-ink) 8%, var(--panel));
+    color: var(--ink-body); }
+.main-tab .tab-glyph { opacity: 0.7; }
+.main-tab:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent);
+    background: color-mix(in srgb, var(--job-ink) 14%, var(--panel)); }
+.main-tab.active { border-color: var(--job-ink); color: var(--ink);
+    background: color-mix(in srgb, var(--job-ink) 24%, var(--panel));
+    box-shadow: 0 3px 12px #0003; }
+.main-tab.active .tab-glyph { opacity: 1; }
+.main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; }
+.main-tab .tab-close { padding: 0; }
 .main-tab .tab-glyph { display: inline-flex; align-items: center; }
 /* Platter and group prompt share a row when there's space; the prompt wraps below
    on narrow panes. */
@@ -280,25 +367,30 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     margin-top: 8px; margin-bottom: 0; resize: vertical; overflow-y: auto; }
 /* Segmented icon controls (view source/redraw, generation quality). --seg-bg feeds the
    quality badge's ring so it masks the bars behind it on any segment state. */
-.seg { display: inline-flex; }
-.seg-btn { --seg-bg: var(--panel2); width: 30px; height: 28px; padding: 0;
+/* One outline around the whole group, matching select's border/corner treatment — box-sizing
+   so the 1px border comes out of the 28px rather than adding to it, overflow:hidden so the
+   square segment buttons inside get clipped to the pill silhouette rather than poking past it
+   at the two ends. */
+.seg { display: inline-flex; box-sizing: border-box; height: 28px; border: 1px solid var(--btn-outline);
+    border-radius: 999px; corner-shape: superellipse(1.6); overflow: hidden; }
+/* Individual segments are borderless and unfilled at rest, same as a plain select — only the
+   outer .seg carries the border now, so there is nothing left to collapse with margin-left,
+   and no per-segment radius since overflow:hidden on .seg already caps the two end segments. */
+.seg-btn { --seg-bg: transparent; width: 30px; height: 28px; padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
-    background: var(--seg-bg); color: var(--text); border: 1px solid var(--edge);
-    border-radius: 0; margin-left: -1px; position: relative; }
-.seg-btn:first-child { border-top-left-radius: 5px; border-bottom-left-radius: 5px; margin-left: 0; }
-.seg-btn:last-child { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
-.seg-btn:hover { border-color: var(--accent); z-index: 1; }
-.seg-btn.active { --seg-bg: color-mix(in srgb, var(--accent) 18%, var(--panel2));
-    border-color: var(--accent); z-index: 1; }
+    background: var(--seg-bg); color: var(--btn-fg); border: none;
+    border-radius: 0; position: relative; }
+.seg-btn:hover { --seg-bg: var(--btn-hover); color: var(--btn-fg-strong); z-index: 1; }
+.seg-btn.active { --seg-bg: var(--btn-active); color: var(--btn-fg-strong); z-index: 1; }
 .seg-icon { position: relative; width: 16px; height: 16px; display: block; }
 .seg-icon svg { display: block; width: 16px; height: 16px; }
-.seg-badge { position: absolute; inset: 0; }
-.badge-ring { fill: var(--seg-bg); }
-.icon-btn.gen-btn { width: 52px; border-color: var(--accent); }
+/* Accent-tinted background rather than an accent border — .icon-btn has no border to colour
+   any more, so these lean on the same tint button.active uses to signal state. */
+.icon-btn.gen-btn { width: 52px; background: var(--btn-active); color: var(--btn-fg-strong); }
 .charref-btn { position: relative; }
-.charref-btn.active { border-color: var(--accent); }
+.charref-btn.active { background: var(--btn-active); color: var(--btn-fg-strong); }
 .charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: 4px; }
-.charref-remove { position: absolute; top: -7px; right: -7px; padding: 0 4px; font-size: 10px;
+.charref-remove { position: absolute; top: -7px; right: -7px; padding: 0 4px; font-size: 16px;
     background: color-mix(in srgb, var(--panel) 82%, transparent);
     opacity: 0; pointer-events: none; transition: opacity 0.1s; }
 .charref-btn:hover .charref-remove { opacity: 1; pointer-events: auto; }
@@ -307,7 +399,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    positioned from the layout manifest, so seamless runs butt together and their
    end gap renders exactly as it will on the generated sheet. */
 .platter-abs { position: relative; aspect-ratio: 1; margin-bottom: 8px; }
-.platter-cell { position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px; display: flex; align-items: center; justify-content: center; }
+.platter-cell { position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); display: flex; align-items: center; justify-content: center; }
 /* Must out-rank .platter-cell's position: relative — cells inside .platter-abs are
    placed by the layout manifest, not by flow. */
 .platter-cell.abs-cell { position: absolute; box-sizing: border-box; aspect-ratio: auto;
@@ -321,11 +413,14 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .platter-cell .cell-label, .run-cell .cell-label { position: absolute; left: 3px; top: 2px; font-size: 10px; color: var(--overlay-text); background: var(--overlay); padding: 0 3px; border-radius: 3px; }
 .platter-abs .platter-cell .cell-label, .platter-abs .run-cell .cell-label { opacity: 0; transition: opacity 0.1s; }
 .platter-abs .platter-cell:hover .cell-label, .platter-abs .run-cell:hover .cell-label { opacity: 1; }
-.platter-cell .cell-remove, .run-cell .cell-remove { position: absolute; right: 2px; top: 2px; padding: 0 5px; font-size: 11px;
-    background: color-mix(in srgb, var(--panel) 82%, transparent); color: var(--text);
+/* The one button that keeps a resting fill: it floats over artwork, where an unfilled × would
+   be unreadable against whatever pixels sit behind it. Keeps the scrim, takes the shared
+   colours. */
+.platter-cell .cell-remove, .run-cell .cell-remove { position: absolute; right: 2px; top: 2px; padding: 0 5px; font-size: 16px;
+    background: color-mix(in srgb, var(--panel) 82%, transparent); color: var(--btn-fg);
     opacity: 0; pointer-events: none; transition: opacity 0.1s; }
 .platter-cell:hover .cell-remove, .run-cell:hover .cell-remove { opacity: 1; pointer-events: auto; }
-.platter-cell .cell-remove:hover, .run-cell .cell-remove:hover { background: color-mix(in srgb, var(--panel2) 92%, transparent); }
+.platter-cell .cell-remove:hover, .run-cell .cell-remove:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 /* The select and its sibling buttons share one pinned height so they line up in
    every browser (Edge renders selects shorter than the flex row's tallest item).
    The select is the only header item allowed to shrink — ＋ stays glued to it, and
@@ -335,35 +430,69 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    would move ＋ to the next line instead of ever shrinking the select. */
 .group-select-wrap { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; }
 .header-actions { display: flex; gap: 6px; align-items: center; flex: 1 0 auto; }
-.cta-split { position: relative; display: inline-flex; }
-.cta-split .cta-main { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right: none; }
-.cta-split .cta-arrow { border-top-left-radius: 0; border-bottom-left-radius: 0; padding: 0 7px;
-    border-left: 1px solid color-mix(in srgb, #000 30%, var(--accent)); }
+/* Same construction as the update offer: one pill carries the fill and clips both halves, so
+   Generate and its chevron read as a single button rather than two squares welded together.
+   The chevron is the secondary half — like the update ×, it gets its own inset hover halo
+   rather than filling its whole box, and hovering the main half darkens the entire pill. */
+/* A real split button: two independent targets sharing one pill silhouette. Each half fills
+   its OWN full area on hover — no inset halo, no darkening the whole shape from one side —
+   which is what makes it read as two buttons rather than one with a decoration. The wrapper
+   carries the outer shape and clips both halves to it (overflow: hidden), so neither child
+   needs a matching radius, and a hairline divider keeps the boundary legible while both are
+   at rest. */
+.cta-split { position: relative; display: inline-flex; align-items: center; height: 28px; }
+/* Each half rounds its own outer corners rather than the wrapper clipping them. overflow:hidden
+   on the wrapper would be simpler, but .cta-menu is a child of it — clipping the halves clipped
+   the open dropdown too, so the chevron appeared to do nothing. */
+.cta-split .cta-btn { height: 100%; }
+.cta-split .cta-main { border-radius: 999px 0 0 999px; }
+.cta-split .cta-arrow { border-radius: 0 999px 999px 0; }
+/* ---- Icon-leading button rhythm ----
+   One pattern everywhere a button starts with a 16px icon and then has a label: 8px from the
+   edge to the icon, 9px from the icon to the text. The 9px is a gap, not padding, so it stays
+   correct if an icon is swapped or dropped.
+
+   Listed by family rather than matched with :has(> svg:first-child): that selector outranks the
+   icon-only families' own `padding: 0`, so it would have re-padded every square icon button and
+   pushed their glyphs off-centre. The narrow-sidebar rule for Properties reuses the same
+   selector further down and wins on source order, keeping that button square when its label
+   hides. Right padding is left to each family — a side ending in text wants more room than one
+   ending in an icon. */
+.side-section h5 button:has(> .btn-label) { padding-left: 8px; gap: 9px; }
+.cta-split .cta-arrow { padding: 0; width: 28px; justify-content: center;
+    box-shadow: inset 1px 0 0 color-mix(in srgb, #000 18%, transparent); }
+/* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
 .cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
-    background: var(--panel); border: 1px solid var(--edge); border-radius: 6px;
-    padding: 4px; box-shadow: 0 6px 20px #0004; white-space: nowrap; }
-.cta-menu-item { display: flex; gap: 8px; align-items: center; padding: 6px 10px;
-    border-radius: 4px; cursor: pointer; font-size: 12px; color: var(--text); }
-.cta-menu-item:hover { background: var(--panel2); }
+    display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
+    border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
+    overflow: hidden; padding: 6px; box-shadow: 0 8px 28px #0005; white-space: nowrap; }
+.cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
+    padding: 8px; border-radius: 8px; corner-shape: superellipse(1.6);
+    cursor: pointer; font-size: 16px; color: var(--text); }
+.cta-menu-item:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .cta-menu-item.disabled { opacity: 0.45; pointer-events: none; }
 .cta-menu-item svg { display: block; }
 .cta-menu-item input[type=file] { display: none; }
-/* Matches .pane-header select's height on purpose — see the comment above that rule. */
+/* Matches .pane-header select's height on purpose — see the comment above that rule.
+   Transparent-until-hover like every other icon-only button; the shared rule below sets that,
+   this only pins the square. */
 .new-group-wrap > button { width: 28px; height: 28px; padding: 0; display: inline-flex;
     align-items: center; justify-content: center; line-height: 1; }
 .sheet-actions { display: flex; gap: 6px; }
 .cta-actions { display: flex; gap: 6px; margin-left: auto; align-items: center; }
-.cta-btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px;
-    background: var(--accent); border: none; color: #fff;
-    border-radius: 5px; corner-shape: squircle; font-size: 12px; cursor: pointer; }
-.cta-btn:hover { background: color-mix(in srgb, var(--accent) 85%, #000); }
+/* Accent palette swap of the base button rule — see it for the state model. */
+.cta-btn { --btn-rest: var(--cta); --btn-fg: #fff; --btn-fg-strong: #fff;
+    --btn-hover: color-mix(in srgb, var(--cta) 85%, #000);
+    --btn-active: color-mix(in srgb, var(--cta) 85%, #000); }
 .cta-btn:disabled, .cta-btn.disabled { opacity: 0.45; pointer-events: none; cursor: default; }
 .cta-btn svg { display: block; }
 .cta-btn input[type=file] { display: none; }
-.icon-btn { width: 26px; height: 26px; padding: 0; display: inline-flex; align-items: center;
-    justify-content: center; background: var(--panel2); color: var(--text);
-    border: 1px solid var(--edge); border-radius: 5px; cursor: pointer; }
-.icon-btn:hover { border-color: var(--accent); }
+/* ---- Icon-only buttons ----
+   A 28px squircle square rather than a text pill; states come from the base button rule.
+   Marked with an explicit class, NOT a :has() selector: `button:has(> svg):not(:has(> :not(svg)))`
+   looks like it means "contains only an icon", but text nodes are not elements, so a button
+   holding an icon AND a text label still matches it — that squashed Settings to 28px wide. */
+.icon-btn { width: 28px; height: 28px; padding: 0; }
 .icon-btn:disabled, .icon-btn.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .icon-btn svg { display: block; }
 .icon-btn input[type=file] { display: none; }
@@ -379,7 +508,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .region.dragging { border-style: dashed; }
 .revision-row { display: flex; gap: 8px; margin-top: 6px; }
 .revision-row input { flex: 1; }
-.hint { color: var(--dim); font-size: 12px; }
 .inspector-tile label, .dark-panel label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin-bottom: 6px; }
 .inspector-tile img { width: 128px; height: 128px; image-rendering: pixelated; }
 .ab-pair { display: flex; gap: 8px; margin-bottom: 8px; }
@@ -392,7 +520,7 @@ figcaption { color: var(--dim); font-size: 11px; }
 .dark-preview img { width: 84px; height: 84px; image-rendering: pixelated; }
 .spinner { width: 12px; height: 12px; border: 2px solid var(--dim); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: 5px; padding: 3px 9px; }
+.ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: 5px; corner-shape: superellipse(1.6); padding: 3px 9px; }
 ::placeholder { font-style: italic; color: var(--dim); opacity: 1; }
 select.mixed { font-style: italic; color: var(--dim); }
 .settings .dark-panel { border-top: 1px solid var(--edge); padding-top: 8px; display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
@@ -408,13 +536,17 @@ select.mixed { font-style: italic; color: var(--dim); }
 .ws-chip.blocked { border-color: #e0a030; color: #e0a030; }
 .file-button.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .style-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: 4px; }
+.style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); }
 /* ---- Resizable studio layout + jobs ---- */
 .studio-body { display: flex; flex: 1; min-height: 0; user-select: none; }
 .sidebar { display: flex; flex-direction: column; min-width: 220px; overflow: hidden; border-right: 1px solid var(--edge); }
 .side-section { overflow: auto; min-height: 80px; display: flex; flex-direction: column; }
 .side-section.grow { flex: 1; }
-.side-section h5 { margin: 0; padding: 5px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); background: var(--panel); border-bottom: 1px solid var(--edge); position: sticky; top: 0; z-index: 1; }
+/* Pane titles take the Heading2 role, in the case they are written in. */
+.side-section h5 { margin: 0; padding: 5px 10px;
+    font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink);
+    background: var(--panel); border-bottom: 1px solid var(--edge);
+    position: sticky; top: 0; z-index: 1; }
 .side-section .pane { border-right: none; flex: 1; }
 .h-splitter { height: 5px; cursor: row-resize; background: var(--edge); flex: none; }
 .v-splitter { width: 5px; cursor: col-resize; background: var(--edge); flex: none; }
@@ -426,42 +558,83 @@ select.mixed { font-style: italic; color: var(--dim); }
 .sidebar-strip:hover { background: var(--panel2); }
 .sidebar-strip .chevron { color: var(--dim); }
 .sidebar-strip .strip-label { writing-mode: vertical-rl; transform: rotate(180deg);
-    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim); }
+    font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink-body); }
 .collapse-ctl { cursor: pointer; margin-right: 2px; }
 .props-column { flex: none; background: var(--bg); border-right: 1px solid var(--edge); }
 .statusbar-spacer { flex: 1; }
-.jobs-btn { font-size: 12px; padding: 0 10px; height: 28px; display: inline-flex; align-items: center; gap: 5px; }
-.pill { border-radius: 999px; padding: 0 6px; font-size: 10px; line-height: 15px;
-    font-weight: 600; color: #fff; }
-.pill-progress { background: #b8860b; }
-.pill-review { background: var(--accent); }
+.jobs-btn { font-size: 16px; height: 28px; display: inline-flex; align-items: center; }
+/* A button ending in a pill closes at 4px, not the usual 8px: the pill carries its own visual
+   padding, so a full gutter reads as a gap rather than a margin. The × buttons do not need this
+   — .nested-close already insets its 20px halo 4px from its own right edge, so those already
+   close at 4px and adding padding here would double it. */
+button:has(> .pill:last-child) { padding-right: 4px; }
+/* Pills also sit 4px from each other, tighter than the 9px between a label and its first pill:
+   they read as one cluster of counts, not as separate items. A margin rather than a smaller
+   gap, because gap is per-container and would also close up the label. */
+.pill + .pill { margin-left: -5px; }
+/* Fixed 20px square, same squircle as everything else. inline-flex + centring rather than
+   line-height, so a two-digit count stays centred in the same box a one-digit count uses. */
+.pill { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center;
+    justify-content: center; border-radius: 999px; corner-shape: superellipse(1.6);
+    padding: 0; font-size: 12px; font-weight: 600; color: #fff; }
+/* Same hue as the card for the same state — they were swapped, so a blue "Running" card
+   was counted in an amber pill. --cta rather than --accent because a pill is a fill under
+   white text: --accent is 2.9:1 in dark, --cta is 4.7:1. The review amber is darkened for
+   the same reason (#d9a13c is 2.3:1 under white; this is 3.3:1). */
+.pill-progress { background: var(--cta); }
+.pill-review { background: #b8860b; }
 .pill-done { background: #3fa65b; }
 .pill-failed { background: #d94f4f; }
 .pill-cancelled { background: var(--dim); }
+/* No chrome of its own: the cards are the object, so they float straight on the page. */
 .jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: 60; width: 330px;
-    max-height: 55vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: 8px; padding: 6px; box-shadow: 0 8px 28px #0005; }
-.close-btn { background: none; border: none; border-radius: 5px; padding: 1px 7px;
-    color: var(--dim); }
-.close-btn:hover { background: var(--panel2); border: none; color: var(--text); }
+    max-height: 55vh; overflow-y: auto; padding: 0; background: none; border: none;
+    box-shadow: none; }
+/* States come from the base button rule; this only pins the icon square. */
+/* No border-radius override: it inherits the base rule's 999px like every other icon
+   button, so corner-shape actually has a corner to reshape. A 9px radius on a 28px box
+   left it a plain rounded rect while its neighbours were full squircles. */
+.close-btn { padding: 1px 7px; }
 .platter-cell.ghost-cell { border: 1px dashed var(--edge); background: var(--panel);
     opacity: 0.55; }
 .main-pane .pane { border-right: none; }
-.jobs-panel { padding: 8px; display: flex; flex-direction: column; gap: 6px; }
-.job { border: 1px solid var(--edge); border-radius: 6px; padding: 6px 8px; cursor: pointer; background: var(--panel2); }
-.job:hover { border-color: var(--accent); }
-.job.active { border-color: var(--accent); }
-.job-line { display: flex; gap: 8px; align-items: center; justify-content: space-between; }
-.job-kind { color: var(--dim); font-size: 11px; }
-.job-state { display: inline-flex; gap: 5px; align-items: center; font-size: 12px; }
-.job.state-running .job-state { color: var(--accent); }
-.job.state-awaitingreview .job-state { color: #d9a13c; }
-.job.state-placing .job-state { color: #d9a13c; }
-.job.state-failed .job-state { color: #e05252; }
+.jobs-panel { padding: 0; display: flex; flex-direction: column; gap: 8px; }
+/* One card per job. --job-ink is the status colour; the fill is derived from it against the
+   panel, so a single value per state covers both themes and stays legible in each. */
+.job { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center;
+    gap: 10px; padding: 10px 12px; cursor: pointer; box-sizing: border-box;
+    /* The active ring is a real border, not a spread box-shadow: a border follows
+       corner-shape, a shadow's spread does not, so the ring came out a rounded rect sitting
+       around a squircle. Transparent at rest keeps the geometry identical either way. */
+    border: 1.5px solid transparent;
+    border-radius: 12px; corner-shape: superellipse(1.6);
+    --job-ink: var(--dim);
+    background: color-mix(in srgb, var(--job-ink) 16%, var(--panel));
+    box-shadow: 0 4px 14px #0003; }
+.job.active { border-color: var(--job-ink); }
+.job-icon { display: inline-flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; font-size: 20px; line-height: 1; color: var(--job-ink); }
+.job-icon .spinner { width: 16px; height: 16px; border-color: color-mix(in srgb,
+    var(--job-ink) 35%, transparent); border-top-color: var(--job-ink); }
+.job-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.job-title { display: inline-flex; align-items: center; gap: 8px; min-width: 0;
+    font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The run number, in the same squircle chip the rest of the app uses for counts. */
+.job-num { flex: none; display: inline-flex; align-items: center; justify-content: center;
+    min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
+    corner-shape: superellipse(1.6); font: 500 12px/1 var(--font);
+    background: color-mix(in srgb, var(--job-ink) 30%, transparent); color: var(--ink); }
+.job-action { justify-self: end; align-self: center; }
+.job:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent); }
+
+
+
+
 
 /* ---- Slice placement step ---- */
 .placement-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--stage, 240px) + 8px)); gap: 10px; margin-top: 8px; }
-.placement-cell { border: 1px solid var(--edge); border-radius: 6px; padding: 3px; background: var(--panel); }
+.placement-cell { border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); padding: 3px; background: var(--panel); }
 .placement-cell.edited { border-color: var(--accent); }
 .placement-cell.skipped .placement-stage { opacity: 0.35; cursor: default; }
 .placement-cell.focused { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -471,7 +644,7 @@ select.mixed { font-style: italic; color: var(--dim); }
 .frame-versions { display: flex; gap: 4px; align-items: center; font-size: 0.75rem; color: var(--dim); }
 .frame-versions button { padding: 0 7px; line-height: 1.35; }
 .character-ref { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-.character-ref-thumb { height: 44px; border-radius: 4px; border: 1px solid var(--edge); }
+.character-ref-thumb { height: 44px; border-radius: 4px; corner-shape: superellipse(1.6); border: 1px solid var(--edge); }
 .ref-header { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
 .ref-header strong { flex: 1; }
 .ref-header button, .ref-header .file-button {
@@ -481,51 +654,97 @@ select.mixed { font-style: italic; color: var(--dim); }
 .style-ref-thumb-wrap.clickable { cursor: pointer; }
 .settings-wrap { position: relative; }
 .menu-backdrop { position: fixed; inset: 0; z-index: 59; }
+/* Icon-and-label rows with a squircle highlight inset from the popup's own edge — the macOS
+   app-picker look, not a flush-edge list. The popup keeps its own border/radius; each row's
+   highlight is a second, smaller shape floating inside it. */
 .settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
-    display: flex; flex-direction: column; min-width: 130px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; padding: 4px; }
-.settings-menu button { border: none; background: none; border-radius: 4px;
-    text-align: left; padding: 6px 10px; }
-.settings-menu button:hover { background: var(--panel2); }
+    display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
+    border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
+    overflow: hidden; padding: 6px; box-shadow: 0 8px 28px #0005; }
+/* justify-content: flex-start overrides the base button rule's own :center — that rule centres
+   a pill's text on itself, which is right there but wrong here: these rows stretch to the full
+   width of the popup (flex column parent), and centering within that stretched width put each
+   icon+label group wherever the row's own content happened to be wide, not flush left. */
+.settings-menu button { display: flex; align-items: center; justify-content: flex-start;
+    border: none; background: none; border-radius: 8px;
+    corner-shape: superellipse(1.6); text-align: left; padding: 8px; font-size: 16px; }
+.settings-menu button svg { flex: none; }
+.settings-menu button:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .new-group-wrap { position: relative; }
 .new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 60;
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: 6px; padding: 8px; box-shadow: 0 6px 20px #0004; }
+    border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px; box-shadow: 0 6px 20px #0004; }
 .new-group-menu input { width: 190px; }
-.ws-split { display: inline-flex; flex: none; }
-.ws-name { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: 5px 0 0 5px; padding: 2px 8px; font-size: 12px; white-space: nowrap;
-    max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+/* Same outlined-pill language as .seg and select: one border/corner-shape around the whole
+   group, the two halves inside borderless and unfilled until interacted with — not two
+   separately-bordered boxes glued together. */
+.ws-split { display: inline-flex; flex: none; box-sizing: border-box; height: 28px;
+    border: 1px solid var(--btn-outline); border-radius: 999px; corner-shape: superellipse(1.6);
+    overflow: hidden; }
+.ws-name { background: transparent; border: none; padding: 0 8px; font-size: 16px;
+    white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
+    display: inline-flex; align-items: center; }
 .ws-name.blocked { color: #d9a13c; }
-/* The × is the right segment of the workspace split button — it must keep the button
-   chrome (the global .close-btn rule strips it), sharing the name segment's right
-   border as the split divider. */
-.ws-close { background: var(--panel2); border: 1px solid var(--edge); border-left: none;
-    border-radius: 0 5px 5px 0; padding: 2px 8px; font-size: 12px; color: var(--dim); }
-.ws-close:hover { background: color-mix(in srgb, var(--text) 8%, var(--panel2));
-    border: 1px solid var(--edge); border-left: none; color: var(--text); }
-/* Update offer: centred in the title bar between the two flexible spacers. Deliberately the
-   loudest thing in the chrome — it appears rarely and is easy to miss otherwise. */
-/* Centred on the bar itself, not on whatever space the controls leave over — with the wordmark
-   and game chip gone the left side is empty, so an in-flow offer drifted well left of centre.
-   Taken out of flow to do it: the two cannot collide above ~700px of bar, and the studio's grid
-   already needs ~1000px. */
-/* A bare yellow pill saying "Update", sitting with the other title bar controls rather than
-   floating mid-bar — the word and the colour say enough on their own, and the tooltip carries
-   the detail. No border: the fill is already the loudest thing in the chrome. There is no
-   dismiss; an update that has been found stays on offer until it is taken. */
-/* Lighter yellow at rest, darker on hover — inverted from the first version, and now the same
-   direction as every other button's hover (color-mix toward black), just with hand-picked
-   values instead of a formula so the two yellows stay a specific pairing. */
-.update-btn { background: #ffc61a; color: #221a00; border: none; font-weight: 700;
-    border-radius: 999px; height: 28px; padding: 0 14px; font-size: 16px; cursor: pointer;
-    /* A squircle rather than a plain arc: border-radius alone is a quarter-ellipse, which meets
-       the straight edge at a visible tangent, where a superellipse eases into it. Ignored by
-       anything that does not know corner-shape, which just leaves an ordinary pill. */
-    corner-shape: squircle; }
-.update-btn:hover { background: #f5b301; }
+/* Both :hover states name background explicitly — the generic `button:hover` grey sits later
+   in this file at the same specificity, and would otherwise fill the whole 28px box rather
+   than leaving the 20px halo from .nested-close to do it. */
+.ws-close, .ws-close:hover { background: none; }
+.ws-close { color: var(--btn-fg); }
+.ws-close:hover { color: var(--btn-fg-strong); }
+/* × buttons nested inside another control — the workspace split, the update offer — get a
+   hover halo instead of filling their own box: a 20px squircle inset 4px from the top, bottom
+   and right, rather than the outer 28px hit-area itself lighting up. top:4px + bottom:4px on a
+   28px-tall parent is what gives the 20px without a separate height declaration. The outer
+   button stays a plain, unfilled 28px square — it is only ever a click target now, painted
+   nowhere — so this only concerns the ones actually meant to sit inside a compound control,
+   not every standalone .close-btn (drawer, lightbox, properties column). */
+/* A fixed 28px width, not just height: the icon centres in the button's own full content box
+   via the base button rule's flex-centering, and that box has to actually BE 28px wide for
+   that centring to land on the same spot as the halo below, which is right-anchored at 4px in
+   a 20px box (4+20+4=28). .ws-close gets 28px from .close-btn already; spelling it out here
+   too means any future nested-close user is correct without needing that second class. */
+.nested-close { position: relative; width: 28px; padding: 0; }
+.nested-close::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: 4px;
+    width: 20px; border-radius: 999px; corner-shape: superellipse(1.6); background: transparent; }
+.nested-close:hover::before { background: var(--btn-hover); }
+.nested-close svg { position: relative; z-index: 1; }
+/* Update offer: pinned with the other trailing controls (see .topbar > .update-offer above),
+   not floating mid-bar. Deliberately the loudest thing in the chrome — it appears rarely and is
+   easy to miss otherwise. One continuous yellow pill carries both halves — the offer and its
+   dismiss are one shape, not two separate boxes with a gap between them — so the fill, radius
+   and corner-shape live on the wrapper; overflow:hidden clips both children to that one shape
+   rather than each needing its own matching radius. */
+.update-offer { display: inline-flex; align-items: center; height: 28px;
+    background: #ffc61a; border-radius: 999px; corner-shape: superellipse(1.6);
+    overflow: hidden;
+    /* A superellipse rather than a plain arc: border-radius alone is a quarter-ellipse, which
+       meets the straight edge at a visible tangent, where a superellipse eases into it. The
+       argument is K in |x|^2K + |y|^2K = 1, not the exponent itself — 1.6 here means exponent
+       3.2, between an ordinary round corner (K=1, exponent 2) and "squircle" (K=2, exponent 4).
+       border-radius still sets the corner's actual size; this only reshapes the curve inside
+       it. Ignored by anything that does not know corner-shape, which just leaves an ordinary
+       pill from border-radius alone. */ }
+/* Warning/update palette swap of the base button rule — see it for the state model. Both halves
+   re-point --btn-* to the yellow triad and set --btn-rest to none, because the wrapper above
+   already carries the fill: darkening only one half left the other visibly lighter underneath,
+   a seam across what reads as one shape. The wrapper takes the hover instead, via :has(), so
+   the WHOLE pill darkens together.
+
+   Asymmetric padding: 14px on the left is the pill's outer edge, but on the right the text is
+   butting against the × rather than an edge, and the halo already carries its own 4px inset —
+   so a matching 14px there read as a visible gap mid-pill. 6px + the halo's 4px lands at the
+   10px the two sides actually look even at. */
+.update-btn { --btn-rest: none; --btn-fg: #221a00; --btn-fg-strong: #221a00;
+    --btn-hover: none; height: 100%; padding: 0 6px 0 14px; }
+.update-offer:has(.update-btn:hover) { background: #f5b301; }
+/* The dismiss × sits inside the same yellow pill, not beside it, so its halo is the darker
+   yellow rather than the neutral grey nested-close uses elsewhere — grey would read as a hole
+   punched in the yellow rather than part of it. */
+.update-dismiss { --btn-rest: none; --btn-fg: #7a5f00; --btn-fg-strong: #221a00;
+    --btn-hover: none; height: 100%; }
+.update-dismiss.nested-close:hover::before { background: #f5b301; }
 @media (prefers-reduced-motion: no-preference) {
-    .update-btn { animation: update-in 240ms ease-out; }
+    .update-offer { animation: update-in 240ms ease-out; }
 }
 @keyframes update-in { from { opacity: 0; transform: translateY(-4px); } }
 
@@ -536,14 +755,14 @@ select.mixed { font-style: italic; color: var(--dim); }
 .gate { position: fixed; z-index: 201; top: 50%; left: 50%; translate: -50% -50%;
     width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
     background: var(--panel); color: var(--text); border: 1px solid var(--edge);
-    border-radius: 10px; padding: 22px 24px; box-shadow: 0 16px 56px #0007; }
+    border-radius: 10px; corner-shape: superellipse(1.6); padding: 22px 24px; box-shadow: 0 16px 56px #0007; }
 .gate h2 { margin: 0 0 10px; font-size: 17px; }
 .gate p { margin: 0 0 12px; color: var(--dim); text-wrap: pretty; }
 .gate p strong { color: var(--text); }
 .gate-missing { margin: 0 0 14px; padding: 0; list-style: none; display: flex;
     flex-direction: column; gap: 8px; }
 .gate-missing li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); }
 .gate-missing strong { font-size: 13px; }
 .gate-missing span { color: var(--dim); font-size: 12px; }
 
@@ -552,7 +771,7 @@ select.mixed { font-style: italic; color: var(--dim); }
 .search-root { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--dim); }
 .found-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: 5px; }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: 5px; corner-shape: superellipse(1.6); }
 .found-what { display: flex; align-items: center; gap: 6px; flex: none; }
 .found-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--dim); font-size: 12px; }
@@ -577,7 +796,7 @@ select.mixed { font-style: italic; color: var(--dim); }
 .approved-thumb { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated;
     background: var(--panel2); border: 1px solid var(--edge); border-radius: 3px; cursor: pointer; }
 .approved-thumb.excluded { opacity: 0.3; filter: grayscale(1); border-style: dashed; }
-.placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: 4px;
+.placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: 4px; corner-shape: superellipse(1.6);
     background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 20px 20px;
     touch-action: none; user-select: none; cursor: grab; }
 .placement-stage:active { cursor: grabbing; }
@@ -600,12 +819,22 @@ select.mixed { font-style: italic; color: var(--dim); }
     text-overflow: ellipsis; white-space: nowrap; }
 .placement-scale { font-size: 0.72rem; color: var(--dim); width: 36px; text-align: right; }
 .placement-reset { padding: 1px 6px; }
-.job.state-done .job-state { color: var(--ok); }
-.job-time { color: var(--dim); font-size: 11px; }
-.job-dismiss { padding: 0 6px; font-size: 11px; }
+
+.job-state { font: 400 var(--body-size)/1.35 var(--font); color: var(--job-ink); }
+/* One status palette, shared by the job cards and the job tabs. */
+.job.state-queued, .job.state-running,
+.main-tab.state-queued, .main-tab.state-running { --job-ink: var(--accent); }
+.job.state-awaitingreview, .job.state-placing,
+.main-tab.state-awaitingreview, .main-tab.state-placing { --job-ink: #d9a13c; }
+.job.state-failed, .main-tab.state-failed { --job-ink: #e05252; }
+.job.state-interrupted, .main-tab.state-interrupted { --job-ink: var(--warn-icon); }
+.job.state-cancelled, .main-tab.state-cancelled { --job-ink: var(--dim); }
+.job.state-done, .main-tab.state-done { --job-ink: var(--ok); }
 .revisions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-.revision-chip { font-size: 11px; padding: 2px 8px; }
-.revision-chip.active { border-color: var(--ok); color: var(--ok); }
+.revision-chip { font-size: 16px; padding: 2px 8px; }
+/* border-color is dead since buttons went borderless — the fill comes from button.active;
+   this only recolours the numeral so the live revision reads green. */
+.revision-chip.active { color: var(--ok); }
 .error-text { color: #e05252; }
 .pending.running { border-color: var(--dim); }
 .pending-canvas { max-width: 100%; }
@@ -617,7 +846,7 @@ select.mixed { font-style: italic; color: var(--dim); }
 .engine-row code { background: var(--panel2); padding: 0 5px; border-radius: 3px; }
 /* ---- Item layer ---- */
 .item-grid { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 6px; padding: 2px; }
-.item-cell { position: relative; border: 2px solid transparent; border-radius: 5px; background: var(--panel2); cursor: pointer; padding: 4px 4px 2px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.item-cell { position: relative; border: 2px solid transparent; border-radius: 5px; corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; padding: 4px 4px 2px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .item-cell img, .item-cell .tile-placeholder { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; object-fit: contain; }
 .item-cell.selected { border-color: var(--accent); }
 .item-cell .item-name { font-size: 9px; line-height: 1.15; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
@@ -646,28 +875,138 @@ select.mixed { font-style: italic; color: var(--dim); }
    bar's controls disappear under a dimmed backdrop. Start both below the bar instead. */
 :root.wco .drawer, :root.wco .drawer-backdrop {
     top: env(titlebar-area-height, var(--titlebar-h, 0px)); }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 400px; max-width: 90vw; background: var(--panel); border-left: 1px solid var(--edge); z-index: 41; display: flex; flex-direction: column; box-shadow: -6px 0 24px #0004; }
-.drawer-header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px; border-bottom: 1px solid var(--edge); }
-.drawer-body { padding: 12px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-.drawer-body label { display: flex; flex-direction: column; align-items: stretch; gap: 3px; }
-.drawer-body label.toggle { flex-direction: row; align-items: center; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge); z-index: 41; display: flex; flex-direction: column; box-shadow: -6px 0 24px #0004; overflow-y: auto; }
+/* ---- Type roles ----
+   H1 drawer titles, H2 the section headings inside them, H3 field labels, Body descriptions.
+   Set on the elements that already carry those roles rather than on new classes. */
+/* No rule under the title: the first card's own edge is the separation. */
+.drawer-header { display: flex; justify-content: space-between; align-items: center;
+    padding: 36px 28px 24px; }
+.drawer-header > strong { font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink); }
+.ref-heading { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
+/* A hairline divides one group of settings from the next. 0.5px is a true half-pixel rule on
+   a retina display; it rounds up to 1px elsewhere, which is the fallback we want. The first
+   heading in a drawer sits under the title, so it needs no rule above it. */
+/* Each group of settings is a card: the heading sits outside it on the global background,
+   the rows sit inside on the section fill, and hairlines divide one row from the next.
+   A row is any direct child that is not a .hint — a .hint is the description belonging to
+   the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
+   "every row after the first", which is where the dividers go. */
+.settings-card { background: var(--panel2); border: 1px solid var(--edge);
+    border-radius: 12px; corner-shape: superellipse(1.6); padding: 0 18px;
+    display: flex; flex-direction: column; align-items: stretch; }
+.settings-card > * { padding: 16px 0; }
+.settings-card > .hint { padding-top: 0; }
+.settings-card > .hint:first-child { padding-top: 16px; }
+.settings-card > :not(.hint):not(.warn-card) ~ :not(.hint):not(.warn-card) {
+    border-top: 0.5px solid var(--edge); }
+/* Callout for a caveat the user needs to read before acting. Grid, not flex, so a
+   wrapped second line stays aligned under the first rather than under the icon. */
+.warn-card { display: grid; grid-template-columns: 16px 1fr; gap: 10px;
+    align-items: start; background: var(--warn-bg);
+    border: 1px solid var(--warn-edge); border-radius: 12px;
+    corner-shape: superellipse(1.6); color: var(--ink);
+    font: 400 var(--body-size)/1.5 var(--font); }
+.warn-card > svg { color: var(--warn-icon); margin-top: 1px; flex: none; }
+.settings-card > .warn-card { padding: 14px 16px; margin: 16px 0; }
+/* A button is as wide as its content — the card stretches its children so that fields span
+   the row, which would otherwise pull a lone button full width. The row rhythm has to be
+   margin here, not the padding the other rows use: padding on a button lands inside it,
+   eating its own 8px leading/trailing spacing and leaving it flush to the card edge. */
+.settings-card > button, .settings-card > .file-button {
+    align-self: flex-start; padding: 0 8px; margin: 16px 0; }
+/* A settings row whose control is a button rather than a field: same label-left/control-right
+   shape as a <label> row, but the left column stacks the Heading3 label over its Body
+   description, and the right column holds one or more buttons. */
+.setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center; gap: 9px; }
+.setting-row .row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.setting-row .row-label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
+.setting-row .row-controls { display: inline-flex; align-items: center; gap: 8px;
+    justify-content: flex-end; flex: none; }
+/* The route that actually loaded the data shows the file in place of its button. */
+.loaded-source { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px;
+    max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.loaded-source code { color: var(--ink); }
+/* Inline progress, sized to sit where the row's button was so the row does not reflow. */
+.row-progress { display: inline-flex; align-items: center; gap: 9px; min-height: 28px; }
+.progress-track { width: 96px; height: 4px; border-radius: 999px;
+    corner-shape: superellipse(1.6); background: var(--btn-outline); overflow: hidden; }
+.progress-fill { display: block; height: 100%; border-radius: inherit;
+    corner-shape: inherit; background: var(--accent); transition: width 120ms linear; }
+.progress-count { font-variant-numeric: tabular-nums; color: var(--ink-body); }
+/* Workspace load. Sits above the drawer layer so it covers whatever was open when a
+   reconnect started, and blocks input for the same reason. */
+.loading-overlay { position: fixed; inset: 0; z-index: 70; display: flex;
+    align-items: center; justify-content: center; background: var(--overlay); }
+.loading-card { display: flex; flex-direction: column; align-items: center; gap: 12px;
+    min-width: 260px; max-width: 80vw; padding: 28px 32px; text-align: center;
+    background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
+    corner-shape: superellipse(1.6); box-shadow: 0 12px 40px #0004; }
+.loading-card > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
+.loading-card > .hint { font-variant-numeric: tabular-nums; }
+/* Headings breathe against the card above them, and the drawer's own gap handles the rest. */
+.drawer-body > .wide:has(> .ref-heading) { margin-top: 34px; }
+.drawer-body > .wide:has(> .ref-heading):first-child { margin-top: 0; }
+.drawer-body label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
+.drawer-body .hint, .hint { font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); }
+.drawer-body { padding: 0 28px 40px; display: flex;
+    flex-direction: column; gap: 16px; }
+/* Label left, field right. A two-column grid rather than a row of flex items: the label text
+   is a bare text node inside <label>, so it has no element to size — grid wraps it in an
+   anonymous item and the fixed second track keeps every field starting and ending on the same
+   x regardless of how long its label is. Toggles and file-picker labels opt out below: a
+   toggle puts its control first, and a file-button is a button, not a field row. */
+.drawer-body label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 58%);
+    align-items: center; gap: 9px; }
+.drawer-body label.toggle { display: flex; flex-direction: row; align-items: center; }
+/* Slider rows get a third track so the readout sits in its own column immediately left of a
+   shorter bar — trailing the label text instead put every number at a different x. */
+.drawer-body label.range-row { grid-template-columns: minmax(0, 1fr) auto 46%; }
+.range-value { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-body);
+    font-weight: 400; }
+.drawer-body label.range-row input[type="range"] { width: 100%; margin: 0; }
+/* Sliders and checkboxes had no colour of their own, so they fell back to the browser's
+   default accent — the pale blue that washed out on dark, and lightened further on hover.
+   accent-color hands them the CTA blue and its hover/active shades come from that. */
+input[type="range"] { accent-color: var(--cta); }
+/* Checkboxes are switches. Drawn on the input itself rather than a wrapper, so every
+   existing <input type="checkbox"> becomes one with no markup change: the element is the
+   track, ::after is the thumb, and :checked slides it and fills the track with the CTA blue
+   the Generate button and the sliders already use. */
+input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative;
+    /* min-height: 0 undoes the 28px the shared input rule sets for text fields. */
+    flex: none; width: 36px; height: 20px; min-height: 0; margin: 0; padding: 0; border: none;
+    border-radius: 999px; corner-shape: superellipse(1.6);
+    background: var(--btn-outline); cursor: pointer;
+    transition: background 120ms ease; }
+input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px;
+    width: 16px; height: 16px; border-radius: 999px; corner-shape: superellipse(1.6);
+    background: #fff; box-shadow: 0 1px 3px #0004;
+    transition: translate 120ms ease; }
+input[type="checkbox"]:checked { background: var(--cta); }
+input[type="checkbox"]:checked::after { translate: 16px 0; }
+input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
+@media (prefers-reduced-motion: reduce) {
+    input[type="checkbox"], input[type="checkbox"]::after { transition: none; }
+}
 /* File-picker labels are buttons, not fields — size them to their text. */
 .drawer-body label.file-button { display: inline-flex; flex-direction: row; align-items: center;
-    justify-content: center; height: 28px; padding: 0 12px; }
+    justify-content: center; height: 28px; padding: 0 8px; }
 .side-section h5 { display: flex; align-items: center; gap: 4px; }
 .size-controls { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
-.size-controls button { padding: 0 10px; font-size: 12px; height: 28px; }
-.size-controls .file-button { padding: 0 10px; font-size: 12px; height: 28px;
+.size-controls button { font-size: 16px; height: 28px; }
+.size-controls .file-button { font-size: 16px; height: 28px;
     text-transform: none; letter-spacing: normal; display: inline-flex; align-items: center; }
 /* ---- Item hero preview, frame removal, lightbox ---- */
-.item-hero { position: relative; display: flex; justify-content: center; padding: 8px; background: var(--panel2); border-radius: 6px; margin-bottom: 10px; cursor: zoom-in; }
+.item-hero { position: relative; display: flex; justify-content: center; padding: 8px; background: var(--panel2); border-radius: 6px; corner-shape: superellipse(1.6); margin-bottom: 10px; cursor: zoom-in; }
 .item-hero img { width: 176px; height: 176px; image-rendering: pixelated; }
 .hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: 3px; }
-.frame-remove { color: var(--dim); cursor: pointer; padding: 2px 6px; font-size: 14px; flex: none; }
+.frame-remove { color: var(--dim); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: #e05252; }
 .frame-remove-confirm { color: #fff; background: #c74040; border-color: #c74040; flex: none; }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: 60; }
-.lightbox { position: fixed; inset: 4vh 8vw; z-index: 61; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: 0 12px 48px #0008; }
+.lightbox { position: fixed; inset: 4vh 8vw; z-index: 61; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: 0 12px 48px #0008; }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .lightbox-image { flex: 1; min-height: 0; object-fit: contain; image-rendering: pixelated; width: 100%; }
 .lightbox.split .lightbox-body { display: flex; gap: 14px; flex: 1; min-height: 0; }
@@ -687,7 +1026,7 @@ select.mixed { font-style: italic; color: var(--dim); }
     .lightbox.split .lightbox-stage { flex: 1; }
 }
 .lightbox-nav { display: inline-flex; gap: 4px; }
-.lightbox-nav button { padding: 0 10px; }
+.lightbox-nav button { padding: 0 8px; }
 .lightbox-close { margin-left: auto; }
 .lightbox-swap { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
     opacity: 0.92; }
@@ -707,14 +1046,14 @@ select.mixed { font-style: italic; color: var(--dim); }
 .item-grid { user-select: none; }
 .drag-handle { cursor: grab; color: var(--dim); font-size: 13px; letter-spacing: -2px; padding: 2px 4px 2px 0; flex: none; user-select: none; }
 .drag-handle:active { cursor: grabbing; }
-.frame-drop-tail { border: 1px dashed var(--edge); border-radius: 4px; color: var(--dim); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
+.frame-drop-tail { border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); color: var(--dim); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
 .frame-list { user-select: none; }
 .drag-handle { letter-spacing: 0; font-size: 12px; }
 .frame-row.drop-indicator { box-shadow: 0 -2px 0 0 var(--accent); }
 .frame-drop-tail.drop-indicator { box-shadow: 0 -2px 0 0 var(--accent); border-color: var(--accent); color: var(--accent); }
 /* ---- Revision blocks + prompt viewer ---- */
 .block-picker { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-.block-chip { font-size: 12px; padding: 2px 10px; border-width: 2px; }
+.block-chip { font-size: 16px; padding: 2px 10px; border-width: 2px; }
 .block-chip.c0 { border-color: #ff0000aa; } .block-chip.c0.active { border-color: #ff0000; color: #ff3b30; }
 .block-chip.c1 { border-color: #005affaa; } .block-chip.c1.active { border-color: #005aff; color: #2277ff; }
 .block-chip.c2 { border-color: #00c800aa; } .block-chip.c2.active { border-color: #00c800; color: #24b53a; }
@@ -726,47 +1065,52 @@ select.mixed { font-style: italic; color: var(--dim); }
 .block-swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; align-self: center; }
 .block-swatch.c0 { background: #ff0000; } .block-swatch.c1 { background: #005aff; }
 .block-swatch.c2 { background: #00c800; } .block-swatch.c3 { background: #ff8c00; }
-.prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
+.prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
 .prompt-view h6 { margin: 6px 0 3px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--dim); }
 .prompt-view pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; line-height: 1.45;
     user-select: text; -webkit-user-select: text; cursor: text; }
-.prompt-copy { padding: 0 8px; font-size: 10px; margin-left: 8px; text-transform: none; letter-spacing: normal; }
+.prompt-copy { padding: 0 8px; font-size: 16px; margin-left: 8px; text-transform: none; letter-spacing: normal; }
 
 /* Bottom-right job toasts, docked above the Jobs button; enter/exit animations move
    toward the button so cards read as flying in and out of it. */
 .job-toasts { position: fixed; right: 10px; bottom: 42px; z-index: 65; display: flex;
-    flex-direction: column; gap: 6px; width: 280px; pointer-events: none; }
-.job-toast { pointer-events: auto; position: relative; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: 6px; padding: 6px 26px 6px 8px;
-    box-shadow: 0 6px 20px #0004; cursor: pointer; font-size: 12px;
-    transform-origin: bottom right; animation: toast-in 0.22s ease; }
-.job-toast:hover { border-color: var(--accent); }
+    flex-direction: column; gap: 8px; width: 330px; pointer-events: none; }
+/* A toast IS a job card — .job supplies the whole look. This adds only what makes it a
+   toast: it floats, it animates in and out toward the Jobs button, and it takes pointer
+   events back from the container that lets clicks through. */
+.job-toast { pointer-events: auto; transform-origin: bottom right;
+    animation: toast-in 0.22s ease; }
 .job-toast.closing { animation: toast-out 0.26s ease forwards; pointer-events: none; }
 @keyframes toast-in { from { opacity: 0; transform: translate(20%, 70%) scale(0.4); } }
 @keyframes toast-out { to { opacity: 0; transform: translate(20%, 70%) scale(0.4); } }
-.job-toast .job-line { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.toast-dismiss { position: absolute; top: 2px; right: 2px; padding: 0 5px; font-size: 11px; }
-.toast-cancel { margin-left: auto; padding: 0 8px; font-size: 11px;
+.toast-cancel { margin-left: auto; padding: 0 8px; font-size: 16px;
     background: #c43c3c; border-color: #c43c3c; color: #fff; }
 .toast-cancel:hover { background: #a83232; border-color: #a83232; }
 .toast-cancel:disabled { background: #c43c3c; border-color: #c43c3c; }
 
 /* Results-view title bars: left controls, centered stage title, right-aligned CTAs. */
 .results-bar { position: relative; }
+/* These are section headers over the review and adjust panes, so they take the Heading2
+   role rather than the ad-hoc 600-weight they carried. */
 .pending-title { position: absolute; left: 50%; transform: translateX(-50%);
-    font-weight: 600; pointer-events: none; }
+    font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); pointer-events: none; }
 .bar-spacer { flex: 1; }
 /* Secondary CTA: outlined in the primary colour. */
-.cta2-btn { height: 26px; padding: 0 10px; background: transparent;
-    border: 1px solid var(--accent); color: var(--accent); border-radius: 5px;
-    font-size: 12px; cursor: pointer; }
+.cta2-btn { height: 28px; padding: 0 8px; background: transparent;
+    border: 1px solid var(--accent); color: var(--accent);
+    border-radius: 999px; corner-shape: superellipse(1.6);
+    font-size: 16px; cursor: pointer; }
 .cta2-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .cta2-btn:disabled { opacity: 0.45; cursor: default; }
-/* Destructive action: filled red. */
-.danger-btn { height: 26px; padding: 0 12px; background: #c43c3c;
-    border: 1px solid #c43c3c; color: #fff; border-radius: 5px; font-size: 12px;
-    cursor: pointer; }
-.danger-btn:hover { background: #a83232; border-color: #a83232; }
+/* Destructive palette swap of the base button rule — see it for the state model. Filled at
+   rest like the other coloured buttons, on a tint rather than a solid so the red reads as the
+   text colour. Rest and hover are given per scheme; toggled continues the same direction from
+   hover, since a destructive control is rarely a toggle and never needed its own value. */
+.danger-btn { --btn-rest: var(--danger-fill); --btn-fg: var(--danger-ink);
+    --btn-fg-strong: var(--danger-ink);
+    --btn-hover: var(--danger-hover);
+    --btn-active: color-mix(in srgb, var(--danger-hover) 88%, var(--danger-ink));
+    padding: 0 8px; }
 /* Revision sets: one row each — colour box (count) + prompt + clear. The active row
    sticks to the top of the scrolling pane while marking areas further down. */
 .revset-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px;
@@ -788,10 +1132,9 @@ select.mixed { font-style: italic; color: var(--dim); }
 .placement-hint { display: block; margin-bottom: 8px; }
 
 /* Round-9 chrome: text/filled segments, icon labels, alias fields, jobs popup cap. */
-.seg-text .seg-btn { width: auto; padding: 0 12px; font-size: 12px; }
-.seg-fill .seg-btn.active { --seg-bg: var(--accent); background: var(--accent);
-    border-color: var(--accent); color: #fff; }
-.zoom-seg .seg-btn { width: 26px; }
+.seg-text .seg-btn { width: auto; padding: 0 8px; font-size: 16px; }
+.seg-fill .seg-btn.active { --seg-bg: var(--accent); background: var(--accent); color: #fff; }
+.zoom-seg .seg-btn { width: 28px; }
 .side-section h5 button { display: inline-flex; align-items: center; gap: 5px; }
 .sidebar { container-type: inline-size; }
 @container (max-width: 330px) { .side-section h5 .btn-label { display: none; } }
@@ -810,25 +1153,27 @@ select.mixed { font-style: italic; color: var(--dim); }
 .jobs-popup { max-height: min(560px, 72vh); overflow-y: auto; }
 
 /* Dropdown-opening buttons carry an inline Fluent chevron. */
-.settings-wrap > button { display: inline-flex; align-items: center; gap: 4px; }
+.settings-wrap > button { display: inline-flex; align-items: center; gap: 8px; }
+.settings-wrap > button svg:first-child { flex: none; }
 .cta-split .cta-arrow svg { display: block; }
 
 /* Model API / Generation drawer rows and tuning pair strips. */
 .model-row { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; }
 .model-row select { flex: 1; min-width: 0; }
-.inline-selects { display: flex; gap: 14px; align-items: flex-start; }
-.inline-selects label { flex: 1; }
+/* Stacked, not side by side: now that each label sits to the left of its own field, two
+   pairs across one drawer left the label text wrapping to three lines. */
+.inline-selects { display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
 .field-col { display: flex; flex-direction: column; gap: 3px; flex: 1; }
-.field-col .hint { font-size: 11px; }
+
 .pair-strip { display: flex; gap: 10px; flex-wrap: wrap; }
 .pair-strip .pair { display: inline-flex; gap: 2px; border: 1px solid var(--edge);
-    border-radius: 4px; padding: 2px; }
+    border-radius: 4px; corner-shape: superellipse(1.6); padding: 2px; }
 .pair-strip img { width: 56px; height: 56px; image-rendering: pixelated; }
 
 /* Round-11: banner, job hero, join icons, help panel, numbering chips. */
 .pane-banner { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px;
     margin-bottom: 8px; border: 1px solid var(--edge); border-left: 3px solid var(--accent);
-    border-radius: 5px; background: var(--panel); }
+    border-radius: 5px; corner-shape: superellipse(1.6); background: var(--panel); }
 .pane-banner .banner-text { flex: 1; min-width: 0; }
 .job-hero { min-height: 46vh; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 8px; text-align: center; }
@@ -838,11 +1183,9 @@ select.mixed { font-style: italic; color: var(--dim); }
 .spinner-big { width: 26px; height: 26px; border-width: 3px; }
 .join-btn { display: inline-flex; align-items: center; gap: 5px; }
 .join-btn svg { display: block; }
-.cta2-btn.square { width: 26px; padding: 0; display: inline-flex; align-items: center;
+.cta2-btn.square { width: 28px; padding: 0; display: inline-flex; align-items: center;
     justify-content: center; }
-.main-tab { padding-right: 5px; }
-.tab-num { color: var(--dim); font-size: 11px; }
-.placement-help { border: 1px solid var(--edge); border-radius: 6px; background: var(--panel);
+.placement-help { border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); background: var(--panel);
     padding: 8px 10px; margin: 0 0 8px; display: flex; flex-direction: column; gap: 5px; }
 .help-row { display: flex; gap: 8px; align-items: center; color: var(--dim); font-size: 12px; }
 .help-row .help-what { display: inline-flex; gap: 3px; align-items: center; min-width: 130px;
@@ -853,12 +1196,10 @@ select.mixed { font-style: italic; color: var(--dim); }
 .placement-id { z-index: 2; }
 .placement-align .placement-reset svg, .placement-controls .placement-reset svg { display: block; margin: 0 auto; }
 
-/* Round-12 sizing sweep: consistent 26px control heights, square dismiss buttons. */
-.close-btn { width: 26px; height: 26px; padding: 0; }
-button.ws-close { width: auto; height: 28px; padding: 0 8px; }
-.ws-name { height: 28px; display: inline-flex; align-items: center; }
+/* Round-12 sizing sweep: consistent 28px control heights, square dismiss buttons. */
+.close-btn { width: 28px; height: 28px; padding: 0; corner-shape: superellipse(1.6); }
 .main-tab .tab-close, .platter-cell .cell-remove, .charref-remove,
-.job-toast .toast-dismiss, .job .job-dismiss, .revset-clear, .frame-remove { width: 20px; height: 20px; }
+.revset-clear, .frame-remove { width: 20px; height: 20px; }
 .results-bar button, .results-bar .file-button { height: 28px; padding-top: 0; padding-bottom: 0; }
 .props-column h5 { padding-right: 4px; }
 .side-section h5 .size-controls .seg-btn { height: 28px; }
@@ -878,14 +1219,14 @@ button.ws-close { width: auto; height: 28px; padding: 0 8px; }
 
 /* Icon-only buttons stay square with full-size icons: the 26px control-height sweep
    must not pad seg buttons (padding crushed the flex-shrinking svgs to ~6px). */
-.size-controls .seg-btn { padding: 0; width: 26px; }
+.size-controls .seg-btn { padding: 0; width: 28px; }
 .size-controls .seg-btn svg { flex: none; }
 .side-section h5 button svg { flex: none; }
 /* When the sidebar is too narrow for labels, the Properties button becomes a square
    icon button instead of a padded rectangle. */
 @container (max-width: 330px) {
     .side-section h5 button:has(> .btn-label) {
-        width: 26px; padding: 0; justify-content: center;
+        width: 28px; padding: 0; justify-content: center;
     }
 }
 
@@ -895,20 +1236,19 @@ fluent-progress-ring { --accent-fill-rest: var(--accent); --neutral-stroke-rest:
 fluent-progress-ring { flex: none; }
 
 /* Round-13: tighter Apply, notification filter menu. */
-.results-bar .cta-btn { padding: 0 10px; gap: 5px; }
+.results-bar .cta-btn { padding: 0 8px; gap: 9px; }
 .notif-menu { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
-.notif-row { font-size: 12px; }
+
 
 .notif-filter { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .notif-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
-    border: 1px solid var(--edge); border-radius: 6px; background: var(--panel2); }
-
+    border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); background: var(--panel2); }
 
 
 /* Joined runs as single flex strips: exact internal partitioning, zero seams,
    zero stretching. */
 .run-strip { position: absolute; box-sizing: border-box; margin: 0; display: flex;
-    background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px;
+    background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6);
     transition: left 0.18s ease, top 0.18s ease; }
 .run-strip.sel { border-style: solid; border-color: var(--accent); z-index: 1; }
 /* aspect-ratio makes every member box exactly square (the strip's height derives

@@ -25,7 +25,7 @@ public sealed class BrowserSupport(IJSRuntime js)
     [
         new("fileSystemAccess", "File System Access API",
             "opening a workspace folder to store your project in", Required: true),
-        new("fileSystemWrite", "File System Access — writable files",
+        new("fileSystemWrite", "File System Access, writable files",
             "saving redraws, generations and packs back to that folder", Required: true),
         new("offscreenCanvas", "OffscreenCanvas (with convertToBlob)",
             "composing sheets and encoding every PNG", Required: true),

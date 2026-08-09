@@ -1,0 +1,85 @@
+@using TextureStudio.App.Services
+@inject StudioState State
+
+@* One job, drawn one way. The jobs list and the bottom-right toasts render this same
+   component, so a job looks identical whether it is still floating above the Jobs button or
+   has settled into the list — three columns: status glyph, what the job is, its one action. *@
+<div class="job state-@Job.State.ToString().ToLower() @(Active ? "active" : "") @ExtraClass"
+     @onclick="OnSelect">
+    <span class="job-icon">
+        @if (Cancelling || Running)
+        {
+            <span class="spinner"></span>
+        }
+        else
+        {
+            @(Job.State switch
+            {
+                JobState.AwaitingReview => "⏸",
+                JobState.Placing => "⊞",
+                JobState.Failed => "✕",
+                JobState.Cancelled => "⊘",
+                JobState.Done => "✓",
+                JobState.Interrupted => "⚠",
+                _ => "•",
+            })
+        }
+    </span>
+    <span class="job-body">
+        <span class="job-title">
+            @Job.Group.Name <span class="job-num">@Job.Number</span>
+        </span>
+        <span class="job-state">
+            @(Cancelling ? "Cancelling…" : Job.State switch
+            {
+                JobState.Queued => Job.Countdown > 0 ? $"Starting in {Job.Countdown}s" : "Queued",
+                JobState.Running => "Running",
+                JobState.AwaitingReview => "Awaiting review",
+                JobState.Placing => "Positioning",
+                JobState.Failed => "Failed",
+                JobState.Cancelled => "Cancelled",
+                JobState.Done => "Sliced",
+                JobState.Interrupted => "Interrupted",
+                _ => "",
+            })
+        </span>
+    </span>
+    @if (Running)
+    {
+        <button class="job-action toast-cancel" title="stop this run"
+                @onclick="() => State.CancelJob(Job)"
+                @onclick:stopPropagation>Cancel</button>
+    }
+    else if (OnDismiss.HasDelegate && Dismissable)
+    {
+        <button class="job-action close-btn" title="@DismissTitle"
+                @onclick="() => OnDismiss.InvokeAsync(Job)"
+                @onclick:stopPropagation><IconDismiss /></button>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public required GenerationJob Job { get; set; }
+
+    /// <summary>Marks the job the review pane is currently showing.</summary>
+    [Parameter] public bool Active { get; set; }
+
+    /// <summary>Extra classes from the host — the toasts use this for their exit animation.</summary>
+    [Parameter] public string? ExtraClass { get; set; }
+
+    /// <summary>Whether the × is offered. The list dismisses finished jobs; a toast dismisses
+    /// the notification, so each host decides for itself.</summary>
+    [Parameter] public bool Dismissable { get; set; }
+
+    [Parameter] public string DismissTitle { get; set; } = "dismiss";
+
+    [Parameter] public EventCallback<GenerationJob> OnDismiss { get; set; }
+
+    [Parameter] public EventCallback OnSelect { get; set; }
+
+    private bool Cancelling =>
+        Job.CancelRequested && Job.State is JobState.Queued or JobState.Running;
+
+    private bool Running =>
+        !Cancelling && Job.State is JobState.Queued or JobState.Running;
+}

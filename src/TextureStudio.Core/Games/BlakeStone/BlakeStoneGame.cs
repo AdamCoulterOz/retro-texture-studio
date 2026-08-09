@@ -28,7 +28,7 @@ public sealed class BlakeStoneGame : IGame
     public string Name => "Blake Stone";
 
     public string Description =>
-        "Aliens of Gold and Planet Strike — wall and sprite art from VSWAP, packed as " +
+        "Aliens of Gold and Planet Strike, wall and sprite art from VSWAP, packed as " +
         "external textures for the BStone source port.";
 
     public IReadOnlyList<GameEdition> Editions { get; } =

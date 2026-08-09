@@ -37,6 +37,14 @@ public sealed class StudioState(
     /// anything to work on" check throughout the app.</summary>
     public IGameArchive? Archive { get; private set; }
 
+    /// <summary>How the loaded game data arrived, so the Game drawer can mark the route that
+    /// was used and retire the other. A restore from the workspace reports Search: the file
+    /// is already on disk, so offering the file picker again is the misleading option.</summary>
+    public enum GameDataRoute { None, Search, File }
+
+    /// <summary>Which of the two import routes produced <see cref="Archive"/>.</summary>
+    public GameDataRoute GameDataVia { get; private set; } = GameDataRoute.None;
+
     /// <summary>Every installed game plugin, in chooser order.</summary>
     public IReadOnlyList<IGame> Games => catalog.Games;
 
@@ -54,6 +62,12 @@ public sealed class StudioState(
     /// <summary>Switching game reinterprets every tile index, so it is only offered on a
     /// workspace with nothing imported and nothing curated yet.</summary>
     public bool CanChangeGame => Archive is null && Project.Items.Count == 0;
+
+    /// <summary>The edition is the key into the engine reference table and picks the pack's
+    /// asset directory, so changing it re-labels every curated tile and re-targets the pack.
+    /// Unlike the game it stays editable while the workspace is empty — detection can be
+    /// wrong, and correcting it costs nothing until there are items indexed against it.</summary>
+    public bool CanChangeEdition => Project.Items.Count == 0;
 
     public void SetGame(string gameId)
     {
@@ -84,6 +98,44 @@ public sealed class StudioState(
     /// <summary>Where a pack is written, relative to the workspace.</summary>
     public const string PackFolderName = "pack";
 
+    /// <summary>The step a workspace load is on, or null when one is not running. Opening a
+    /// workspace is one operation the user waits through, not the four unrelated notices it
+    /// used to post to the banner, so it owns an overlay and reports into that instead.</summary>
+    public string? LoadingStep { get; private set; }
+
+    private void SetLoading(string step)
+    {
+        LoadingStep = step;
+        Notify();
+    }
+
+    /// <summary>Report a step that happens both inside a workspace load and on its own (an
+    /// import, say). During a load it feeds the overlay; outside one it is a normal notice.</summary>
+    private void SetLoadingOrStatus(string message, string? kind = null)
+    {
+        if (LoadingStep is not null)
+        {
+            SetLoading(message);
+        }
+        else
+        {
+            SetStatus(message, kind);
+        }
+    }
+
+    /// <summary>Textures written so far and the total planned, while a pack is running; null
+    /// when one is not. The Pack row swaps its button for this, so it is the same number the
+    /// status line reports rather than a second source of truth.</summary>
+    public (int Done, int Total)? PackProgress { get; private set; }
+
+    /// <summary>Live while a pack runs, so it can be stopped between textures.</summary>
+    private CancellationTokenSource? _packCts;
+
+    /// <summary>Stop the running pack after the texture currently being written. Files
+    /// already written stay on disk — a pack folder is rebuilt in place, not transactional,
+    /// so the next run overwrites them.</summary>
+    public void CancelPack() => _packCts?.Cancel();
+
     /// <summary>Build the game's pack into <c>&lt;workspace&gt;/pack</c>. The game decides what
     /// the pack contains and where each file goes; this only reads the art, applies the
     /// transform each entry asks for, and writes the bytes.
@@ -95,23 +147,30 @@ public sealed class StudioState(
         if (!CanPack)
         {
             Fail(workspace.IsOpen
-                ? "Nothing to pack yet — apply some redraws first."
-                : "Open a workspace first — the pack is written into it.");
+                ? "Nothing to pack yet, apply some redraws first."
+                : "Open a workspace first. The pack is written into it.");
             return;
         }
         var plan = Game.PlanPack(Project, Edition, _redraws.Keys.ToList());
         if (plan.Entries.Count == 0)
         {
-            Fail($"Nothing to pack for {Game.Name} — apply some redraws first.");
+            Fail($"Nothing to pack for {Game.Name}, apply some redraws first.");
             return;
         }
         Busy = true;
+        _packCts = new CancellationTokenSource();
+        var cancel = _packCts.Token;
+        PackProgress = (0, plan.Entries.Count);
         SetStatus($"Packing {plan.Entries.Count} textures…", "Progress");
         var written = 0;
         try
         {
             foreach (var entry in plan.Entries)
             {
+                if (cancel.IsCancellationRequested)
+                {
+                    break;
+                }
                 if (!_redraws.TryGetValue(entry.SourceTileKey, out var art))
                 {
                     continue; // planned from a redraw that has since been dropped
@@ -124,10 +183,24 @@ public sealed class StudioState(
                 // stays responsive without an explicit delay; only the status is throttled.
                 await workspace.WriteAsync(
                     $"{PackFolderName}/{entry.Path}", await codec.EncodePngAsync(art));
-                if (++written % 25 == 0)
+                PackProgress = (++written, plan.Entries.Count);
+                if (written % 25 == 0)
                 {
                     SetStatus($"Packing… {written}/{plan.Entries.Count}", "Progress");
                 }
+                else if (written % 5 == 0 || written == plan.Entries.Count)
+                {
+                    // SetStatus already redraws on its own cadence; this only covers the gaps
+                    // between those, so a short pack still animates.
+                    Notify();
+                }
+            }
+            if (cancel.IsCancellationRequested)
+            {
+                SetStatus($"Packing stopped at {written} of {plan.Entries.Count} textures. " +
+                          $"What was written stays in '{workspace.Name}/{PackFolderName}'; " +
+                          "run Pack again to finish it.", "Workspace");
+                return;
             }
             var skipped = plan.SkippedTileKeys.Count;
             SetStatus($"Packed {written} textures into '{workspace.Name}/{PackFolderName}' " +
@@ -143,6 +216,9 @@ public sealed class StudioState(
         finally
         {
             Busy = false;
+            PackProgress = null;
+            _packCts?.Dispose();
+            _packCts = null;
             Notify();
         }
     }
@@ -182,7 +258,7 @@ public sealed class StudioState(
             SetStatus(found == 0
                 ? $"No {Game.Name} game data under '{content.Name}'" +
                   (FoundSources.Exhausted
-                      ? " — the search hit its limit, so try a folder closer to the game."
+                      ? ". The search hit its limit, so try a folder closer to the game."
                       : $" ({FoundSources.DirectoriesVisited} folders searched).")
                 : $"Found {found} cop{(found == 1 ? "y" : "ies")} of {Game.Name} under " +
                   $"'{content.Name}'.");
@@ -216,7 +292,7 @@ public sealed class StudioState(
     {
         if (!workspace.IsOpen)
         {
-            Fail("Open a workspace first — everything you do is stored there.");
+            Fail("Open a workspace first. Everything you do is stored there.");
             return;
         }
         try
@@ -226,13 +302,13 @@ public sealed class StudioState(
             var bytes = await content.ReadAsync(source.AssetPath);
             if (bytes is null or { Length: 0 })
             {
-                Fail($"Could not read {source.AssetPath} — re-grant the search folder.");
+                Fail($"Could not read {source.AssetPath}, re-grant the search folder.");
                 return;
             }
             if (!EditionIsAuto && Project.EditionId != source.Edition.Id)
             {
                 Project.EditionId = "";
-                SetStatus($"Edition un-pinned — {source.AssetFileName} is " +
+                SetStatus($"Edition un-pinned, {source.AssetFileName} is " +
                           $"{source.Edition.Name}.", "Workspace");
             }
             LoadGameData(bytes, source.AssetFileName);
@@ -410,7 +486,7 @@ public sealed class StudioState(
         var done = 0;
         foreach (var record in records)
         {
-            SetStatus($"Restoring placements… {++done}/{records.Count}");
+            SetLoadingOrStatus($"Restoring placements… {++done}/{records.Count}", "Progress");
             Notify();
             var png = await workspace.ReadAsync(record.File);
             if (png is null)
@@ -446,7 +522,7 @@ public sealed class StudioState(
         }
         job.Placements = restored;
         job.PendingPlacements = null;
-        SetStatus($"Placement session restored — {restored.Count} tiles, no re-slice needed.");
+        SetStatus($"Placement session restored, {restored.Count} tiles, no re-slice needed.");
         Notify();
     }
 
@@ -713,8 +789,9 @@ public sealed class StudioState(
     }
 
     /// <summary>Notification kinds the banner filter can hide (Application drawer).</summary>
-    public static readonly string[] NotificationKinds =
-        ["Errors", "Jobs", "Progress", "Workspace", "Info"];
+    /// <summary>The only banner category left. Kept as a list so the settings UI and the
+    /// persisted <c>HiddenNotifications</c> set keep working unchanged.</summary>
+    public static readonly string[] NotificationKinds = ["Errors"];
 
     public void ToggleNotificationKind(string kind)
     {
@@ -727,37 +804,20 @@ public sealed class StudioState(
 
     /// <summary>Best-effort message classification so the banner filter works without
     /// tagging every call site.</summary>
-    private static string ClassifyStatus(string message)
-    {
-        if (message.StartsWith('⚠') || message.Contains("failed") || message.Contains("Could not"))
-        {
-            return "Errors";
-        }
-        if (message.Contains("Slicing…") || message.Contains("Restoring placements") ||
-            message.Contains("Composing"))
-        {
-            return "Progress";
-        }
-        if (message.Contains("workspace") || message.Contains("Workspace") ||
-            message.Contains("game data"))
-        {
-            return "Workspace";
-        }
-        if (message.Contains("generation") || message.Contains("Generation") ||
-            message.Contains("revision") || message.Contains("Revision") ||
-            message.Contains("ready for review") || message.Contains("cancelled") ||
-            message.Contains("Sliced") || message.Contains("Position ") ||
-            message.Contains("Received "))
-        {
-            return "Jobs";
-        }
-        return "Info";
-    }
+    /// <summary>Errors are the only thing that earns an ad-hoc banner. Everything else is
+    /// progress, and progress belongs where the user is waiting for it — the workspace
+    /// overlay, the pack row, a job card — not as a notice that interrupts and then goes.
+    /// Untagged callers are still caught by the wording they already use.</summary>
+    private static bool IsError(string message, string? kind) =>
+        kind == "Errors"
+        || (kind is null
+            && (message.StartsWith('⚠') || message.Contains("failed") ||
+                message.Contains("Could not")));
 
     private void SetStatus(string message, string? kind = null)
     {
         Status = message;
-        if (!Project.Ui.HiddenNotifications.Contains(kind ?? ClassifyStatus(message)))
+        if (IsError(message, kind) && !Project.Ui.HiddenNotifications.Contains("Errors"))
         {
             Banner = message;
         }
@@ -766,9 +826,11 @@ public sealed class StudioState(
 
     /// <summary>Import the workspace game's asset container: enumerate its non-empty tiles,
     /// then decode and mirror them into the workspace in the background.</summary>
-    public void LoadGameData(byte[] bytes, string fileName)
+    public void LoadGameData(byte[] bytes, string fileName,
+                             GameDataRoute via = GameDataRoute.Search)
     {
         Archive = Game.OpenArchive(bytes, fileName);
+        GameDataVia = via;
         _sourceBytes = bytes;
         TileKeys.Clear();
         _originals.Clear();
@@ -782,7 +844,7 @@ public sealed class StudioState(
             _fileToTile[Game.WorkspaceFileName(tile.Id)] = tile.Id;
             TileKeys.Add(tile.Id);
         }
-        SetStatus($"{Game.Name} — {Edition.Name} game data from {fileName}: " +
+        SetLoadingOrStatus($"{Game.Name}, {Edition.Name} game data from {fileName}: " +
                   $"{TileKeys.Count} tiles.");
         _ = DecodeAllAndPersistAsync(fileName);
     }
@@ -810,7 +872,7 @@ public sealed class StudioState(
             {
                 persist = false;
                 await workspace.ProbeWriteAsync();
-                SetStatus($"⚠ Workspace write failed ({FirstLine(ex.Message)}) — decoding " +
+                SetStatus($"⚠ Workspace write failed ({FirstLine(ex.Message)}). Decoding " +
                           "in memory only. Close and re-open the workspace.");
             }
         }
@@ -837,17 +899,18 @@ public sealed class StudioState(
                 {
                     persist = false;
                     await workspace.ProbeWriteAsync();
-                    SetStatus($"⚠ Workspace write failed at {key} ({FirstLine(ex.Message)}) — " +
+                    SetStatus($"⚠ Workspace write failed at {key} ({FirstLine(ex.Message)}) , " +
                               "continuing decode in memory only.");
                 }
             }
             if (++done % 50 == 0)
             {
-                SetStatus($"Decoding tiles… {done}/{allKeys.Count}" + (persist ? " (writing workspace)" : ""));
+                SetLoadingOrStatus($"Decoding tiles… {done}/{allKeys.Count}"
+                                   + (persist ? " (writing workspace)" : ""), "Progress");
             }
         }
-        SetStatus($"{fileName}: {TileKeys.Count} tiles decoded" +
-                  (workspace.IsOpen ? $" — workspace '{workspace.Name}' up to date." : "."));
+        SetLoadingOrStatus(kind: "Progress", message: $"{fileName}: {TileKeys.Count} tiles decoded" +
+                  (workspace.IsOpen ? $", workspace '{workspace.Name}' up to date." : "."));
         await EnsureItemLayerAsync();
     }
 
@@ -975,7 +1038,7 @@ public sealed class StudioState(
         catch (Exception ex)
         {
             metadata.Load([]); // degrade to no reference data rather than retry on every tile
-            SetStatus($"⚠ {Game.Name} reference data unavailable ({FirstLine(ex.Message)}) — " +
+            SetStatus($"⚠ {Game.Name} reference data unavailable ({FirstLine(ex.Message)}), " +
                       "engine names and frame labels will be blank.", "Errors");
         }
         Notify();
@@ -1108,7 +1171,7 @@ public sealed class StudioState(
             SelectedItems.Add(merged);
             Selection.Clear();
             Selection.AddRange(merged.TileKeys);
-            SetStatus($"Merged into '{merged.Name}' — {merged.TileKeys.Count} frames " +
+            SetStatus($"Merged into '{merged.Name}', {merged.TileKeys.Count} frames " +
                       $"[{merged.Category}].");
             return; // SetStatus already notified
         }
@@ -1545,7 +1608,7 @@ public sealed class StudioState(
         }
         if (skipped > 0)
         {
-            SetStatus($"Added selection ({skipped} derived-dark frame(s) excluded — " +
+            SetStatus($"Added selection ({skipped} derived-dark frame(s) excluded, " +
                       "they're generated from their lights).");
             return;
         }
@@ -1668,14 +1731,14 @@ public sealed class StudioState(
         sb.Append($"\nThe sheet is a {manifest.Columns}×{manifest.Rows} cell grid ");
         sb.Append($"({manifest.TilePx}px cells); unlisted cells are empty background. ");
         sb.Append("Preserve the exact grid geometry and canvas: every cell's art stays ");
-        sb.Append("inside that cell's bounds at its original position and size — never ");
+        sb.Append("inside that cell's bounds at its original position and size, never ");
         sb.Append("re-layout, enlarge, crop, or re-frame rows or cells, and leave empty ");
         sb.Append("areas empty. ");
         sb.Append("Redraw every sprite at the SAME size and position within its cell as the ");
         sb.Append("input (with the exception of insetting solid magenta background items ");
-        sb.Append("slightly) — small objects must stay small with empty background around ");
+        sb.Append("slightly), small objects must stay small with empty background around ");
         sb.Append("them; never enlarge art to fill a cell. Stay faithful to each original ");
-        sb.Append("object's design — do not modernize or reinterpret it unless otherwise ");
+        sb.Append("object's design, do not modernize or reinterpret it unless otherwise ");
         sb.Append("instructed to. ");
         sb.Append("Cell map (row,col from top-left):\n");
         var itemsOnSheet = new Dictionary<TileItem, List<SheetCell>>();
@@ -1687,7 +1750,7 @@ public sealed class StudioState(
             var meta = Project.Meta.GetValueOrDefault(cell.TileKey);
             var purpose = meta?.GenerationAlias is { Length: > 0 } frameAlias ? frameAlias
                 : meta?.Purpose is { Length: > 0 } p ? p : FramePurposePlaceholder(cell.TileKey);
-            sb.Append($"({row},{col}) {ItemName(item)} — {purpose}");
+            sb.Append($"({row},{col}) {ItemName(item)}, {purpose}");
             if (Game.KindOf(cell.TileKey) == TileKind.Cutout &&
                 GetArtBox(cell.TileKey) is { } artBox)
             {
@@ -1740,7 +1803,7 @@ public sealed class StudioState(
             var row = ordered[start].CellIndex / manifest.Columns + 1;
             var colA = ordered[start].CellIndex % manifest.Columns + 1;
             var colB = ordered[i].CellIndex % manifest.Columns + 1;
-            sb.Append($"CRITICAL — cells ({row},{colA}) through ({row},{colB}) are ONE " +
+            sb.Append($"CRITICAL, cells ({row},{colA}) through ({row},{colB}) are ONE " +
                       "continuous strip, butted edge-to-edge with NO gap between them in " +
                       "the input. Reproduce them exactly the same way: one unbroken " +
                       "panorama covering the strip's full width. Do NOT split the strip " +
@@ -1758,12 +1821,12 @@ public sealed class StudioState(
                 kv.Value.Count > 1 && kv.Value.Any(c => !c.Seamless));
             sb.Append(hasFrameItems
                 ? "Items on this sheet (a multi-cell item's cells depict the SAME subject in " +
-                  "different frames/angles — keep design, colors and proportions identical " +
+                  "different frames/angles, keep design, colors and proportions identical " +
                   "across them):\n"
                 : "Items on this sheet:\n");
             foreach (var (item, cells) in itemsOnSheet)
             {
-                sb.Append($"• {ItemName(item)} [{item.Category}] — {cells.Count} cell(s).\n");
+                sb.Append($"• {ItemName(item)} [{item.Category}], {cells.Count} cell(s).\n");
             }
         }
         return sb.ToString();
@@ -1918,7 +1981,7 @@ public sealed class StudioState(
         SetStatus(spriteCount > 0
             ? $"Position {spriteCount} sprites over their ghost originals, untick any tiles " +
               "to keep as-is, then Apply."
-            : $"Review {placements.Count} wall tiles — untick any to keep as-is, then Apply.");
+            : $"Review {placements.Count} wall tiles, untick any to keep as-is, then Apply.");
         Notify();
         _ = PersistPlacementArtAsync(job);
     }
@@ -1937,7 +2000,7 @@ public sealed class StudioState(
         var skipped = job.Placements.Count - placements.Count;
         if (placements.Count == 0)
         {
-            SetStatus("Nothing selected to apply — tick at least one sprite (or go Back).");
+            SetStatus("Nothing selected to apply, tick at least one sprite (or go Back).");
             Notify();
             return;
         }
@@ -2051,7 +2114,7 @@ public sealed class StudioState(
         }
         job.Placements = null;
         job.State = JobState.AwaitingReview;
-        SetStatus("Placement cancelled — sheet back in review.");
+        SetStatus("Placement cancelled, sheet back in review.");
         Notify();
     }
 
@@ -2417,11 +2480,11 @@ public sealed class StudioState(
     /// user-editable style prompt (implementation detail, not art direction). Also the
     /// exact text the one-time migration strips from previously-seeded style prompts.</summary>
     private const string SheetMechanicsPrompt =
-        "Keep the exact same aspect ratio, composition and framing — do not " +
+        "Keep the exact same aspect ratio, composition and framing, do not " +
         "crop, extend, or add borders. Each bright cell is a separate texture: keep every " +
         "horizontal registration line at identical heights across cells, and keep each cell's " +
         "left and right edges continuation-compatible. The dark gray background and separators " +
-        "are canvas, not art — leave them flat dark gray. Do not add any watermark, text, or " +
+        "are canvas, not art, leave them flat dark gray. Do not add any watermark, text, or " +
         "signature.";
 
     /// <summary>One-time cleanup: earlier versions seeded the mechanics text into the
@@ -2437,7 +2500,7 @@ public sealed class StudioState(
         var styleRefCount = 0;
         foreach (var reference in ActiveStyleRefs())
         {
-            attachments.Add("a style reference image — " +
+            attachments.Add("a style reference image, " +
                             (reference.Context is { Length: > 0 } context
                                 ? context
                                 : "match its art direction"));
@@ -2447,9 +2510,9 @@ public sealed class StudioState(
         {
             attachments.Add(
                 "a character reference showing what this sheet's subject looks like: treat " +
-                "it as the definitive design — match the face, hair, build, clothing and " +
+                "it as the definitive design, match the face, hair, build, clothing and " +
                 "colors exactly so every redrawn cell reads as this exact character. It " +
-                "shows APPEARANCE ONLY — never copy its composition, framing, cropping or " +
+                "shows APPEARANCE ONLY, never copy its composition, framing, cropping or " +
                 "layout; the output must keep the input sheet's exact grid geometry");
         }
         if (group is not null && ApprovedReferenceKeys(group).Count > 0)
@@ -2478,12 +2541,12 @@ public sealed class StudioState(
         {
             prompt += "\nCells with a solid magenta background are transparent-sprite cells: " +
                       "keep their backgrounds EXACTLY solid flat magenta (#FF00FF) in your " +
-                      "output — no gradients, no shadows, no background detail, and never use " +
+                      "output, no gradients, no shadows, no background detail, and never use " +
                       "magenta inside the character art itself. For cells with a solid magenta " +
                       "background, make sure the redrawn image is inset from the magenta " +
                       "background so there is visible magenta background around all four edges " +
                       "of each cell. The input sheet already shows every magenta-cell item " +
-                      "inset exactly like this — keep the same framing in your output and " +
+                      "inset exactly like this, keep the same framing in your output and " +
                       "never let the art touch any edge of its cell. Also for all objects with a magenta background, re-position " +
                       "them to a directly front facing perspective and from a slightly higher " +
                       "angle, and their front facing surface bottom edge should be parallel " +
@@ -2547,7 +2610,7 @@ public sealed class StudioState(
         // No tab yet — jobs live in their toasts/the jobs list until clicked open.
         _ = RunBatchAsync(batch, fullPrompt, inputPng);
         SetStatus($"{(versions > 1 ? $"{versions} generations" : "Generation")} started for " +
-                  $"'{ActiveGroup.Name}' — {manifest.Columns}×{manifest.Rows} sheet at " +
+                  $"'{ActiveGroup.Name}', {manifest.Columns}×{manifest.Rows} sheet at " +
                   $"{ApiSizeFor(manifest.CanvasWidth)}, running in the background.");
         Notify();
     }
@@ -2567,7 +2630,7 @@ public sealed class StudioState(
                 job.State = JobState.Cancelled;
                 _ = AutoCloseCancelToastAsync(job);
             }
-            SetStatus($"'{batch[0].Group.Name}' generation cancelled before the API call — " +
+            SetStatus($"'{batch[0].Group.Name}' generation cancelled before the API call, " +
                       "no credits used.");
             Notify();
             return;
@@ -2644,7 +2707,7 @@ public sealed class StudioState(
             {
                 var delay = RetryDelaysSeconds[attempt];
                 SetStatus($"'{job.Group.Name}' {job.Kind}: transient API error " +
-                          $"({FirstLine(ex.Message)}) — retry {attempt + 1}/" +
+                          $"({FirstLine(ex.Message)}), retry {attempt + 1}/" +
                           $"{RetryDelaysSeconds.Length} in {delay}s.");
                 await Task.Delay(delay * 1000, job.Cts.Token);
             }
@@ -2673,7 +2736,7 @@ public sealed class StudioState(
         {
             job.State = JobState.Cancelled;
             SetStatus($"'{job.Group.Name}' {job.Kind} cancelled" +
-                      (job.Countdown > 0 ? " before the API call — no credits used." : "."));
+                      (job.Countdown > 0 ? " before the API call, no credits used." : "."));
             _ = AutoCloseCancelToastAsync(job);
         }
         catch (Exception ex)
@@ -2766,7 +2829,7 @@ public sealed class StudioState(
                 {
                     revisionImages.Add(refPng);
                     styleRefClauses.Add(
-                        $"Image {revisionImages.Count} is a style reference — " +
+                        $"Image {revisionImages.Count} is a style reference, " +
                         (reference.Context is { Length: > 0 } context
                             ? context
                             : "match its art direction while revising") + ".");
@@ -2801,7 +2864,7 @@ public sealed class StudioState(
         catch (OperationCanceledException)
         {
             // A cancelled revision just returns to reviewing the unchanged sheet.
-            SetStatus($"'{job.Group.Name}' revision cancelled — sheet unchanged.");
+            SetStatus($"'{job.Group.Name}' revision cancelled, sheet unchanged.");
         }
         catch (Exception ex)
         {
@@ -2837,7 +2900,7 @@ public sealed class StudioState(
         if (!await workspace.ProbeWriteAsync())
         {
             SetStatus($"⚠ Workspace '{workspace.Name}' is connected but the browser refused a " +
-                      "write. Persistence is disabled — close the workspace and re-open it (a " +
+                      "write. Persistence is disabled, close the workspace and re-open it (a " +
                       "freshly picked folder usually regains write access), or run the app in " +
                       "Chrome/Edge.");
         }
@@ -2861,6 +2924,7 @@ public sealed class StudioState(
     private void ResetSessionState()
     {
         Archive = null;
+        GameDataVia = GameDataRoute.None;
         _sourceBytes = null;
         TileKeys.Clear();
         _originals.Clear();
@@ -2889,7 +2953,7 @@ public sealed class StudioState(
         }
         else if (await workspace.HasStoredHandleAsync())
         {
-            SetStatus("A workspace is remembered — click 'Reconnect workspace' to re-grant access.");
+            SetStatus("A workspace is remembered. Click 'Reconnect workspace' to re-grant access.");
         }
     }
 
@@ -2897,7 +2961,22 @@ public sealed class StudioState(
     /// game), then the archived game data and the redrawn tiles.</summary>
     private async Task LoadFromWorkspaceAsync()
     {
-        SetStatus($"Opening workspace '{workspace.Name}'…");
+        try
+        {
+            await LoadFromWorkspaceCoreAsync();
+        }
+        finally
+        {
+            // The overlay blocks the app, so it comes down on every exit — including a throw
+            // part way through a load, which would otherwise strand it on screen.
+            LoadingStep = null;
+            Notify();
+        }
+    }
+
+    private async Task LoadFromWorkspaceCoreAsync()
+    {
+        SetLoading($"Reading '{workspace.Name}'…");
         var projectJson = await workspace.ReadAsync("project.json");
         if (projectJson is not null)
         {
@@ -2920,7 +2999,7 @@ public sealed class StudioState(
                 catch (Exception ex)
                 {
                     SetStatus($"⚠ '{sources[0]}' is not {Game.Name} game data " +
-                              $"({FirstLine(ex.Message)}) — check the workspace's game in " +
+                              $"({FirstLine(ex.Message)}), check the workspace's game in " +
                               "Settings → Game.");
                 }
             }
@@ -2949,8 +3028,10 @@ public sealed class StudioState(
         }
         _derivedDarks.Clear();
         await EnsureItemLayerAsync();
+        // The overlay comes down here, and the one summary that survives goes to the banner.
+        LoadingStep = null;
         SetStatus($"Workspace '{workspace.Name}': {Project.Items.Count} items, " +
-                  $"{Project.Groups.Count} groups, {redrawCount} redraws loaded.");
+                  $"{Project.Groups.Count} groups, {redrawCount} redraws loaded.", "Workspace");
     }
 
     /// <summary>Tile id for a file in <c>redraws/</c>, resolved through the map the archive
@@ -2997,7 +3078,7 @@ public sealed class StudioState(
         {
             await workspace.ProbeWriteAsync();
             SetStatus($"⚠ Could not write project.json to '{workspace.Name}': {FirstLine(ex.Message)} " +
-                      "— close and re-open the workspace, or run the app in Chrome/Edge.");
+                      ", close and re-open the workspace, or run the app in Chrome/Edge.");
         }
     }
 
@@ -3025,7 +3106,7 @@ public sealed class StudioState(
                 ? Game.AutoPairCategory
                 : meta.Category;
         }
-        SetStatus($"Applied {Game.AutoPairDescription} to unclassified tiles — " +
+        SetStatus($"Applied {Game.AutoPairDescription} to unclassified tiles, " +
                   "fix the exceptions by hand.");
     }
 

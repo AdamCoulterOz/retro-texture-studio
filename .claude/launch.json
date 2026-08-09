@@ -5,13 +5,19 @@
       "name": "texture-studio",
       "runtimeExecutable": "dotnet",
       "runtimeArgs": [
-        "run",
+        "watch",
         "--project",
         "src/TextureStudio.App",
+        "--non-interactive",
+        "--",
         "--urls",
         "http://localhost:5610"
       ],
-      "port": 5610
+      "port": 5610,
+      "env": {
+        "DOTNET_USE_POLLING_FILE_WATCHER": "1",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "1"
+      }
     }
   ]
 }

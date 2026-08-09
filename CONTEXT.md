@@ -43,7 +43,8 @@ provider with the user's own key.
 6. **Adjust & Apply** — every cell is sliced and alpha-keyed, then each sprite is
    hand-positioned (move/scale/rotate/align) over a ghost of its original before
    baking. Any tile can be unticked to keep its existing art.
-7. **Pack** — the *Pack* button in the title bar writes `<workspace>/pack/…` in
+7. **Pack** — the *Pack* button in the Game drawer, under "Installing a pack",
+   writes `<workspace>/pack/…` in
    whatever layout the game asks for (Blake Stone:
    `pack/aog/{wall|sprite}_<id:08>.png`, mapped from `w`/`s` ids); `TextureStudio.Pack <workspace>` does
    the same from the CLI. Point the source port at that folder — the Game drawer
@@ -121,11 +122,21 @@ Dev server: preview name `texture-studio` (`.claude/launch.json` in this repo),
 always on **port 5610** — `launchSettings.json` says 5034, so the launch config
 passes `--urls http://localhost:5610` explicitly.
 
-> **A stale dev server cannot serve a rebuilt app.** net11 fingerprints framework
-> assets (`dotnet.<hash>.js`) and blazor-devserver maps them at process start, so
-> after any rebuild the server process must be killed and restarted:
-> `lsof -nP -iTCP:5610 -sTCP:LISTEN -t | xargs kill`. Never switch ports — the
-> File System Access workspace handle is origin-scoped to `localhost:5610`.
+The launch config runs **`dotnet watch`**, not `dotnet run`: it rebuilds and
+hot-reloads C#/Razor in-process and serves changed static assets immediately.
+
+> **Do not run `dotnet build` while `dotnet watch` is running.** net11 fingerprints
+> framework assets (`dotnet.<hash>.js`); an out-of-band build re-fingerprints them
+> underneath the running server, the served `index.html` then points at a file that
+> 404s, and Blazor never boots — a blank page that looks like a code error and is
+> not. Let watch do the building; if it happens anyway, restart the server. Never
+> switch ports — the File System Access workspace handle is origin-scoped to
+> `localhost:5610`.
+
+> **The browser's HTTP cache outlives a reload.** `location.reload()` re-serves
+> cached CSS/JS even when the server has new bytes. `studioInterop._refillHttpCache()`
+> re-fetches the document and its same-origin assets with `cache: "reload"`, which
+> is what the Update button's no-worker path now does.
 
 The app is used in Edge/Chrome (File System Access API required). The embedded
 preview pane refuses FS Access writes on restored handles.
@@ -348,7 +359,31 @@ files for a few minutes after that.
   alone does not inherit a compound-scoped rule.
 - Icon `<svg>`s inside flex buttons need `flex: none`; icon-only buttons need
   `padding: 0` or the glyph gets crushed.
-- Standard control height across the app is **26px**; dismiss buttons are square.
+- Standard control height across the app is **28px**; dismiss buttons are square.
+- **The design system lives in `:root`.** Surfaces (`--bg`/`--panel`, `--panel2`,
+  `--edge`), ink (`--ink`, `--ink-body`), controls (`--btn-rest/-hover/-active/
+  -fg/-fg-strong/-outline`), fields (`--field`), and the three semantic colours
+  (`--cta`, `--danger-*`, `--warn-*`). Every value has a light and a dark entry;
+  nothing hardcodes a hex outside that block.
+- `--cta` is **not** `--accent`. A link needs a light blue to read as text on dark;
+  a filled button needs a deep one to carry white. `--accent` at `#4f9dde` gives
+  white text 2.9:1, `--cta` gives 4.7:1.
+- Corners are `border-radius` **plus** `corner-shape: superellipse(1.6)`. A radius
+  of 0 leaves nothing to reshape, so any override that drops the radius silently
+  drops the squircle too.
+- **A border follows `corner-shape`; a box-shadow's spread does not.** Rings drawn
+  with `box-shadow: 0 0 0 Npx` render as rounded rects around squircle fills. Use a
+  transparent border at rest and colour it for the active state.
+- Job status has one palette, shared by `.job` cards and `.main-tab` tabs via
+  `--job-ink`, with the fill derived as `color-mix(--job-ink 16%, --panel)`. The
+  Jobs pills use the same hues at darker shades, because a pill is a fill under
+  white text rather than text on a tint.
+- `input[type="checkbox"]` is a **switch**, drawn on the input itself
+  (`appearance: none`, `::after` as the thumb). The shared `input` rule's
+  `min-height: 28px` has to be undone with `min-height: 0`.
+- The main pane's top row is a title bar aligned with the sidebar's `h5`: shared
+  geometry in `.main-tabs, .pane-header.as-title-bar`, negative margins cancelling
+  `.pane`'s padding. Height is derived from the 28px control height, not pinned.
 - Joined runs render as **one flex strip** (`.run-strip` with `.run-cell` children
   at `aspect-ratio: 1`) — a single box partitions exactly, so no sub-pixel seams
   and no stretched art. Never re-solve seams with image bleed/stretch.
