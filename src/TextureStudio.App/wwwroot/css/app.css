@@ -165,6 +165,13 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        pill changes instead. None clears 4.5:1 in both schemes; that is a separate pass. */
     --st-running: var(--cta); --st-review: #b8860b; --st-done: var(--ok);
     --st-failed: #d94f4f; --st-cancelled: var(--ink-body); --st-interrupted: var(--warn-icon);
+    /* Revision-region colours. Identity, not theme: these label region 1-4 on the artwork, so
+       they must stay stable across schemes and, above all, stay distinguishable from each other
+       — which is why they are the one part of the palette not re-pointed in dark. The -ink pair
+       is the legibility-adjusted version used for text, where the pure hue is too dark or too
+       saturated to read against the panel. */
+    --block-1: #ff0000; --block-2: #005aff; --block-3: #00c800; --block-4: #ff8c00;
+    --block-1-ink: #ff3b30; --block-2-ink: #2277ff; --block-3-ink: #24b53a; --block-4-ink: #f09000;
     /* Mirrors, not sources. Each of these is baked as a literal somewhere a CSS variable
        cannot reach, so the token exists to make the pair findable rather than to feed it.
        Change the token and its twin in the same commit.
@@ -389,7 +396,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .badge.redraw { right: 2px; top: 2px; width: 8px; height: 8px; background: var(--ok); border-radius: 50%; }
 .badge.role { left: 2px; bottom: 2px; color: var(--ink-body); }
 .join-btn { height: 28px; font-size: 16px; }
-.join-btn.ticked { border-color: var(--accent); color: var(--accent); }
+.join-btn.ticked { color: var(--accent); }
 /* Main-area tabs: the grid is the permanent first tab; every opened job/import result
    gets its own closable tab, decoupled from the group selection. */
 /* Tabs are the card in miniature: same status tint, same squircle, same numbered chip, and
@@ -468,7 +475,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    placed by the layout manifest, not by flow. */
 .platter-cell.abs-cell { position: absolute; box-sizing: border-box; aspect-ratio: auto;
     margin: 0; transition: left 0.18s ease, top 0.18s ease; }
-.abs-cell.drop-target { box-shadow: inset 3px 0 0 0 var(--accent); }
 /* Accent borders only on edges that still exist — join edges stay borderless so a
    selected run reads as one merged item, not per-cell boxes. */
 .abs-cell.sel { border-style: solid; border-color: var(--accent); z-index: 1; }
@@ -563,12 +569,14 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .drop-tail { border-style: dotted; color: var(--ink-body); }
 .group-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .prompt-box { width: 100%; margin-bottom: 6px; }
-.generate { width: 100%; margin-bottom: 10px; border-color: var(--accent); }
+.generate { width: 100%; margin-bottom: 10px; }
 .pending { border: none; border-radius: 0; padding: 0; background: transparent; }
 .pending-header { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
 .pending-canvas { position: relative; touch-action: none; user-select: none; }
 .pending-canvas img { width: 100%; height: 100%; display: block; }
-.region { position: absolute; border: 2px solid #ff3b30; background: #ff3b3022; pointer-events: none; }
+.region { position: absolute; pointer-events: none;
+    border: 2px solid var(--block, var(--block-1-ink));
+    background: color-mix(in srgb, var(--block, var(--block-1-ink)) 13%, transparent); }
 .region.dragging { border-style: dashed; }
 .revision-row { display: flex; gap: 8px; margin-top: 6px; }
 .revision-row input { flex: 1; }
@@ -690,10 +698,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     color: var(--ink); }
 .job-action { justify-self: end; align-self: center; }
 .job:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent); }
-
-
-
-
 
 /* ---- Slice placement step ---- */
 .placement-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--stage, 240px) + 8px)); gap: 10px; margin-top: 8px; }
@@ -847,7 +851,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .empty-pane p { margin: 0; }
 .empty-pane .hint { text-wrap: pretty; }
 .style-ref-row { display: flex; gap: 6px; align-items: stretch; margin: 4px 0; }
-.style-ref-row.drop-indicator { box-shadow: 0 -2px 0 0 var(--accent); }
 .style-ref-row .drag-handle { align-self: center; }
 .style-ref-thumb-wrap { position: relative; width: 64px; height: 64px; flex: none; }
 .style-ref-row .style-ref-thumb { width: 100%; height: 100%; object-fit: contain; background: var(--panel2); }
@@ -899,7 +902,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    this only recolours the numeral so the live revision reads green. */
 .revision-chip.active { color: var(--ok); }
 .error-text { color: #e05252; }
-.pending.running { border-color: var(--ink-body); }
 .pending-canvas { max-width: 100%; }
 .pending-canvas img { user-select: none; -webkit-user-drag: none; }
 .engine-meta { border-top: 1px solid var(--edge); margin-top: 10px; padding-top: 6px; }
@@ -931,7 +933,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .frame-role .role-source { flex: 1; }
 .frame-role .frame-alias { flex-basis: 100%; }
 .role-toggle { padding: 2px 6px; color: var(--ink-body); flex: none; }
-.role-toggle.has-role { color: var(--accent); border-color: var(--accent); }
+.role-toggle.has-role { color: var(--accent); }
 .side-section h5 { cursor: pointer; user-select: none; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
 .side-section.collapsed { height: auto !important; min-height: 0; flex: none; }
@@ -1053,9 +1055,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    other reorder list in the app marks one; a frame about to be inserted is marked on the
    cell's left edge, since a strip reorders horizontally. Both are drawn with an inset shadow
    rather than a border, so nothing reflows by a pixel as the target moves under the cursor. */
-.set-row.drop-indicator { box-shadow: inset 0 2px 0 0 var(--cta); }
-.spare-row.drop-indicator { border-color: var(--cta); border-style: solid; }
-.frame-cell.drop-indicator { box-shadow: inset 2px 0 0 0 var(--cta); }
 .set-row-head .drag-handle { align-self: center; }
 /* Pushed to the far end of the head so deleting a set is never next to opening it. */
 .set-row-remove { margin-left: auto; }
@@ -1139,7 +1138,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: 3px; }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: #e05252; }
-.frame-remove-confirm { color: #fff; background: #c74040; border-color: #c74040; flex: none; }
+.frame-remove-confirm { color: #fff; background: var(--danger-hover-strong, #c74040); flex: none; }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: 60; }
 .lightbox { position: fixed; inset: 4vh 8vw; z-index: 61; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: 0 12px 48px #0008; }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
@@ -1195,22 +1194,44 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .frame-drop-tail { border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); color: var(--ink-body); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
 .frame-list { user-select: none; }
 .drag-handle { letter-spacing: 0; font-size: 12px; }
-.frame-row.drop-indicator { box-shadow: 0 -2px 0 0 var(--accent); }
-.frame-drop-tail.drop-indicator { box-shadow: 0 -2px 0 0 var(--accent); border-color: var(--accent); color: var(--accent); }
+/* ---- Drop feedback ----
+   One token and one geometry for every reorder target in the app. There were eight rules
+   across three shapes and two tokens: rows drew an outset shadow above themselves, cells drew
+   an inset one 3px wide, the newest three drew inset at 2px in --cta, and .set-frame-row had
+   no rule at all so the Set column's drop target simply never appeared.
+
+   Inset everywhere, because it is the version that cannot reflow the target by a pixel as the
+   cursor moves across it. --accent because this is selection feedback, not a call to action —
+   the same role .tile-cell.selected and .item-cell.selected already carry. --cta reads
+   identically in light and only diverges in dark, which is why the split went unnoticed. */
+.style-ref-row.drop-indicator, .frame-row.drop-indicator, .set-row.drop-indicator,
+.set-frame-row.drop-indicator, .frame-drop-tail.drop-indicator {
+    box-shadow: inset 0 2px 0 0 var(--accent); }
+/* A strip reorders horizontally, so its cells mark the leading edge instead of the top. */
+.abs-cell.drop-target, .run-cell.drop-target, .frame-cell.drop-indicator {
+    box-shadow: inset 2px 0 0 0 var(--accent); }
+/* The two dashed placeholders already have a border to recolour, so they take it as well. */
+.frame-drop-tail.drop-indicator { border-color: var(--accent); color: var(--accent); }
+.spare-row.drop-indicator { border-color: var(--accent); border-style: solid; }
 /* ---- Revision blocks + prompt viewer ---- */
 .block-picker { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-.block-chip { font-size: 16px; padding: 2px 10px; border-width: 2px; }
-.block-chip.c0 { border-color: #ff0000aa; } .block-chip.c0.active { border-color: #ff0000; color: #ff3b30; }
-.block-chip.c1 { border-color: #005affaa; } .block-chip.c1.active { border-color: #005aff; color: #2277ff; }
-.block-chip.c2 { border-color: #00c800aa; } .block-chip.c2.active { border-color: #00c800; color: #24b53a; }
-.block-chip.c3 { border-color: #ff8c00aa; } .block-chip.c3.active { border-color: #ff8c00; color: #f09000; }
-.region.c0 { border-color: #ff0000; background: #ff000022; }
-.region.c1 { border-color: #005aff; background: #005aff22; }
-.region.c2 { border-color: #00c800; background: #00c80022; }
-.region.c3 { border-color: #ff8c00; background: #ff8c0022; }
-.block-swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; align-self: center; }
-.block-swatch.c0 { background: #ff0000; } .block-swatch.c1 { background: #005aff; }
-.block-swatch.c2 { background: #00c800; } .block-swatch.c3 { background: #ff8c00; }
+/* Each region carries one colour, set once on whatever element represents it and read by the
+   chip, the overlay box, the swatch and the revision-set box alike. Every one of these used to
+   name its own literal, so a colour existed in six places per region.
+
+   The chip draws its ring as an inset shadow rather than a border. Buttons are borderless, so
+   the border-color these carried painted nothing at all: only the active chip showed a colour,
+   through `color`, and the set of four read as one undifferentiated row. */
+.block-chip.c0, .region.c0, .block-swatch.c0, .revset-box.c0 { --block: var(--block-1); --block-ink: var(--block-1-ink); }
+.block-chip.c1, .region.c1, .block-swatch.c1, .revset-box.c1 { --block: var(--block-2); --block-ink: var(--block-2-ink); }
+.block-chip.c2, .region.c2, .block-swatch.c2, .revset-box.c2 { --block: var(--block-3); --block-ink: var(--block-3-ink); }
+.block-chip.c3, .region.c3, .block-swatch.c3, .revset-box.c3 { --block: var(--block-4); --block-ink: var(--block-4-ink); }
+.block-chip { font-size: 16px; padding: 2px 10px;
+    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--block) 67%, transparent); }
+.block-chip.active { box-shadow: inset 0 0 0 2px var(--block); color: var(--block-ink); }
+.block-swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; align-self: center;
+    background: var(--block); }
+
 .prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
 .prompt-view h6 { margin: 6px 0 3px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-body); }
 .prompt-view pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; line-height: 1.45;
@@ -1231,8 +1252,8 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 @keyframes toast-out { to { opacity: 0; transform: translate(20%, 70%) scale(0.4); } }
 .toast-cancel { margin-left: auto; padding: 0 8px; font-size: 16px;
     background: #c43c3c; border-color: #c43c3c; color: #fff; }
-.toast-cancel:hover { background: #a83232; border-color: #a83232; }
-.toast-cancel:disabled { background: #c43c3c; border-color: #c43c3c; }
+.toast-cancel:hover { background: #a83232; }
+.toast-cancel:disabled { background: #c43c3c; }
 
 /* Results-view title bars: left controls, centered stage title, right-aligned CTAs. */
 .results-bar { position: relative; container-type: inline-size; }
@@ -1242,12 +1263,15 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
     font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); pointer-events: none; }
 .bar-spacer { flex: 1; }
 /* Secondary CTA: outlined in the primary colour. */
-.cta2-btn { height: 28px; padding: 0 8px; background: transparent;
-    border: 1px solid var(--accent); color: var(--accent);
-    border-radius: 999px; corner-shape: superellipse(1.6);
-    font-size: 16px; cursor: pointer; }
-.cta2-btn:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.cta2-btn:disabled { opacity: 0.45; cursor: default; }
+/* Outlined palette swap of the base button rule — see it for the state model. This used to
+   restate height, padding, radius, corner-shape, font-size and cursor by hand, all of which the
+   base rule already gives it, and it never re-pointed --btn-active: a toggled secondary button
+   came out in the global grey with --btn-fg-strong ink, identical to a plain toggled button
+   except for a leftover accent border. The border is the only thing this variant actually adds. */
+.cta2-btn { --btn-rest: none; --btn-fg: var(--accent); --btn-fg-strong: var(--accent);
+    --btn-hover: color-mix(in srgb, var(--accent) 12%, transparent);
+    --btn-active: color-mix(in srgb, var(--accent) 20%, transparent);
+    border: 1px solid var(--accent); }
 /* Destructive palette swap of the base button rule — see it for the state model. Filled at
    rest like the other coloured buttons, on a tint rather than a solid so the red reads as the
    text colour. Rest and hover are given per scheme; toggled continues the same direction from
@@ -1266,11 +1290,8 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .revset-row:not(.active) { opacity: 0.55; cursor: pointer; }
 .revset-box { width: 26px; height: 26px; flex: none; display: inline-flex;
     align-items: center; justify-content: center; border-radius: 5px; color: #fff;
-    font-weight: 700; font-size: 12px; }
-.revset-box.c0 { background: #ff0000; }
-.revset-box.c1 { background: #005aff; }
-.revset-box.c2 { background: #00c800; }
-.revset-box.c3 { background: #ff8c00; }
+    font-weight: 700; font-size: 12px; background: var(--block); }
+
 .revset-prompt { flex: 1; resize: none; field-sizing: content; min-height: 26px;
     max-height: 68px; overflow-y: auto; }
 .revset-row:not(.active) .revset-prompt { max-height: 26px; overflow: hidden; }
@@ -1389,11 +1410,9 @@ fluent-progress-ring { flex: none; }
 .results-bar .cta-btn { padding: 0 8px; gap: 9px; }
 .notif-menu { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
 
-
 .notif-filter { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .notif-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
     border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); background: var(--panel2); }
-
 
 /* Joined runs as single flex strips: exact internal partitioning, zero seams,
    zero stretching. */
@@ -1407,7 +1426,4 @@ fluent-progress-ring { flex: none; }
 .run-cell { position: relative; flex: 1 1 0; min-width: 0; cursor: pointer; aspect-ratio: 1; }
 .run-cell img { width: 100%; height: 100%; object-fit: contain;
     image-rendering: pixelated; display: block; }
-.run-cell.drop-target { box-shadow: inset 3px 0 0 0 var(--accent); }
-
-
 
