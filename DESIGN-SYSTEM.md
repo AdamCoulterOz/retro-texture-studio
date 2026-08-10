@@ -32,7 +32,7 @@ moved — and the design sheet renders through the real stylesheet, so it tracks
 | 5 | Token gaps — stacking + elevation | **done** |
 | 5 | Token gaps — radius + spacing | *open* |
 | 6 | Keyboard focus | **done** |
-| 7 | Colour roles onto the fixed points | **done** |
+| 7 | Colour roles onto the fixed points | **done** — this table claimed it once before it was true; see below |
 | 8 | Layer the ink tokens | **done** |
 | 9 | `.cta2-btn` as a palette swap | **done** |
 | 10 | Dead `border-color`; block chips | **done** |
@@ -44,6 +44,13 @@ and shift some corners by 1–3px, so they want their own pass with the sheet op
 file reorganisation is the highest-churn change of the set and the one where equal-specificity
 source order can silently change which rule wins — a probe over 87 families is good evidence but
 not proof across 1400 lines, so it deserves to land alone rather than buried under everything else.
+
+**§7 was marked done before it was.** Only the region identity colours had been tokenised; eleven
+literals were still sitting in rules, three of which ignored the scheme entirely — which is the
+exact failure the section exists to remove. Finished in a follow-up. Worth recording because the
+probe could not have caught it: a literal that never changes is invisible to a before/after diff.
+Grepping for remaining hexes is the check that would have, and it is the one to run before calling
+a consolidation complete.
 
 ---
 

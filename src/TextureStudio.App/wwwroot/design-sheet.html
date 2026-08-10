@@ -42,10 +42,9 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
 .ds-scheme { position: sticky; top: 0; z-index: 10; background: var(--bg);
     padding: 10px 0; border-bottom: 1px solid var(--edge); margin-bottom: 8px;
     display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.ds-flag { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; height: 22px;
-    border-radius: 999px; corner-shape: superellipse(1.6); font-size: 12px; font-weight: 500; }
-.ds-flag.open { background: var(--warn-bg); color: var(--warn-icon); border: 1px solid var(--warn-edge); }
-.ds-flag.good { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+/* Stand-in artwork, so tile and frame cells can be shown without loading a workspace. */
+.ds-art { background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 12px 12px;
+    display: block; }
 </style>
 </head>
 <body>
@@ -57,9 +56,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
   other theme; nothing on this page hard-codes a colour.</p>
 
   <div class="ds-scheme">
-    <span class="ds-flag good">✓ one source</span>
-    <span class="ds-flag open">△ still open</span>
-    <span class="ds-mono">Rendered live from <b>wwwroot/css/app.css</b></span>
+    <span class="ds-mono">Rendered live from <b>wwwroot/css/app.css</b> · Tab through the page to see focus</span>
   </div>
 
   <!-- ============================ 1. PALETTE ============================ -->
@@ -77,6 +74,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--edge)"></div><b>--edge</b><span class="ds-mono">hairline / border</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--field)"></div><b>--field</b><span class="ds-mono">input fill</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--titlebar-fill)"></div><b>--titlebar-fill</b><span class="ds-mono">installed title bar</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--overlay)"></div><b>--overlay</b><span class="ds-mono">scrim over artwork</span></div>
     </div>
 
     <span class="ds-lbl">Ink — two values, everything else aliases them</span>
@@ -86,11 +84,15 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--label-setting-ink)"></div><b>--label-setting-ink</b><span class="ds-mono">→ var(--ink)</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--label-field-ink)"></div><b>--label-field-ink</b><span class="ds-mono">→ var(--ink-body)</span></div>
     </div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> There were three spellings of each ink
-    role — <code>--text</code>/<code>--dim</code> as well — which is twelve literals across both
-    schemes carrying four values, each pair kept in step by hand. Both older names are retired and
-    their 47 call sites migrated. An alias is still re-pointable the day a role should diverge; it
-    just cannot drift there by accident.</p>
+
+    <span class="ds-lbl">Control states — every button family is a swap of these four</span>
+    <div class="ds-grid">
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-fg)"></div><b>--btn-fg</b><span class="ds-mono">rest ink</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-fg-strong)"></div><b>--btn-fg-strong</b><span class="ds-mono">hover / toggled ink</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-hover)"></div><b>--btn-hover</b><span class="ds-mono">hover fill</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-active)"></div><b>--btn-active</b><span class="ds-mono">toggled fill</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-outline)"></div><b>--btn-outline</b><span class="ds-mono">outlined controls</span></div>
+    </div>
 
     <span class="ds-lbl">Accent, action &amp; semantic</span>
     <div class="ds-grid">
@@ -98,13 +100,15 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--cta)"></div><b>--cta</b><span class="ds-mono">primary action fill</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--ok)"></div><b>--ok</b><span class="ds-mono">success</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--warn-icon)"></div><b>--warn-icon</b><span class="ds-mono">caution</span></div>
-      <div class="ds-swatch"><div class="ds-chip" style="background:var(--danger-ink)"></div><b>--danger-ink</b><span class="ds-mono">destructive</span></div>
-      <div class="ds-swatch"><div class="ds-chip" style="background:var(--btn-fg)"></div><b>--btn-fg</b><span class="ds-mono">control rest ink</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--danger-ink)"></div><b>--danger-ink</b><span class="ds-mono">destructive text</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--danger-fill)"></div><b>--danger-fill</b><span class="ds-mono">destructive tint</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--danger-solid)"></div><b>--danger-solid</b><span class="ds-mono">white on red</span></div>
+      <div class="ds-swatch"><div class="ds-chip" style="background:var(--update-fill)"></div><b>--update-fill</b><span class="ds-mono">update offer</span></div>
     </div>
     <p class="ds-note"><b><code>--accent</code> and <code>--cta</code> are the same hex in light and
-    differ only in dark</b> (#4f9dde vs #2f6fe0) — a link-blue needs to read as text, a filled
-    button needs to carry white. Worth knowing because it makes mixing them up invisible in light:
-    it is how the status colours and the newest drop indicators each drifted.</p>
+    differ only in dark</b> (#4f9dde vs #2f6fe0). A link-blue has to read as text; a filled button
+    has to carry white. Worth knowing before reaching for either: in light they are
+    indistinguishable, so choosing the wrong one shows up only in dark.</p>
 
     <span class="ds-lbl">Mirrors — a token whose twin lives where CSS cannot reach</span>
     <table class="ds-tbl">
@@ -119,38 +123,9 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     </table>
   </section>
 
-  <!-- ============================ 2. STATUS ============================ -->
+  <!-- ============================ 2. TYPE ============================ -->
   <section class="ds-sec">
-    <h2>2 · Status — one list, two consumers</h2>
-    <p class="ds-note">The job cards, the main tabs and the count pills all read the
-    <code>--st-*</code> list. They were two independent lists before, under a comment promising
-    they matched, and three of five had come apart.</p>
-    <table class="ds-tbl">
-      <thead><tr><th>State</th><th>Pill</th><th>Card / tab ink</th><th>Token</th></tr></thead>
-      <tbody>
-        <tr><td>Running</td><td><span class="pill pill-progress">7</span></td>
-          <td><span class="ds-box" style="background:var(--st-running)"></span></td><td class="ds-mono">--st-running → --cta</td></tr>
-        <tr><td>Awaiting review</td><td><span class="pill pill-review">3</span></td>
-          <td><span class="ds-box" style="background:var(--st-review)"></span></td><td class="ds-mono">--st-review #b8860b</td></tr>
-        <tr><td>Done</td><td><span class="pill pill-done">9</span></td>
-          <td><span class="ds-box" style="background:var(--st-done)"></span></td><td class="ds-mono">--st-done → --ok</td></tr>
-        <tr><td>Failed</td><td><span class="pill pill-failed">2</span></td>
-          <td><span class="ds-box" style="background:var(--st-failed)"></span></td><td class="ds-mono">--st-failed #d94f4f</td></tr>
-        <tr><td>Cancelled</td><td><span class="pill pill-cancelled">1</span></td>
-          <td><span class="ds-box" style="background:var(--st-cancelled)"></span></td><td class="ds-mono">--st-cancelled → --ink-body</td></tr>
-      </tbody>
-    </table>
-    <p class="ds-note">Where the two disagreed, the value with the better contrast under white won —
-    a pill is a fill behind white numerals, card ink is not. Review 3.25:1 over 2.30, failed 4.05
-    over 3.82, running 4.70 over 2.91 in dark. <b>Done went the other way</b>: the card's
-    <code>--ok</code> is 3.44 where the pill's old <code>#3fa65b</code> was 3.08, so there the pill
-    changed. <span class="ds-flag open">△</span> None clears 4.5:1 in both schemes — AA on the pill
-    numerals is a separate pass.</p>
-  </section>
-
-  <!-- ============================ 3. TYPE ============================ -->
-  <section class="ds-sec">
-    <h2>3 · Type</h2>
+    <h2>2 · Type</h2>
     <div class="ds-card">
       <div style="font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink);">Heading 1 — drawer &amp; page titles <span class="ds-mono">--h1-size 26px / 400</span></div>
       <div style="font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); margin-top:10px;">Heading 2 — pane &amp; section titles <span class="ds-mono">--h2-size 16px / 500</span></div>
@@ -158,23 +133,21 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div style="font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); margin-top:10px;">Body — descriptions and hints <span class="ds-mono">--body-size 14px / 400</span></div>
       <div style="font: var(--label-setting); color: var(--label-setting-ink); margin-top:10px;">Setting label — the subject of its row <span class="ds-mono">--label-setting 500 15px</span></div>
       <div style="font: var(--label-field); color: var(--label-field-ink); margin-top:10px;">Field label — names the box beneath it <span class="ds-mono">--label-field 400 13px</span></div>
+      <div style="font: 400 16px/1.2 var(--font); color: var(--ink); margin-top:10px;">Control text — buttons, fields, menu rows <span class="ds-mono">16px / 400</span></div>
     </div>
-    <p class="ds-note">Bare <code>h1</code>–<code>h6</code> map onto this scale too, now that the app
-    owns its reset — before, they took the browser's em-based defaults wherever a rule did not
-    override them.</p>
-    <p class="ds-note"><span class="ds-flag open">△</span> <b>Control text is 16px</b> — larger than
-    every heading below H1, 1px above the setting label it answers on a row and 3px above the field
-    label naming the box it sits in. That was an explicit choice, so it is a question rather than a
-    defect: is the intent that controls sit <em>above</em> the type scale, or within it? Either way
-    the ~12 restatements of <code>font-size: 16px</code> should become one composite token.</p>
+    <p class="ds-note">Every label in the app takes its type from one of two selector lists beside
+    the base <code>label</code> rule and nowhere else — adding a label means joining a list. Bare
+    <code>h1</code>–<code>h6</code> map onto this scale too, since the app owns its reset.</p>
   </section>
 
-  <!-- ============================ 4. BUTTONS ============================ -->
+  <!-- ============================ 3. BUTTONS ============================ -->
   <section class="ds-sec">
-    <h2>4 · Button families</h2>
+    <h2>3 · Buttons</h2>
     <p class="ds-note">One base rule drives all of them — 28px tall, borderless, pill-squircle,
-    unfilled at rest, filled on hover. Every coloured family is a palette swap of that same rule,
-    re-pointing <code>--btn-rest/-hover/-active/-fg</code>, so shape and states cannot drift.</p>
+    unfilled at rest, filled on hover, filled a shade lighter while toggled on. Every coloured
+    family is a palette swap of that rule, re-pointing
+    <code>--btn-rest/-hover/-active/-fg/-fg-strong</code>, so shape, size, states and transitions
+    stay identical and only the hue differs.</p>
 
     <span class="ds-lbl">Default — rest / toggled / disabled / icon-only / with count</span>
     <div class="ds-row">
@@ -182,22 +155,21 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <button class="active">Toggled on</button>
       <button disabled>Disabled</button>
       <button class="icon-btn" aria-label="Add"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button>
+      <button class="close-btn" aria-label="Dismiss"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button>
       <button>With pill<span class="pill pill-progress">4</span></button>
     </div>
 
-    <span class="ds-lbl">Primary · secondary · destructive — all palette swaps</span>
+    <span class="ds-lbl">Primary · secondary · destructive</span>
     <div class="ds-row">
       <button class="cta-btn">Generate</button>
       <button class="cta-btn" disabled>Generate</button>
       <span class="cta-split"><button class="cta-btn cta-main">Generate</button><button class="cta-btn cta-arrow"><svg width="16" height="16" viewBox="0 0 20 20"><path fill="currentColor" d="M5 8l5 5 5-5z"/></svg></button></span>
       <button class="cta2-btn">Secondary</button>
       <button class="cta2-btn active">Secondary on</button>
+      <button class="cta2-btn square">+</button>
       <button class="danger-btn">Delete</button>
+      <button class="toast-cancel">Cancel</button>
     </div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> <code>.cta2-btn</code> is a palette swap
-    like the rest now. It used to restate six declarations the base rule already gave it and never
-    re-point <code>--btn-active</code>, so its toggled state came out in the global grey —
-    indistinguishable from a plain toggled button but for a leftover accent border.</p>
 
     <span class="ds-lbl">Segmented · dropdown · workspace split · update offer</span>
     <div class="ds-row">
@@ -205,27 +177,27 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <span class="seg seg-text"><button class="seg-btn active">Fast</button><button class="seg-btn">Quality</button></span>
       <select><option>Dropdown</option></select>
       <span class="ws-split"><span class="ws-name">workspace-name</span><button class="ws-close nested-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
-      <span class="update-offer"><button class="update-btn">Update available</button><button class="update-dismiss nested-close"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
+      <span class="ws-split"><span class="ws-name blocked">⚠ blocked-workspace</span></span>
+      <span class="update-offer"><button class="update-btn">Update</button><button class="update-dismiss nested-close"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
     </div>
 
-    <span class="ds-lbl">Region chips — the four revision colours</span>
+    <span class="ds-lbl">Region chips &amp; swatches — the four revision colours</span>
     <div class="ds-row">
       <button class="block-chip c0">1</button><button class="block-chip c1">2</button>
       <button class="block-chip c2">3</button><button class="block-chip c3 active">4</button>
       <span class="block-swatch c0"></span><span class="block-swatch c1"></span>
       <span class="block-swatch c2"></span><span class="block-swatch c3"></span>
+      <span class="revset-box c0">2</span><span class="revset-box c1">1</span>
     </div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> These carried their colour as
-    <code>border-color</code> on borderless buttons, so three of the four showed nothing at all and
-    the row read as undifferentiated. The ring is an inset shadow now, which keeps the 28px height
-    and the squircle. The four colours are <b>identity, not theme</b> — they label regions on the
-    artwork, so they are the one part of the palette deliberately not re-pointed in dark, and the
-    chip, overlay, swatch and revision box all read one <code>--block</code> value.</p>
+    <p class="ds-note">These four are <b>identity, not theme</b>: they label region 1–4 on the
+    artwork, so they must stay distinguishable from each other and stable across schemes. They are
+    the one part of the palette deliberately not re-pointed in dark, and the chip, the overlay box,
+    the swatch and the revision box all read the same <code>--block</code> value.</p>
   </section>
 
-  <!-- ============================ 5. FIELDS & FOCUS ============================ -->
+  <!-- ============================ 4. FIELDS ============================ -->
   <section class="ds-sec">
-    <h2>5 · Fields &amp; focus</h2>
+    <h2>4 · Fields &amp; focus</h2>
     <div class="ds-row">
       <input placeholder="Text input" />
       <select><option>Select</option></select>
@@ -235,15 +207,54 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <input type="range" value="60" />
     </div>
     <div class="ds-row"><textarea placeholder="Textarea" rows="2" style="width:320px"></textarea></div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> <b>Keyboard focus is visible again, and
-    still never appears from a mouse click.</b> Tab to any control on this page to see it. Buttons
+    <p class="ds-note"><b>Focus is visible for the keyboard and invisible to the mouse.</b> Buttons
     and <code>[tabindex]</code> targets use <code>:focus-visible</code>, which is correct for them —
-    a mouse-clicked button does not match it. Fields, where it genuinely cannot tell a click from a
-    Tab, gate on <code>:root.kbd</code>, set by <code>interop.js</code> at the first Tab and cleared
-    on any <code>pointerdown</code>.</p>
-    <p class="ds-note"><span class="ds-flag open">△</span> The broader keyboard story is still open:
-    job cards, tabs, grid cells and splitters are clickable <code>&lt;div&gt;</code>s with no role or
-    key handler, file pickers are keyboard-unreachable, and the lightbox has no focus trap.</p>
+    a mouse-clicked button does not match it. Fields, where <code>:focus-visible</code> genuinely
+    cannot tell a click from a Tab, gate on <code>:root.kbd</code>, set by <code>interop.js</code> at
+    the first Tab and cleared on any <code>pointerdown</code>. Tab through this page to see it.</p>
+  </section>
+
+  <!-- ============================ 5. GRID CELLS ============================ -->
+  <section class="ds-sec">
+    <h2>5 · Grid cells &amp; badges</h2>
+    <p class="ds-note">The Category grid shows one cell per item. Artwork is
+    <code>image-rendering: pixelated</code> throughout, and the two badges overlay it in opposite
+    corners so they never collide.</p>
+    <div class="ds-row" style="align-items: flex-start">
+      <div class="item-cell" style="width:104px">
+        <div class="ds-art" style="width:100%;aspect-ratio:1"></div>
+        <span class="badge frames">12</span>
+        <span class="badge redraw" title="has redraws"></span>
+        <span class="item-name">Brick</span>
+      </div>
+      <div class="item-cell selected" style="width:104px">
+        <div class="ds-art" style="width:100%;aspect-ratio:1"></div>
+        <span class="badge frames">14</span>
+        <span class="item-name">Blue Metal</span>
+      </div>
+      <div class="tile-cell"><div class="ds-art" style="width:64px;height:64px"></div><span class="badge role">wall</span></div>
+      <div class="tile-cell selected"><div class="ds-art" style="width:64px;height:64px"></div></div>
+    </div>
+    <table class="ds-tbl">
+      <thead><tr><th>Badge</th><th>Corner</th><th>Means</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge redraw" style="position:static;display:inline-block"></span> <code>.badge.redraw</code></td>
+          <td>top right</td>
+          <td>At least one tile in this item has a <b>generated redraw</b> stored. It is an
+            8px <code>--ok</code> dot with no text — presence is the whole message. The Preview
+            toggle in the top bar is what swaps the grid between the original art and these.</td></tr>
+        <tr><td><code>.badge.frames</code></td><td>bottom right</td>
+          <td>How many tiles the item holds, shown only when there is more than one.</td></tr>
+        <tr><td><code>.badge.role</code></td><td>bottom left</td>
+          <td>The tile's role, on the raw tile grid.</td></tr>
+        <tr><td><code>.badge.store</code></td><td>inline</td>
+          <td>The one badge that is not an overlay — it sets <code>position: static</code> and sits
+            in a text run beside the located game copy.</td></tr>
+      </tbody>
+    </table>
+    <p class="ds-note"><code>.badge</code> is <code>position: absolute</code> by default because it
+    exists to overlay artwork. A new badge used as inline text must say <code>position: static</code>
+    or it will render on top of its neighbour instead of beside it.</p>
   </section>
 
   <!-- ============================ 6. SURFACES ============================ -->
@@ -253,18 +264,61 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="settings-card" style="min-width:280px"><div class="setting-row"><span class="row-text"><span class="row-label">Settings card row</span><span class="hint">A description under the label.</span></span><span class="row-controls"><button>Action</button></span></div><div class="setting-row"><span class="row-text"><span class="row-label">Second row</span></span><span class="row-controls"><label class="toggle"><input type="checkbox" checked /></label></span></div></div>
       <div class="warn-card" style="max-width:300px; padding:14px 16px"><svg width="16" height="16" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2l8 15H2z"/></svg><span>Warning card — a caveat to read before acting.</span></div>
     </div>
+
+    <span class="ds-lbl">Job cards — one per job, tinted by status</span>
     <div class="ds-row" style="align-items: stretch">
-      <div class="job state-running" style="width:320px"><span class="job-icon"><span class="spinner"></span></span><span class="job-body"><span class="job-title">Job card — running<span class="job-num">3</span></span><span class="job-state">Generating…</span></span><span class="job-action"><button class="icon-btn">×</button></span></div>
-      <div class="job state-done" style="width:320px"><span class="job-icon">✓</span><span class="job-body"><span class="job-title">Job card — done<span class="job-num">4</span></span><span class="job-state">Complete</span></span></div>
+      <div class="job state-running" style="width:300px"><span class="job-icon"><span class="spinner"></span></span><span class="job-body"><span class="job-title">Running<span class="job-num">3</span></span><span class="job-state">Generating…</span></span><span class="job-action"><button class="icon-btn">×</button></span></div>
+      <div class="job state-awaitingreview" style="width:300px"><span class="job-icon">◆</span><span class="job-body"><span class="job-title">Awaiting review<span class="job-num">4</span></span><span class="job-state">Ready to review</span></span></div>
+      <div class="job state-done" style="width:300px"><span class="job-icon">✓</span><span class="job-body"><span class="job-title">Done<span class="job-num">5</span></span><span class="job-state">Complete</span></span></div>
+      <div class="job state-failed" style="width:300px"><span class="job-icon">!</span><span class="job-body"><span class="job-title">Failed<span class="job-num">6</span></span><span class="job-state">Something went wrong</span></span></div>
     </div>
+
+    <span class="ds-lbl">Status — one <code>--st-*</code> list, read by cards, tabs and pills alike</span>
+    <table class="ds-tbl">
+      <thead><tr><th>State</th><th>Pill</th><th>Card / tab ink</th><th>Token</th></tr></thead>
+      <tbody>
+        <tr><td>Running / queued</td><td><span class="pill pill-progress">7</span></td>
+          <td><span class="ds-box" style="background:var(--st-running)"></span></td><td class="ds-mono">--st-running → --cta</td></tr>
+        <tr><td>Awaiting review</td><td><span class="pill pill-review">3</span></td>
+          <td><span class="ds-box" style="background:var(--st-review)"></span></td><td class="ds-mono">--st-review</td></tr>
+        <tr><td>Done</td><td><span class="pill pill-done">9</span></td>
+          <td><span class="ds-box" style="background:var(--st-done)"></span></td><td class="ds-mono">--st-done → --ok</td></tr>
+        <tr><td>Failed</td><td><span class="pill pill-failed">2</span></td>
+          <td><span class="ds-box" style="background:var(--st-failed)"></span></td><td class="ds-mono">--st-failed</td></tr>
+        <tr><td>Interrupted</td><td>—</td>
+          <td><span class="ds-box" style="background:var(--st-interrupted)"></span></td><td class="ds-mono">--st-interrupted → --warn-icon</td></tr>
+        <tr><td>Cancelled</td><td><span class="pill pill-cancelled">1</span></td>
+          <td><span class="ds-box" style="background:var(--st-cancelled)"></span></td><td class="ds-mono">--st-cancelled → --ink-body</td></tr>
+      </tbody>
+    </table>
+    <p class="ds-note">A pill is a fill behind white numerals where card ink is text on a tint, so
+    where the two need different values the pill's contrast requirement decides.</p>
+
+    <span class="ds-lbl">Tabs, chips &amp; banners</span>
     <div class="ds-row">
       <span class="main-tab active state-running"><span class="tab-glyph">◆</span>Active tab<span class="job-num">3</span></span>
       <span class="main-tab state-done"><span class="tab-glyph">◆</span>Inactive tab</span>
       <span class="ws-chip">workspace chip</span>
+      <span class="ws-chip blocked">blocked</span>
       <span class="joined-chip">joined</span>
       <span class="badge store">store badge</span>
+      <span class="game-chip">Blake Stone<span class="game-chip-edition">Aliens of Gold</span></span>
     </div>
     <div class="ds-row"><span class="pane-banner" style="max-width:420px"><span class="banner-text">Pane banner — an inline notice at the top of a pane.</span></span></div>
+
+    <span class="ds-lbl">Progress &amp; waiting</span>
+    <div class="ds-row">
+      <span class="spinner"></span>
+      <span class="spinner spinner-big"></span>
+      <span class="row-progress"><span class="progress-track"><span class="progress-fill" style="width:62%"></span></span><span class="progress-count">62 / 100</span></span>
+      <span class="hint">Hint text, for a description under a control.</span>
+      <span class="error-text">Error text</span>
+    </div>
+
+    <span class="ds-lbl">Empty state</span>
+    <div class="ds-row">
+      <div class="empty-pane" style="max-width:320px"><p>No workspace open.</p><p class="hint">Open a workspace folder from the status bar; everything you do is stored there.</p></div>
+    </div>
   </section>
 
   <!-- ============================ 7. GEOMETRY ============================ -->
@@ -286,54 +340,45 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-card" style="box-shadow:var(--e-4)"><span class="ds-mono">--e-4<br>lightbox, browser gate</span></div>
       <div class="ds-card" style="box-shadow:var(--e-drawer)"><span class="ds-mono">--e-drawer<br>the one sideways shadow</span></div>
     </div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> Nine unrelated recipes before, with alpha
-    that did not track depth — the loading card sat above the lightbox in the stack while casting a
-    lighter shadow.</p>
 
-    <span class="ds-lbl">Corner radius <span class="ds-flag open">△ still nine values</span></span>
+    <span class="ds-lbl">Corners — <code>border-radius</code> plus <code>corner-shape: superellipse(1.6)</code></span>
     <div class="ds-row">
-      <span class="ds-mono">3px</span><span class="ds-box" style="border-radius:3px"></span>
       <span class="ds-mono">4px</span><span class="ds-box" style="border-radius:4px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">5px</span><span class="ds-box" style="border-radius:5px; corner-shape:superellipse(1.6)"></span>
       <span class="ds-mono">6px</span><span class="ds-box" style="border-radius:6px; corner-shape:superellipse(1.6)"></span>
       <span class="ds-mono">8px</span><span class="ds-box" style="border-radius:8px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">9px</span><span class="ds-box" style="border-radius:9px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">10px</span><span class="ds-box" style="border-radius:10px; corner-shape:superellipse(1.6)"></span>
       <span class="ds-mono">12px</span><span class="ds-box" style="border-radius:12px; corner-shape:superellipse(1.6)"></span>
       <span class="ds-mono">999px</span><span class="ds-box" style="border-radius:999px; corner-shape:superellipse(1.6)"></span>
     </div>
-    <p class="ds-note"><span class="ds-flag open">△</span> Not yet tokenised. 3/4/5/6 px all do the
-    same job — a thumbnail or cell corner — in different places, and
-    <code>corner-shape: superellipse(1.6)</code> is repeated verbatim about sixty times. The 3px
-    radius is the one place it is <em>missing</em>, which makes badges the only rounded rect in an
-    app of squircles. Spacing is the same story: eleven gap values with no scale.</p>
+    <p class="ds-note">A radius of 0 leaves nothing to reshape, so an override that drops the radius
+    silently drops the squircle with it. And a border follows <code>corner-shape</code> where a
+    box-shadow's <em>spread</em> does not — rings drawn with <code>box-shadow: 0 0 0 Npx</code> come
+    out as rounded rects around a squircle fill, which is why active states use a transparent border
+    at rest and colour it, or an <em>inset</em> shadow.</p>
 
     <span class="ds-lbl">Drop feedback — one token, one geometry</span>
     <div class="ds-row">
       <div class="ds-box set-row drop-indicator" style="width:120px"></div><span class="ds-mono">rows: inset top edge</span>
       <div class="ds-box frame-cell drop-indicator" style="width:60px"></div><span class="ds-mono">strip cells: inset leading edge</span>
     </div>
-    <p class="ds-note"><span class="ds-flag good">✓</span> Eight rules across three shapes and two
-    tokens before, and <code>.set-frame-row</code> had none at all, so the Set column's drop target
-    never appeared. Inset because it cannot reflow the target as the cursor crosses it;
-    <code>--accent</code> because this is selection feedback, not a call to action.</p>
+    <p class="ds-note">Inset rather than outset because it cannot reflow the target as the cursor
+    crosses it, and <code>--accent</code> because this is selection feedback rather than a call to
+    action.</p>
   </section>
 
   <!-- ============================ 8. STACKING ============================ -->
   <section class="ds-sec">
     <h2>8 · Stacking</h2>
-    <p class="ds-note">One ladder, in <code>:root</code>. It used to be fourteen scattered
-    declarations with no written order — which is how the lightbox backdrop and the four popup menus
-    came to share 60, where DOM order alone decides the winner.</p>
+    <p class="ds-note">The whole ladder lives in <code>:root</code>, and it is the only place
+    layering is decided. Gaps between tiers are deliberate — they leave somewhere to insert.</p>
     <table class="ds-tbl">
       <thead><tr><th>Token</th><th>Value</th><th>Layer</th></tr></thead>
       <tbody>
-        <tr><td>—</td><td>1 – 6</td><td>local stacking inside a pane; deliberately not on the ladder</td></tr>
+        <tr><td>—</td><td>1 – 6</td><td>local stacking inside one pane; deliberately not on the ladder</td></tr>
         <tr><td>--z-drawer-back / --z-drawer</td><td>40 / 41</td><td>drawer backdrop, drawer</td></tr>
         <tr><td>--z-titlebar</td><td>45</td><td>topbar in window-controls-overlay mode</td></tr>
         <tr><td>--z-menu-back / --z-menu</td><td>50 / 51</td><td>menu backdrop; popup menus and the jobs popup</td></tr>
-        <tr><td>--z-overlay-back / --z-overlay</td><td>60 / 61</td><td>lightbox — now unambiguously above the menus</td></tr>
-        <tr><td>--z-toast</td><td>70</td><td>job toasts</td></tr>
+        <tr><td>--z-overlay-back / --z-overlay</td><td>60 / 61</td><td>lightbox</td></tr>
+        <tr><td>--z-toast</td><td>70</td><td>job toasts — above the jobs popup on purpose</td></tr>
         <tr><td>--z-blocking</td><td>80</td><td>workspace loading overlay</td></tr>
         <tr><td>--z-gate-back / --z-gate</td><td>90 / 91</td><td>unsupported-browser gate</td></tr>
         <tr><td>—</td><td>1000</td><td>#blazor-error-ui, framework-owned, above everything</td></tr>
@@ -345,47 +390,25 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
   <section class="ds-sec">
     <h2>9 · Layout</h2>
     <table class="ds-tbl">
-      <thead><tr><th>Shell</th><th>Structure</th></tr></thead>
+      <thead><tr><th>Element</th><th>Structure</th></tr></thead>
       <tbody>
         <tr><td>.studio-main</td><td>flex column, 100vh — topbar / body / statusbar</td></tr>
         <tr><td>.studio-body</td><td>flex row — sidebar · v-splitter · main-pane · set-column · props-column</td></tr>
         <tr><td>.sidebar</td><td>flex column of .side-section, h-splitters between; min-width 220px</td></tr>
+        <tr><td>.side-column</td><td>both side columns take <code>flex: none</code>, so a splitter's inline width is a floor rather than a suggestion</td></tr>
+        <tr><td>.main-tabs / .pane-header.as-title-bar</td><td>shared geometry, negative margins cancelling the pane's padding, so the main pane's top row lines up with the sidebar's header</td></tr>
       </tbody>
     </table>
-    <p class="ds-note">Responsive uses container queries per pane, which is right for a splitter
-    layout — the panes resize independently of the viewport. The one <code>@media</code> is the
-    lightbox, which is viewport-sized. <span class="ds-flag open">△</span> The four breakpoint values
-    (330 / 430 / 700 / 900px) are still unnamed.</p>
+    <p class="ds-note">The three columns widen as you drill in, each opening the next: <b>Category</b>
+    → <b>Item</b> → <b>Set</b>.</p>
+    <p class="ds-note">Responsive is container queries per pane, which is what a splitter layout
+    needs — the panes resize independently of the viewport. The single <code>@media</code> is the
+    lightbox, which is viewport-sized.</p>
     <p class="ds-note"><b>A container is also a containing block.</b>
     <code>container-type: inline-size</code> applies layout containment, which makes the element the
-    containing block for its <code>position: fixed</code> descendants. That is why the container sits
-    on <code>.results-bar</code> rather than <code>.group-pane</code>: on the pane it trapped two
-    menu backdrops inside a scrolling box, so neither menu could be dismissed by clicking away.</p>
-  </section>
-
-  <!-- ============================ 10. WHAT'S LEFT ============================ -->
-  <section class="ds-sec">
-    <h2>10 · Still open</h2>
-    <table class="ds-tbl">
-      <thead><tr><th>Item</th><th>Why it is still open</th></tr></thead>
-      <tbody>
-        <tr><td>Radius &amp; spacing scales</td><td>Nine radii and eleven gap values, none tokenised.
-          Mechanical, but it touches ~100 call sites and shifts some corners by 1–3px, so it wants
-          its own pass with the sheet open beside it.</td></tr>
-        <tr><td>Control text at 16px</td><td>A deliberate choice, not drift — so it is a question
-          about intent rather than something to fix. See §3.</td></tr>
-        <tr><td>File organisation</td><td><code>app.css</code> is still ordered by <em>when</em> code
-          was written — "Round-9 chrome", "Round-11", "Round-12 sizing sweep". That is why
-          <code>.close-btn</code> is defined three times across 680 lines, and why 28 selectors are
-          declared more than once with later ones silently cancelling earlier ones. Reordering it is
-          the highest-churn change of the set and the one where equal-specificity source order can
-          bite, so it deserves to land on its own.</td></tr>
-        <tr><td>Keyboard access beyond focus</td><td>Clickable <code>&lt;div&gt;</code>s with no role
-          or key handler, unreachable file pickers, no lightbox focus trap. Its own workstream.</td></tr>
-        <tr><td>AA contrast on pill numerals</td><td>None of the five status fills clears 4.5:1 in
-          both schemes. §2 only picked the better of the two values that already existed.</td></tr>
-      </tbody>
-    </table>
+    containing block for its <code>position: fixed</code> descendants. So a container must not
+    enclose a menu backdrop or an overlay that expects to cover the viewport — which is why the
+    results-bar query sits on the bar rather than on the whole pane.</p>
   </section>
 
 </div>
