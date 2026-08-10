@@ -542,7 +542,12 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    the baseline plus half an x-height, which measured worse); making the label a flex row does,
    exactly. The gap replaces the literal space that used to separate the name from the pill. */
 .main-tab .tab-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
-.main-tab .tab-close { padding: 0; }
+/* The × closes up to the ordinal beside it. A margin rather than a smaller gap on the tab,
+   for the same reason .pill + .pill uses one: gap is per-container and would also pull the
+   leading icon in against the name. -5px takes the tab's 9px gutter to 4px, which is the value
+   the app already uses to tighten a pill cluster, and matches the 4px the × keeps on its other
+   three sides. */
+.main-tab .tab-close { padding: 0; margin-left: -5px; }
 /* A tab that ends in a × closes tighter, the same way a button ending in a pill does: the ×
    already carries 4px of inset above and below, so the usual 8px gutter left it sitting 9px
    from the right edge against 4px from the others. 3px of padding plus the 1px border matches
