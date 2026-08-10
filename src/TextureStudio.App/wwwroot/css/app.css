@@ -549,6 +549,11 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    the baseline plus half an x-height, which measured worse); making the label a flex row does,
    exactly. The gap replaces the literal space that used to separate the name from the pill. */
 .main-tab .tab-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
+/* The ordinal takes the tab's ink rather than --ink. Pinned to --ink it was white on an inactive
+   tab — brighter than the name it belongs to, so the number read as the loud part of a tab that
+   is meant to be sitting back. Inheriting means it tracks the tab: --ink-body while inactive,
+   --ink once open, with no second place to keep the pair in step. */
+.main-tab .job-num { color: inherit; }
 /* The × closes up to the ordinal beside it. A margin rather than a smaller gap on the tab,
    for the same reason .pill + .pill uses one: gap is per-container and would also pull the
    leading icon in against the name. -5px takes the tab's 9px gutter to 4px, which is the value

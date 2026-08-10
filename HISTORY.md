@@ -650,3 +650,12 @@ Three changes that each pick one job for one mark.
   ellipsising. The pills hold their width and the name gives way — a count is
   short, fixed, and the thing being counted, which is the same precedence a
   tab's label and the lightbox's title already use.
+- **A tab's ordinal pill inherits the tab's ink.** `.job-num` pins `color:
+  var(--ink)`, which is white in dark mode — so on an inactive tab the number
+  was brighter than the name beside it, making the ordinal the loud part of a
+  tab whose whole job is to sit back. `.main-tab .job-num { color: inherit }`
+  ties it to the tab rather than to a second literal: `--ink-body` inactive,
+  `--ink` once open, and nothing to keep in step by hand. Scoped to tabs, so the
+  job cards and the references button keep the pinned value. It costs contrast
+  in light mode — 3.79:1 on the composited fill against the label's 5.58:1 — and
+  that is the trade the hierarchy was worth.

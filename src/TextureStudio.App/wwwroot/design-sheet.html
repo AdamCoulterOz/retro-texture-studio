@@ -211,6 +211,14 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     three other marks that need no ring: a 24% tint against the others' 8%, heading ink against
     body ink, and a full-strength status glyph against a 0.7 one. The border is declared
     transparent at rest, so it costs no layout when it comes and goes.</p>
+    <p class="ds-note"><b>The ordinal pill takes the tab's ink, not <code>--ink</code>.</b> Pinned
+    to <code>--ink</code> it stayed white on an inactive tab &mdash; brighter than the name it
+    belongs to, so the number became the loud part of a tab that is meant to be sitting back.
+    <code>color: inherit</code> makes it track the tab instead: <code>--ink-body</code> while
+    inactive, <code>--ink</code> once open, with no second value to keep in step. The cost is in
+    light mode, where the inactive numeral lands at 3.79:1 on its composited fill against the
+    label's 5.58:1 beside it &mdash; a deliberate trade of contrast for hierarchy, listed here
+    rather than quietly taken.</p>
 
     <span class="ds-lbl">Revision regions — four colours that mark areas on the artwork</span>
     <div class="ds-row">
