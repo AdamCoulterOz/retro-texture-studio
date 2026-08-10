@@ -249,6 +249,14 @@ window.studioInterop = {
 
   let root = null;
 
+  // The stored handle, held in memory from the moment the page asks whether one exists.
+    // requestPermission() needs live user activation, and activation does not survive an await:
+    // reading IndexedDB first spent it, so the prompt never appeared and the reconnect silently
+    // failed into the folder picker. Cached here, the click reaches requestPermission with its
+    // activation intact.
+
+  let storedHandle = null;
+
   async function dir(path, create) {
     if (!root) throw new Error("no workspace");
     let d = root;
@@ -263,6 +271,7 @@ window.studioInterop = {
       try {
         root = await window.showDirectoryPicker({ mode: "readwrite" });
         await idbPut(root);
+        storedHandle = root;
         return root.name;
       } catch {
         return null; // user cancelled or API unavailable
@@ -276,22 +285,34 @@ window.studioInterop = {
     // The folder's name, without asking for permission to read it: a handle carries .name
     // whether or not access has been granted, which is what lets the wizard say WHICH project
     // it would reopen before the user commits to reopening it.
+    // wsForget lives outside this closure and so cannot reach storedHandle directly. Without
+    // this the wizard would keep naming a folder the app had already forgotten.
+    wsClearStoredCache() { storedHandle = null; },
+
     async wsStoredName() {
-      try { return (await idbGet())?.name ?? null; } catch { return null; }
+      try {
+        storedHandle = await idbGet();
+        return storedHandle?.name ?? null;
+      } catch { return null; }
     },
 
     // interactive=false: only silent restore (already-granted permission).
     // interactive=true: may show the browser's permission prompt (needs a user gesture).
     async restoreWorkspace(interactive) {
       try {
-        const handle = await idbGet();
+        // No await before the permission call when the handle is already in hand: that await is
+        // what used to consume the click's activation.
+        const handle = storedHandle ?? await idbGet();
         if (!handle) return null;
-        let perm = await handle.queryPermission({ mode: "readwrite" });
-        if (perm !== "granted" && interactive) {
-          perm = await handle.requestPermission({ mode: "readwrite" });
-        }
+        // Interactive asks outright. requestPermission resolves "granted" without a prompt when
+        // permission is already held, so there is nothing to gain from querying first, and
+        // querying costs the activation the request needs.
+        const perm = interactive
+          ? await handle.requestPermission({ mode: "readwrite" })
+          : await handle.queryPermission({ mode: "readwrite" });
         if (perm !== "granted") return null;
         root = handle;
+        storedHandle = handle;
         return handle.name;
       } catch {
         return null;
@@ -448,6 +469,7 @@ window.studioInterop = {
 // Forget the stored workspace handle (added after the pick/restore block).
 window.studioInterop.wsForget = async function () {
   try {
+    window.studioInterop.wsClearStoredCache();
     const req = indexedDB.open("texture-studio", 1);
     await new Promise((resolve, reject) => {
       req.onupgradeneeded = () => req.result.createObjectStore("handles");
