@@ -1125,6 +1125,9 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    apart, so the end of it is the part that matters. */
 .found-choice-path { color: var(--ink-body); font-size: 12px; overflow-wrap: anywhere;
     text-wrap: pretty; }
+/* The caveat under the list is about the search, not about the last copy in it, and butted up
+   against that copy it read as a footnote on that row. */
+.found-list + .hint { display: block; margin-top: 14px; text-wrap: pretty; }
 /* Every way to change the answer, on one line beneath it. Never the point of the step, so never
    the loudest thing on it. */
 .wizard-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 14px;
