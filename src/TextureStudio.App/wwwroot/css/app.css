@@ -1032,6 +1032,16 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    shadow, z-tier — is inherited from .gate rather than restated, so the two windows are the same
    window and cannot drift apart. Only what a wizard needs beyond an alert lives here. */
 .wizard { width: min(620px, calc(100vw - 32px)); }
+/* Opaque, not a scrim. The wizard is not covering a usable app: without a workspace there is
+   nothing behind it to glimpse, and a see-through backdrop only offered a greyed-out shell to
+   read through. The gate keeps its own translucency — that one IS showing you the studio you
+   cannot have. */
+.wizard-backdrop { opacity: 1; backdrop-filter: none; }
+.wizard-app { font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink); margin: 0; }
+/* The second way in, kept quiet: it is the same act as the button above, for the case where the
+   remembered folder is not the one meant. A third full-height row would have made it look like a
+   third decision. */
+.wizard-alt { display: flex; justify-content: center; margin-top: 12px; }
 .wizard-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .wizard-head h2 { margin: 0; flex: 1; min-width: 0; }
 .wizard-head .close-btn { flex: none; margin-top: -2px; }

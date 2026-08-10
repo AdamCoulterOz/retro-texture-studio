@@ -13,9 +13,9 @@
    run the studio at all, so it wins. The wizard only asks once the startup reconnect has had
    its turn and come back empty — showing it before that would flash a "no workspace" dialog in
    front of a workspace that was about to open. *@
-@if (_startupSettled && Support.IsSupported && !State.Workspace.IsOpen && !_wizardDismissed)
+@if (_startupSettled && Support.IsSupported && !State.Workspace.IsOpen)
 {
-    <WorkspaceWizard HasStored="_hasStoredWorkspace" OnDismiss="() => _wizardDismissed = true" />
+    <WorkspaceWizard HasStored="_hasStoredWorkspace" />
 }
 
 <PageTitle>Retro Texture Studio</PageTitle>
@@ -714,15 +714,9 @@
                         Import @State.Game.ImportHint to fill this list.</p>
                     <button @onclick="() => OpenDrawer(Drawer.Game)">Game settings…</button>
                 }
-                else
-                {
-                    @* The explanation moved into the wizard, which is on screen saying it the
-                       moment this state exists. What is left is the way back to that window
-                       for someone who dismissed it — without this the pane would be blank and
-                       the app would have no visible way in at all. *@
-                    <p>No workspace open.</p>
-                    <button class="cta-btn" @onclick="() => _wizardDismissed = false">Open a workspace…</button>
-                }
+                @* Nothing for the no-workspace case: the wizard is that state now, it covers the
+                   window opaquely, and it cannot be dismissed past. Text here would only ever be
+                   read through a scrim that is no longer see-through. *@
             </div>
         }
     </div>
@@ -903,10 +897,6 @@
     /// it so a workspace that is about to open is never asked about.</summary>
     private bool _startupSettled;
 
-    /// <summary>Dismissed for now. Re-armed when a workspace closes, because the status bar no
-    /// longer carries a way back in — a dismissal that outlived the workspace would leave no
-    /// route to open another.</summary>
-    private bool _wizardDismissed;
     private bool _workspaceWasOpen;
     private List<string> _models = [];
     private DotNetObjectReference<Home>? _selfRef;
@@ -1078,13 +1068,6 @@
 
     private void OnStateChanged()
     {
-        // Closing a workspace brings the wizard back: it is the only way in now.
-        if (_workspaceWasOpen && !State.Workspace.IsOpen)
-        {
-            _wizardDismissed = false;
-        }
-        _workspaceWasOpen = State.Workspace.IsOpen;
-
         // A new selection reopens the Item column: it was closed for the previous one.
         var selectionKey = SelectionKey();
         if (selectionKey != _lastSelectionKey)
@@ -1200,7 +1183,6 @@
             _hasStoredWorkspace = await State.Workspace.HasStoredHandleAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
             _startupSettled = true;
-            _workspaceWasOpen = State.Workspace.IsOpen;
             // Re-grant the search folder silently, but only scan when there is nothing to
             // work on yet — a scan is thousands of directory listings, not worth doing on a
             // session that already has its game data.

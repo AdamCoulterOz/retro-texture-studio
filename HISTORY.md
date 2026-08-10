@@ -790,3 +790,16 @@ Three changes that each pick one job for one mark.
   Nothing here reimplements the Game drawer; it is the same calls in the order a
   first-time user needs them, and the drawer stays the place to change any of it
   afterwards.
+- **The wizard stopped being dismissable and became the state itself.** Without a
+  workspace the studio can do nothing, so there is nothing behind that window
+  worth revealing: the backdrop is opaque, the fork carries no close, and the
+  empty pane behind it says nothing because nobody can read it. The x on a step
+  page goes back to the fork rather than closing, since leaving mid-setup is a
+  change of mind about the route, not a decision to work without a workspace.
+- **The fork went from three choices to two.** "Reconnect" and "pick a folder"
+  are one intention arriving by different routes, and offering them as siblings
+  asked the user to know which one their situation was. Open reconnects when the
+  browser still holds a handle and falls through to the picker when it does not,
+  with a quiet second line for the case where the remembered folder is not the
+  one meant. Two 24-grid icons rather than 16 enlarged, because on this page the
+  icon is the subject rather than a button's glyph.
