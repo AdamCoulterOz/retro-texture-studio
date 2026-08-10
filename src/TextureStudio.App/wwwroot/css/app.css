@@ -248,15 +248,15 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        Where the container is the point — the browser gate is a modal and takes the default —
        the gate states it and its list items SUBTRACT the gap. Both directions are the same
        equation; pick whichever radius you would not want to see change. */
-    --r-row: calc(var(--ctl-h) / 2);  /* a menu row: a pill at control height, stated not clamped */
+    --r-row: calc(var(--ctl-h) / 2);  /* a control at its full corner: 28px tall, so 14. Stated
+                                         rather than left to clamp, and the single inner value the
+                                         whole nesting system is built from — a menu row, a
+                                         dropdown or a button inside a card are all this shape, so
+                                         everything sitting at a container's inset agrees and the
+                                         container just adds its gap. */
     --nest-menu: 7px;                 /* a popup's 6px padding + its 1px border */
     --nest-card: 19px;                /* a settings card's 18px padding + its 1px border */
     --nest-gate: 25px;                /* the browser gate's 24px padding + its 1px border */
-    /* Cards run a step tighter than the default. A settings card derives its corner from the
-       warn card inside it, and at the full --r-pill that came to 51px, which reads as a lozenge
-       rather than a card. Half the default puts the pair at 16 and 35 — the same shape, a third
-       less of it — and half is a real relationship rather than a number picked to look right. */
-    --r-card: calc(var(--r-pill) / 2);
     --r-pill: 32px;   /* everything else.
 
                          Not 999px, and the difference is only visible on big boxes. A radius
@@ -1071,7 +1071,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
    "every row after the first", which is where the dividers go. */
 .settings-card { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: calc(var(--r-card) + var(--nest-card)); corner-shape: var(--corner); padding: 0 18px;
+    border-radius: calc(var(--r-row) + var(--nest-card)); corner-shape: var(--corner); padding: 0 18px;
     display: flex; flex-direction: column; align-items: stretch; }
 .settings-card > * { padding: 16px 0; }
 .settings-card > .hint { padding-top: 0; }
@@ -1082,7 +1082,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    wrapped second line stays aligned under the first rather than under the icon. */
 .warn-card { display: grid; grid-template-columns: 16px 1fr; gap: 10px;
     align-items: start; background: var(--warn-bg);
-    border: 1px solid var(--warn-edge); border-radius: var(--r-card);
+    border: 1px solid var(--warn-edge); border-radius: var(--r-row);
     corner-shape: var(--corner); color: var(--ink);
     font: 400 var(--body-size)/1.5 var(--font); }
 .warn-card > svg { color: var(--warn-icon); margin-top: 1px; flex: none; }
