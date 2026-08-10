@@ -1,229 +1,183 @@
 # Proposed reconciled design system
 
 The companion to `wwwroot/design-sheet.html`, which shows what exists today. This is what to
-converge on. Every proposal below names the concrete rules it replaces.
+converge on.
 
 The audit's headline finding is that **the control system is already good** — one base button rule
-with palette swaps, a real token palette, a documented dark theme. What has drifted is everything
-*around* the controls: colour that never made it into the palette, geometry that was never
-tokenised, and a file organised by the week the code was written rather than by what it styles.
+with palette swaps, a real token palette, a documented dark theme, and now two label roles behind
+composite tokens. What has drifted is everything *around* the controls: colour that never made it
+into the palette, geometry that was never tokenised, and a file organised by the week the code was
+written rather than by what it styles.
 
-Ordered by value, not by effort.
+Reconciled with `main` as of `852d867`, and with review feedback from the session that produced it.
 
-**Reconciled with `main` as of `852d867`.** Two upstream commits landed in this area while the audit
-ran; §A below covers what they changed and what still needs doing. §7 and §8 were rewritten to
-match.
+**This is not a ranked plan.** Each change below is self-contained and stated at the level that
+actually fixes the problem, which sometimes means one change absorbs several separately-discovered
+symptoms. Where that happens it is called out.
 
 ---
 
-## A · Reconciling the upstream work
+## Fixed points
 
-### A1 · `852d867` — label roles. Aligned; adopt the pattern more widely.
+Values chosen deliberately, not accreted. Consolidation should preserve these exactly — tokenise
+them, name them, stop them being re-typed, but do not re-derive them.
 
-This is the same move §1 proposes, done first and done well: five copied
-`font: 500 var(--h3-size)/1.35` declarations collapsed into two selector lists behind composite
-tokens, each with its own per-scheme ink. The reasoning in the commit message is the right one —
-*the list is the fix, not the token*, because a label that is simply never styled raises no error.
-Nothing here needs reversing.
-
-Two refinements:
-
-**The ink tokens re-type literals instead of aliasing them.** `--label-field-ink: #616161` is the
-value `--dim` and `--ink-body` already hold; `--label-setting-ink: #0d0d0d` is `--text` and `--ink`.
-Counting both schemes that is twelve literals for four values, each pair now hand-synced. The
-*intent* — "either can be tuned per scheme without dragging body text along with it" — is exactly
-right and worth keeping; it just doesn't require a new copy of the hex:
-
-```css
---label-field-ink: var(--ink-body);     /* re-point freely; no hand-sync */
---label-setting-ink: var(--ink);
-```
-
-An alias is still independently re-pointable — that's the whole property being bought — but it
-can't silently disagree with its source. This is the same class of problem as §3, arriving through
-a different door.
-
-**A comment now contradicts the code it sits above.** `app.css:889` still reads *"Field labels take
-the Heading3 role, the same as the settings drawers"*, while the new token comment 750 lines up
-says *"Deliberately not `--h3-size` — a field label is not a heading."* Both describe
-`.item-props label`. The old comment records the reasoning for a decision that has since been
-reversed; delete it, or rewrite it to explain the reversal. Also, `.item-props label` is now
-declared twice (`:330` for type, `:892` for layout) — worth folding, and it adds one to §11's count.
-
-**Adopt the composite-token shape for control type.** `--label-field: 400 13px/1.35 var(--font)` is
-a better pattern than the scalar `--ctl-size` this document originally proposed, because it keeps
-size, weight and leading together where they can't drift apart. §7 now uses it.
-
-### A2 · `c503d5b` — drag-and-drop feedback. Half aligned; needs converging.
-
-New drop rules for the Item column (`.set-row`, `.spare-row`, `.frame-cell`). The choice of an
-inset shadow is **better than what the app already had**, and for the stated reason: nothing
-reflows by a pixel as the target moves under the cursor. That should become the standard.
-
-But the commit describes them as marking a target *"the way every other reorder list in the app
-marks one"*, and they don't — in three ways:
-
-| | New (`app.css:1025–1027`) | Existing (5 rules) |
+| | Light | Dark |
 |---|---|---|
-| Colour | `var(--cta)` | `var(--accent)` |
-| Draw | `inset` | outset (`0 -2px 0 0`) |
-| Cell width | `2px` | `3px` |
+| Header ink | `#0D0D0D` | `#FFFFFF` |
+| Body ink | `#616161` | `#B2B2B2` |
+| Destructive fill / ink / hover | `#FCEAE9` / `#E12C22` / `#F5D9D7` | `#362A29` / `#ED716A` / `#4B3230` |
+| Field & dropdown fill | `--field` | `#282828` |
+| Select chevron | `#878787` | `#9D9D9D` |
 
-The colour split is the more serious one, and it is a live instance of the hazard §1 flags:
-`--accent` and `--cta` are the *same colour in light* and differ only in dark, so nothing looked
-wrong while the work was being done. Dragging in one list now marks the target in a different blue
-from dragging in another.
+Plus: control height **28px**, control text **16px**, section borders **0.5px or 1px**, section
+shapes **squircles**.
 
-**Converge on the new approach, not the old one** — inset, and one colour:
-
-```css
-.style-ref-row.drop-indicator, .frame-row.drop-indicator, .set-row.drop-indicator,
-.set-frame-row.drop-indicator          /* ← the missing one, see §0 */
-    { box-shadow: inset 0 2px 0 0 var(--accent); }
-.abs-cell.drop-target, .run-cell.drop-target, .frame-cell.drop-indicator
-    { box-shadow: inset 2px 0 0 0 var(--accent); }
-```
-
-`--accent` rather than `--cta`, because this is selection feedback, not a call to action — the same
-role `.tile-cell.selected` and `.item-cell.selected` already use. That is five rules changing colour
-rather than three, but it puts every drop indicator in the app on one token and one geometry.
-
-`.set-frame-row.drop-indicator` is still undefined (§0). The Item column's half of this gesture was
-just fixed and the Set column's half was missed, so the two now behave differently — which makes
-this a better time to do all of them at once, not a worse one.
-
-### A3 · `b850783` — dead code. No overlap.
-
-Removed unused C# and Razor (`InspectorPane` −44, `StudioState` −23, `ProjectModel` −2). None of it
-is CSS, so every dead-rule finding in §6 and §11 stands unchanged.
+Where a consolidation below names a red, an ink or a chevron grey, these are the values it
+consolidates *onto*.
 
 ---
 
-## 0 · Fix first — these are defects, not inconsistency
+## 1 · Defects
 
-A second pass over the Razor and JS layers turned up eight items that are broken rather than
-merely uneven. They don't belong in a design-system cleanup and shouldn't wait for one. Each was
-re-verified against the source.
+Broken rather than uneven, and independent of everything else here. Each verified against source.
 
-**`RegionStyle` breaks under comma-decimal locales.** `GroupPane.razor:1245` builds the revision
+**`RegionStyle` breaks under comma-decimal locales.** `GroupPane.razor:1246` builds the revision
 overlay geometry with a plain interpolated string. Its two siblings in the same file —
-`PlacementStyle:606` and `Pct:885` — both wrap in `FormattableString.Invariant`; this one doesn't.
+`PlacementStyle:607` and `Pct:886` — both wrap in `FormattableString.Invariant`; this one doesn't.
 Blazor WASM takes `CurrentCulture` from the browser, so under de-DE/fr-FR/es-ES it emits
 `left:12,345%`, which the browser drops. Every revision region overlay silently disappears.
 → Wrap in `FormattableString.Invariant`, and add a shared `CssPct(double)` so a fourth emitter
 can't drift.
 
-**Two menus can't be dismissed by clicking away.** `.group-pane` is `container-type: inline-size`
-(`app.css:1295`). Inline-size containment makes that element the containing block for
-`position: fixed` descendants — and both of GroupPane's `.menu-backdrop` divs live inside it. So
-`inset: 0` resolves against the pane, not the viewport, and is clipped by `.pane`'s `overflow-y`.
+**Two menus can't be dismissed by clicking away.** `.group-pane` is `container-type: inline-size`.
+Inline-size containment makes that element the containing block for `position: fixed` descendants —
+and both of GroupPane's `.menu-backdrop` divs live inside it. So `inset: 0` resolves against the
+pane, not the viewport, and is clipped by `.pane`'s `overflow-y`.
 → Hoist the menus to shell level, or move `container-type` onto an inner wrapper.
 
 **`.set-column` has no CSS rule.** `Home.razor:662` renders it with an inline width, but nothing
-defines it. Its sibling `.props-column` gets `flex: none` (`app.css:571`); `.side-section` doesn't,
-so it inherits `flex-shrink: 1`. The set column is the only one of the three whose width is a
-suggestion rather than a floor. → Add the rule, or fold both into one `.side-column`.
+defines it. Its sibling `.props-column` gets `flex: none`; `.side-section` doesn't, so it inherits
+`flex-shrink: 1`. The set column is the only one of the three whose width is a suggestion rather
+than a floor. → Add the rule, or fold both into one `.side-column`.
 
-**SetPane's drop indicator is invisible.** `SetPane.razor:22` and `:100` apply `drop-indicator` to
-`.set-frame-row`. `app.css` defines that state for `.frame-row`, `.style-ref-row` and
-`.frame-drop-tail` — not for `.set-frame-row`. The state is computed and tracked correctly and
-then paints nothing. → One selector, or collapse all four onto a shared rule.
-
-**The light-mode title bar mismatches its `theme-color`.** `index.html:37` declares `#e9ebef`;
-the WCO topbar paints `--panel2` = `#fbfbfb`. The comment above the meta states these must match,
-and the dark pair does (`#262a31` both sides) — only light is broken, so an installed app in light
-mode shows grey blocks at both ends of a near-white bar. The manifest is a third value again
-(`#16181c`), which governs the pre-CSS paint. → One literal per scheme, mirrored in both files.
-
-**The select chevron is an undocumented third grey.** The comment at `app.css:292` says the fill is
-"the `--dim` hex baked in twice". It isn't: light bakes `#878787` (that's `--btn-fg`, not `--dim`
-`#616161`) and dark bakes `#9d9d9d`, which matches no token at all. → Bake `--btn-fg` `#878787`
-into both; it's scheme-independent, so the dark `background-image` override can then be deleted
-outright.
+**The light-mode title bar mismatches its `theme-color`.** `index.html:37` declares `#e9ebef`; the
+WCO topbar paints `--panel2` = `#fbfbfb`; the manifest declares a third value, `#16181c`. The
+comment above the meta states these must match, and the dark pair does — only light is broken, so
+an installed app in light mode shows grey blocks at both ends of a near-white bar.
+→ One literal per scheme, mirrored in both files.
 
 **`.wide` is 80% inert.** 36 uses across the Razor files. The only rule giving it a width is
-`.settings .wide` — and no element anywhere carries `class="settings"`. Seven uses match
+`.settings .wide` — and nothing anywhere carries `class="settings"`. Seven uses match
 `.drawer-body > .wide:has(> .ref-heading)` and do something; the other 29 do nothing.
 → Rename the seven to a semantic class, delete the rest with the orphaned `.settings` rules.
 
-**Accessibility beyond the focus ring (§4).** The audit found the missing focus indicator is the
-visible symptom of a broader pattern: job cards, tabs, grid cells and splitters are clickable
-`<div>`s with no `role`, `tabindex` or key handler; file-picker controls are keyboard-unreachable;
-the toggle switch has no focus or hover state; `select`, `input` and `textarea` have no disabled
-styling; the lightbox has no focus trap or focus restore, and its arrow-key handler hijacks typing
-in its own side-panel fields; `BrowserGate` sets `aria-modal` but never takes focus or blocks the
-background. → Its own workstream, sequenced after §4.
+**Two comments describe decisions that were since reversed.** `app.css:889` still reads *"Field
+labels take the Heading3 role"*, which `852d867` deliberately undid 750 lines above it. And the
+select-chevron comment claims its fill is *"the `--dim` hex baked in twice"* — light bakes
+`#878787`, dark bakes `#9D9D9D`, and `--dim` is neither. In a file where the comments carry this
+much of the reasoning, a wrong one costs more than a missing one.
+→ Rewrite both. See §7 for the chevron's token.
+
+**Accessibility beyond the focus ring (§6).** Job cards, tabs, grid cells and splitters are
+clickable `<div>`s with no `role`, `tabindex` or key handler; file-picker controls are
+keyboard-unreachable; the toggle switch has no focus or hover state; `select`, `input` and
+`textarea` have no disabled styling; the lightbox has no focus trap or focus restore and its
+arrow-key handler hijacks typing in its own side-panel fields; `BrowserGate` sets `aria-modal` but
+never takes focus or blocks the background. → Its own workstream, after §6.
 
 ---
 
-## 1 · Close the token gaps
+## 2 · Own the reset
 
-Four scales exist in the app as repeated literals. Promote them to tokens. This is the change the
-other nine depend on.
+**One change, not two.** Deleting Bootstrap and deleting the Blazor-template block at the top of
+`app.css` are the same job: the template block exists largely to fight the reboot, so removing one
+without the other leaves the other looking arbitrary.
 
-```css
-:root {
-    /* Radius — replaces 9 ad-hoc values (3,4,5,6,8,9,10,12,999). Each carries its own
-       corner-shape so the ~60 repetitions of superellipse(1.6) collapse to five. */
-    --r-sm: 4px;    /* thumbnails, cells, swatches      — was 3/4/5 */
-    --r-md: 6px;    /* inline cards, banners, help      — was 5/6   */
-    --r-lg: 12px;   /* cards, popups, drawers, lightbox — was 9/10/12 */
-    --r-pill: 999px;
-    --corner: superellipse(1.6);
+Bootstrap is 8.4 MB, linked from `index.html`, and across all 271 distinct class tokens in every
+`.razor` file **zero** are Bootstrap's. Only its reboot is doing anything, invisibly.
 
-    /* Space — replaces 11 ungrouped gap values (2,3,4,5,6,8,9,10,12,14,16). */
-    --s-1: 2px; --s-2: 4px; --s-3: 6px; --s-4: 8px;
-    --s-5: 12px; --s-6: 16px; --s-7: 24px;
+Clean break, per review. Write the app's own reset rather than porting a minimal subset of
+someone else's.
 
-    /* Control geometry — 28px is restated ~25 times, 20px ~10 times. */
-    --ctl-h: 28px;       /* buttons, selects, inputs, seg, split */
-    --ctl-h-sm: 20px;    /* pills, chips, nested closes */
-    --ctl-pad: 8px;      /* edge to content */
-    --ctl-gap: 9px;      /* icon to label */
+**One collision to handle deliberately rather than discover.** `.badge` is both the app's class
+(three live elements) and Bootstrap's. `app.css` overrides its padding, font-size, line-height,
+border-radius, background and colour — but not `display`, `font-weight`, `text-align`,
+`white-space`, `vertical-align`, or the `top: -1px` from Bootstrap's second `.badge` rule. So on
+removal:
 
-    /* Elevation — replaces 9 unrelated recipes. Alpha now rises with the layer. */
-    --e-1: 0 2px 8px #0003;    /* sticky rows, active tab */
-    --e-2: 0 6px 20px #0004;   /* job cards, small menus */
-    --e-3: 0 10px 32px #0005;  /* popups, drawers, jobs popup */
-    --e-4: 0 16px 56px #0007;  /* lightbox, loading card, browser gate */
+- all three badges lose `font-weight: 700` and drop to 400;
+- `.badge.store` (the only `position: static` one) goes `inline-block` → `inline`, losing its
+  centring and `nowrap`;
+- **`.badge.frames` moves.** `app.css` sets `top` only on `.badge.redraw`, so `.badge.frames`
+  currently inherits Bootstrap's `top: -1px` alongside its own `bottom: 20px` — it is being
+  stretched between the two. Remove Bootstrap and `top` becomes `auto`, so it resizes and shifts.
 
-    /* Stacking — 14 scattered declarations, currently colliding at 60. */
-    --z-sticky: 2; --z-drawer-back: 40; --z-drawer: 41; --z-titlebar: 45;
-    --z-menu-back: 59; --z-menu: 60; --z-overlay-back: 70; --z-overlay: 71;
-    --z-toast: 80; --z-blocking: 90; --z-gate: 100;
-}
-```
+Carry those four declarations into the app's own `.badge` rule as part of the same commit, and the
+break is invisible everywhere else. The design sheet before and after is a good enough check for
+the rest of the reboot's inherited defaults.
 
-`--r-sm` is the one to apply carefully: badges are currently the app's only rounded rect because
-their 3px radius is the single place `corner-shape` was omitted. Folding them into `--r-sm` +
-`--corner` makes them squircles like everything else — a deliberate visual change, not a no-op.
-
-**Fixes the z-index collision:** `.lightbox-backdrop` and the popup menus both sit at 60 today, so
-which wins depends on DOM order alone. The ladder above separates them and leaves room between
-tiers, replacing the current jump from 70 straight to 200.
+**This also absorbs most of §10.** The first 115 lines of `app.css` are template leftovers —
+`.btn-primary`, `.btn:focus`'s contradicting focus ring, `.content`, `.valid.modified`,
+`.form-floating`, `code { color: #c02d76 }`, `a { color: #0071c1 }`. None are reachable from the
+app's markup, and the last two hard-code colours that ignore dark mode. They go with the reboot
+they were written against.
 
 ---
 
-## 2 · One status palette, consumed by both surfaces
+## 3 · One drop-indicator rule
 
-The stylesheet says *"Same hue as the card for the same state"* — three of five states don't match
-(§3 of the sheet). The cause is structural: the pill colours and the card colours are two
-independent lists. Make one list, and have both read it.
+**Absorbs the `.set-frame-row` defect and eight scattered rules.** Stating it at the level that
+fixes it is better than fixing the missing rule and leaving the divergence.
+
+Today there are eight rules across three shapes and two tokens:
+
+| | Colour | Draw | Size |
+|---|---|---|---|
+| `.style-ref-row`, `.frame-row`, `.frame-drop-tail` | `--accent` | outset `0 -2px` | 2px |
+| `.abs-cell`, `.run-cell` | `--accent` | **inset** | **3px** |
+| `.set-row`, `.frame-cell` *(new)* | **`--cta`** | **inset** | 2px |
+| `.spare-row` *(new)* | **`--cta`** | border swap | 1px |
+| `.set-frame-row` | — | **missing entirely** | — |
+
+The inset choice in the newest rules is the right one, for the stated reason: nothing reflows by a
+pixel as the target moves under the cursor. Adopt it everywhere.
+
+The colour split is the one to fix rather than keep. `--accent` and `--cta` are the *same hex in
+light* and diverge only in dark, so nothing looked wrong while the newer rules were written — this
+is the hazard the sheet flags, caught in the act. Dragging in one list now marks its target in a
+different blue from dragging in another.
 
 ```css
-:root {
-    --st-running:   var(--cta);        /* 4.7:1 under white — the pill's requirement */
-    --st-review:    #b8860b;
-    --st-done:      var(--ok);         /* the card's value — see the table below */
-    --st-failed:    #d94f4f;
-    --st-cancelled: var(--dim);
-    --st-interrupted: var(--warn-icon);
-}
-.job.state-running, .main-tab.state-running, .job.state-queued, .main-tab.state-queued
-                                          { --job-ink: var(--st-running); }
-.pill-progress  { background: var(--st-running); }
-/* …and so on, one token per state, two consumers each. */
+/* rows — mark the leading edge */
+.style-ref-row.drop-indicator, .frame-row.drop-indicator, .frame-drop-tail.drop-indicator,
+.set-row.drop-indicator, .set-frame-row.drop-indicator
+    { box-shadow: inset 0 2px 0 0 var(--accent); }
+
+/* cells — a strip reorders horizontally, so mark the left edge */
+.abs-cell.drop-target, .run-cell.drop-target, .frame-cell.drop-indicator
+    { box-shadow: inset 2px 0 0 0 var(--accent); }
+
+.spare-row.drop-indicator { border-color: var(--accent); border-style: solid; }
 ```
+
+`--accent` rather than `--cta` because this is selection feedback, not a call to action — the same
+role `.tile-cell.selected` and `.item-cell.selected` already use. Five rules change colour rather
+than three, and every drop indicator in the app ends up on one token and one geometry.
+
+---
+
+## 4 · One status palette
+
+`app.css` says *"Same hue as the card for the same state"* — three of five states don't match.
+The cause is structural: the pill colours and the card colours are two independent lists.
+
+```css
+--st-running: var(--cta);  --st-review: #b8860b;  --st-done: var(--ok);
+--st-failed: #d94f4f;  --st-cancelled: var(--dim);  --st-interrupted: var(--warn-icon);
+```
+
+Both `.job.state-*` / `.main-tab.state-*` and `.pill-*` read from this one list.
 
 Which value wins is decided per state by contrast, since the pill is a fill under white text and
 the card ink is not. Measured against white:
@@ -236,45 +190,65 @@ the card ink is not. Measured against white:
 | Failed | `#d94f4f` **4.05:1** | `#e05252` 3.82:1 | **pill** |
 | Done | `#3fa65b` 3.08:1 | `--ok #2e9e4a` **3.44:1** | **card** |
 
-So the pill is canonical in three of four — its comments explain those as deliberate contrast
-choices, and the card is the copy that never got updated. **Done is the exception**: there the
-pill's `#3fa65b` is the *worse* of the two, so `--ok` wins and the pill changes instead. Worth
-noting because the obvious rule ("the pill always wins") would quietly make that one state less
-legible.
+The pill is canonical in three of four — its comments explain those as deliberate contrast choices,
+and the card is the copy that never got updated. **Done is the exception**: there the pill's value
+is the *worse* of the two, so `--ok` wins and the pill changes instead. Worth naming because the
+obvious rule ("the pill always wins") would quietly make that one state less legible.
 
-None of the five clears 4.5:1 in both themes, so if AA on the pill numerals is a goal, that is a
-separate pass — the table above only picks the better of what already exists.
-
----
-
-## 3 · Collapse the loose colour into roles
-
-27 literals across four hues, none theme-aware (§2 of the sheet). They reduce to six roles:
-
-| Role | Token | Absorbs |
-|---|---|---|
-| Destructive ink | `--danger-ink` | `#e05252` `#d94f4f` `#c74040` `#c43c3c` `#a83232` |
-| Destructive hover | `--danger-hover` | `#a83232` |
-| Caution | `--warn-icon` | `#d9a13c` `#e0a030` `#b8860b` |
-| Update/offer | `--update-fill` / `--update-fill-hover` | `#ffc61a` `#f5b301` |
-| Success | `--ok` | `#3fa65b` `#24b53a` |
-| Selection | `--accent` | `#2277ff` |
-
-**Two sets stay literal, on purpose.** The revision-block colours (`#ff0000` `#005aff` `#00c800`
-`#ff8c00`) are *identity*, not theme — they label region 1/2/3/4 and must stay distinguishable and
-stable across themes; give them `--block-1..4` names but don't theme them. Same for the
-window-controls-overlay `#262a31`, which is pinned to `index.html`'s `theme-color` meta and can't
-be a variable the browser never reads.
-
-**Delete outright:** `a { color: #0071c1 }`, `code { color: #c02d76 }`, `.btn-primary`'s three
-colours, and the `#258cfb` focus shadow — all Blazor-template leftovers (§11), all ignoring dark
-mode, none reachable from the app's markup.
+None of the five clears 4.5:1 in both themes. If AA on the pill numerals is a goal, that is a
+separate pass — this table only picks the better of what already exists.
 
 ---
 
-## 4 · Fix keyboard focus
+## 5 · Close the token gaps
 
-**The highest-impact item on the sheet.** The app has no visible keyboard focus anywhere:
+Four scales exist as repeated literals.
+
+```css
+:root {
+    /* Radius — replaces 9 ad-hoc values. Each carries its own corner-shape, so the ~60
+       repetitions of superellipse(1.6) collapse to five. */
+    --r-sm: 4px;    /* thumbnails, cells, swatches      — was 3/4/5 */
+    --r-md: 6px;    /* inline cards, banners, help      — was 5/6   */
+    --r-lg: 12px;   /* cards, popups, drawers, lightbox — was 9/10/12 */
+    --r-pill: 999px;
+    --corner: superellipse(1.6);
+
+    /* Space — replaces 11 ungrouped gap values. */
+    --s-1: 2px; --s-2: 4px; --s-3: 6px; --s-4: 8px;
+    --s-5: 12px; --s-6: 16px; --s-7: 24px;
+
+    /* Control geometry — 28px restated ~25 times, 20px ~10 times. Fixed points. */
+    --ctl-h: 28px; --ctl-h-sm: 20px; --ctl-pad: 8px; --ctl-gap: 9px;
+
+    /* Elevation — replaces 9 unrelated recipes. Alpha now rises with the layer. */
+    --e-1: 0 2px 8px #0003;    --e-2: 0 6px 20px #0004;
+    --e-3: 0 10px 32px #0005;  --e-4: 0 16px 56px #0007;
+
+    /* Stacking — 14 scattered declarations, currently colliding at 60. */
+    --z-sticky: 2; --z-drawer-back: 40; --z-drawer: 41; --z-titlebar: 45;
+    --z-menu-back: 59; --z-menu: 60; --z-overlay-back: 70; --z-overlay: 71;
+    --z-toast: 80; --z-blocking: 90; --z-gate: 100;
+}
+```
+
+**Fixes a live collision:** `.lightbox-backdrop` and the popup menus both sit at 60 today, so which
+wins depends on DOM order alone. The ladder separates them and leaves room between tiers, replacing
+the current jump from 70 straight to 200.
+
+`--r-sm` is the one to apply carefully: badges are currently the app's only rounded rect because
+their 3px radius is the single place `corner-shape` was omitted. Folding them in makes them
+squircles like everything else — consistent with the fixed point above, but a deliberate visual
+change, not a no-op.
+
+Also delete `.studio-grid`, the three-column grid the flex shell replaced, still declared and
+applied to nothing.
+
+---
+
+## 6 · Fix keyboard focus
+
+**The highest-impact item in the audit.** The app has no visible keyboard focus anywhere:
 `outline: none` is set on both `:focus` and `:focus-visible` for button, select, input, textarea
 and `[tabindex]`.
 
@@ -310,31 +284,119 @@ This keeps the property the current policy was protecting — no ring ever appea
 click — while restoring a visible caret position for keyboard users. The `--accent` outline also
 replaces the OS gold default the comment objected to.
 
-Note this contradicts nothing in the existing comment; it narrows it. Keep the comment, amend the
-last paragraph.
+This narrows the existing policy rather than contradicting it. Keep the comment, amend its last
+paragraph.
 
 ---
 
-## 5 · Make `.cta2-btn` a palette swap like the others
+## 7 · Collapse the loose colour into roles
 
-Every button family is a re-pointing of `--btn-*` on the shared base rule — except the secondary
-CTA, which hand-rolls height, padding, border-radius, corner-shape, font-size and cursor, and
-defines only `:hover` and `:disabled`. It has no `.active`, so a secondary button cannot show as
-toggled on.
+27 literals across four hues, none theme-aware. They reduce to six roles, consolidating **onto the
+fixed-point values above**:
+
+| Role | Token | Absorbs |
+|---|---|---|
+| Destructive ink | `--danger-ink` `#E12C22`/`#ED716A` | `#e05252` `#d94f4f` `#c74040` `#c43c3c` `#a83232` |
+| Destructive hover | `--danger-hover` | `#a83232` |
+| Caution | `--warn-icon` | `#d9a13c` `#e0a030` `#b8860b` |
+| Update / offer | `--update-fill` / `-hover` | `#ffc61a` `#f5b301` |
+| Success | `--ok` | `#3fa65b` `#24b53a` |
+| Selection | `--accent` | `#2277ff` |
+
+**Three sets stay literal, on purpose.**
+
+The revision-block colours (`#ff0000` `#005aff` `#00c800` `#ff8c00`) are *identity*, not theme —
+they label region 1/2/3/4 and must stay distinguishable and stable across schemes. Give them
+`--block-1..4` names but don't theme them.
+
+The window-controls-overlay `#262a31` is pinned to `index.html`'s `theme-color`, which the browser
+reads before CSS exists — it can't be a variable.
+
+**The select chevron is the same shape of problem, and the same answer.** It is baked into a
+data-URI SVG, and `currentColor` does not reach into a resource referenced by `url()` — so the two
+hexes genuinely cannot be replaced by a token. The only way to make them one is to move the chevron
+onto a wrapper's `::after` and draw it with `mask-image` + `background-color`, which means changing
+the markup around every `<select>` in the app. Not worth it.
+
+So do what the codebase already does for `theme-color`: name the values, and document them as a
+mirrored pair that changes together.
+
+```css
+/* Mirrors the fill baked into the two chevron data-URIs below. A url()-referenced SVG is a
+   separate resource, so it cannot read these — change the token and the URI together. */
+--chevron-ink: #878787;   /* dark: #9D9D9D */
+```
+
+Keep the dark `background-image` override — the two values differ by design. Just correct the
+comment that currently calls them `--dim`.
+
+---
+
+## 8 · Layer the ink tokens
+
+`852d867` added `--label-setting-ink` and `--label-field-ink` holding the same two values `--ink` /
+`--ink-body` already hold — which, with the older `--text` / `--dim` spellings, makes **three
+tokens per role and twelve literals across both schemes for four values**, each pair now
+hand-synced.
+
+The *intent* is right and worth keeping: a label role should be tunable per scheme without dragging
+body text along. But the literal does not buy that — the **token** buys that. `--label-field-ink:
+var(--ink-body)` and `--label-field-ink: #616161` behave identically today; the only difference is
+what happens *later*, when someone retunes body ink. With the alias, the label follows. With the
+literal, it silently stops matching and nobody finds out until they look.
+
+And the independence is still there the moment it's wanted — it's one line:
+
+```css
+--label-field-ink: var(--ink-body);   /* follows body ink */
+--label-field-ink: #7a7a7a;           /* ...or diverges, the day you want it to */
+```
+
+So the alias gives the same freedom, defaults to coherence rather than to a coincidence, and
+removes eight hand-synced literals. Structure:
+
+```css
+/* the only place a hex is written */
+--ink: #0D0D0D;  --ink-body: #616161;          /* dark: #FFFFFF / #B2B2B2 */
+
+/* roles — alias, independently re-pointable, never silently out of sync */
+--label-setting-ink: var(--ink);
+--label-field-ink: var(--ink-body);
+```
+
+Then pick `--ink` / `--ink-body` as canonical (they name the role; `--text` / `--dim` name an
+appearance), migrate the ~40 uses of the older pair, and delete it along with the comment
+explaining the duplication.
+
+*This is a structural call, and it is the one place below where the reasoning might not match the
+original intent — see Open questions.*
+
+---
+
+## 9 · Make `.cta2-btn` a palette swap
+
+`.cta2-btn` is already in the base rule's selector list, its shared `:hover` and its shared
+`:disabled` — so it does inherit the state model, and `button.active` (0,1,1) already outranks
+`.cta2-btn` (0,1,0) on both usages, which are `<button class="cta2-btn">`.
+
+What's actually wrong is narrower: its later block restates seven declarations the base already
+provides, and it never re-points `--btn-active`. So a toggled secondary button renders in the
+global grey with `--btn-fg-strong` ink — losing the accent identity that is the entire point of the
+variant.
 
 ```css
 .cta2-btn { --btn-rest: none; --btn-fg: var(--accent); --btn-fg-strong: var(--accent);
     --btn-hover: color-mix(in srgb, var(--accent) 12%, transparent);
     --btn-active: color-mix(in srgb, var(--accent) 20%, transparent);
-    border: 1px solid var(--accent); padding: 0 var(--ctl-pad); }
+    border: 1px solid var(--accent); }
 ```
 
-Six declarations become one plus a border, and it gains the toggled state for free. Add
-`.cta2-btn` to the base rule's selector list and to the `.active` list.
+Seven redundant declarations become two, and the toggled state becomes accent-derived like every
+other family's.
 
 ---
 
-## 6 · Retire the dead `border-color` declarations
+## 10 · Retire the dead `border-color` declarations
 
 Buttons are `border: none`, so seven rules paint nothing. The revision chip's comment already
 records this for itself; the rest were missed.
@@ -351,112 +413,22 @@ visible carrier:
 .block-chip.c0 { --block-c: #ff0000aa; } .block-chip.c0.active { --block-c: #ff0000; }
 ```
 
-`box-shadow` rather than restoring a border, so the 28px height and the squircle stay intact.
+`box-shadow` rather than a restored border, so the 28px height and the squircle stay intact.
 
 ---
 
-## 7 · Bring control text into the type scale
+## 11 · Reorganise the file
 
-Buttons, selects and inputs all declare a literal `16px`. Control text is now the largest thing in
-the app below H1 and the only role still outside the token system.
+`app.css` is ordered by *when* code was written — the section headers read "Round-9 chrome",
+"Round-11", "Round-12 sizing sweep", "Round-13". That's why `.close-btn` is defined three times
+across 680 lines and `.side-section h5` three times, and why 28 selectors in total are declared
+more than once with later ones silently cancelling earlier ones.
 
-`852d867` widened this gap rather than closing it — correctly, but it does raise the priority.
-Field labels moved from 15px to 13px, so the current spread is:
-
-| Role | Size | Sits where relative to a control |
-|---|---|---|
-| Setting label | 15px / 500 | to its **left**, in a `.setting-row` |
-| Field label | **13px / 400** | **above** it, in `.item-props` / `.field-row` |
-| Control text | **16px / 400** | — |
-
-A button is 1px larger than the setting label it answers and 3px larger than the field label naming
-the box it sits in. Using the composite-token shape `852d867` established:
-
-```css
---label-control: 400 15px/1.2 var(--font);
-```
-
-15px anchors to `--label-setting`, the label a control is actually paired with on a row — the field
-label sits above its own box, where the value, not the control, is the thing being read. Applied to
-the base button rule, `select`, `input`, `textarea` and the ~12 sites that restate `font-size: 16px`.
-
-This is a visible change across the whole app — its own commit, judged on its own.
-
-Separately, convert the three `rem` sizes to `px` for consistency with the other nine
-(`0.75rem`→`12px`, `0.72rem`→`11.5px`, `0.8rem`→`13px`), and fold `11.5px` into `11px`.
-
----
-
-## 8 · Resolve the token aliases
-
-`--text`/`--dim` and `--ink`/`--ink-body` are two spellings of one role, both live, deliberately
-kept in sync — and `852d867` added `--label-setting-ink`/`--label-field-ink` as a third, holding
-the same two values again (§A1). Twelve literals across both schemes for four values.
-
-Resolve it as one layer split, not one flat list:
-
-```css
-/* primitives — the only place a hex is written */
---ink: #0d0d0d; --ink-body: #616161;
-
-/* roles — alias the primitives; independently re-pointable, never out of sync */
---label-setting-ink: var(--ink);
---label-field-ink: var(--ink-body);
-```
-
-Then pick `--ink`/`--ink-body` as canonical (they name the role; `--text`/`--dim` name an
-appearance), migrate the ~40 uses of the older pair, and delete it along with the comment
-explaining the duplication.
-
-`--accent` and `--cta` genuinely are two roles — selection vs primary-action — but they're the same
-colour in light and diverge only in dark, which is why they read as redundant. Keep both, and give
-`--accent` a distinct light value so the split is visible in the theme a reviewer is most likely
-looking at.
-
----
-
-## 9 · Delete Bootstrap
-
-8.4 MB in `wwwroot/lib/bootstrap`, with `bootstrap.min.css` linked from `index.html`. Across all
-271 distinct class tokens in every `.razor` file, **zero** are Bootstrap's.
-
-Only its reboot is doing anything, and it is doing it invisibly — which is part of why app.css opens
-with 115 lines of rules fighting the template. Removing the `<link>` will shift some inherited
-defaults (margins on `p`/`h*`/`ul`, `box-sizing`, table and form resets), so this is one to do
-**with the app open side by side**, not blind. Replace with a ~15-line reset covering the parts the
-app actually relies on.
-
-Do this after §11, so the sheet can be diffed before and after.
-
----
-
-## 10 · One responsive scale
-
-Four breakpoints across three mechanisms, none shared: `@media 900px` (lightbox),
-`@container 430px` (inspector), `@container 330px` (sidebar), `@container 700px` (results bar).
-
-The container queries are right and should stay — they're per-pane, which is what a resizable
-splitter layout needs. Just name the values (`--bp-narrow: 330px` etc.) so the same number isn't
-independently rediscovered next time. The lone `@media` on the lightbox is correct as-is: the
-lightbox is viewport-sized, not container-sized.
-
-Also delete `.studio-grid` — the three-column grid the flex shell replaced, still declared and no
-longer applied to anything.
-
----
-
-## 11 · Reorganise the file, then de-duplicate
-
-`app.css` is ordered by *when* code was written — the section headers literally read "Round-9
-chrome", "Round-11", "Round-12 sizing sweep", "Round-13". That's why `.close-btn` is defined three
-times across 680 lines and `.side-section h5` three times, and why 28 selectors in total are
-declared more than once with later ones silently cancelling earlier ones.
-
-Reorder into layers, and the duplicates become visible and self-resolving:
+Reorder into layers and the duplicates become visible and self-resolving:
 
 ```
 1. Tokens          :root, dark scheme, type roles
-2. Reset           the ~15 lines replacing Bootstrap's reboot
+2. Reset           the app's own, from §2
 3. Primitives      button + swaps, input, select, checkbox, range, focus
 4. Compounds       seg, split, pill, chip, menu, card, tab, toast
 5. Surfaces        pane, drawer, lightbox, gate, overlay, banner
@@ -465,37 +437,46 @@ Reorder into layers, and the duplicates become visible and self-resolving:
 8. Responsive      the four breakpoints, together
 ```
 
-**Do this last.** It touches every line, so it must land after the behavioural changes above, or
-every one of them becomes unreviewable inside the reshuffle.
+Also name the breakpoints while doing it. Four values across three mechanisms, none shared:
+`@media 900px` (lightbox), `@container 430px` / `330px` / `700px`. The container queries are right
+and should stay — per-pane is what a splitter layout needs — they just shouldn't be rediscovered
+each time.
+
+**Do this last.** It touches every line, so it must land after the behavioural changes, or every
+one of them becomes unreviewable inside the reshuffle.
 
 ---
 
-## Sequencing
+## Open questions
 
-| | Change | Risk | Visible? |
-|---|---|---|---|
-| 1 | §1 tokens (add only, no call sites yet) | none | no |
-| 2 | §2 status palette | low | yes — 3 states recolour |
-| 3 | §4 focus | low | yes — new, for keyboard only |
-| 4 | §6 block chips | low | yes — 4 chips gain colour |
-| 5 | §5 cta2, §8 aliases, §3 colour roles | low | barely |
-| 6 | §1 call sites, §10 layout | medium | subtle — radii shift 1–3px |
-| 7 | §7 control type scale | medium | **yes — app-wide** |
-| 8 | §9 Bootstrap removal | medium | needs side-by-side check |
-| 9 | §11 file reorganisation | high churn, low risk | no |
+Two places where a change would reverse a decision already made, rather than fix drift. Both are
+aesthetic calls, so they're questions rather than proposals.
 
-Steps 1–5 are safe to land together. 7 and 8 each deserve their own commit and their own look at
-the running app.
+**Control text at 16px.** It was chosen explicitly (`2be3c8c`), and `852d867` moved field labels the
+other way, so the spread is now: setting label 15px/500 to a control's left, field label 13px/400
+above it, control text 16px/400. A button is 1px larger than the label it answers and 3px larger
+than the label naming the box it sits in — it's the largest text in the app below H1.
 
----
+That reads as deliberate emphasis on controls, which is a legitimate choice; it's only a problem if
+the intent was for controls to sit *within* the type scale rather than above it. **Worth a look at
+the two together in the running app before changing anything.** If it does move, 15px anchors it to
+`--label-setting` — and either way it should become a composite token in the shape `852d867`
+established:
 
-## Keeping the sheet honest
+```css
+--label-control: 400 16px/1.2 var(--font);   /* or 15px */
+```
 
-`wwwroot/design-sheet.html` links the real `css/app.css` and declares no app tokens or app control
-styles of its own — its only styles are namespaced `.ds-`. So it cannot drift: change a token and
-the sheet changes with it.
+That part is worth doing regardless of the value, since it removes ~12 restatements of
+`font-size: 16px`.
 
-It ships inside `wwwroot`, so it is reachable at `/design-sheet.html` on the dev server. If it
-should not be in the published PWA, add it to the service worker's exclusion list in
-`tools/sw_manifest.py` — it is currently unreferenced by `index.html`, so nothing links to it, but
-it would still be precached.
+**Whether label ink should follow body ink.** §8 recommends aliasing. The counter-argument is that
+the field-label role was given its own values specifically so it *wouldn't* track body text.
+
+The reason I'd still alias: the two are the same value today, so pinning them encodes a coincidence
+as a constraint, and the divergence is one line away whenever it's actually wanted. But if the
+intent is "I expect to move body ink soon and labels should stay put", the literal is defensible —
+in which case keep it and add a comment saying *why* it isn't an alias, so the next reader doesn't
+"fix" it back.
+
+The rest of §8 — collapsing `--text` / `--dim` into `--ink` / `--ink-body` — stands either way.
