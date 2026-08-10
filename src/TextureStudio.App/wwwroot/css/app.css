@@ -1031,7 +1031,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
    "every row after the first", which is where the dividers go. */
 .settings-card { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 0 18px;
+    border-radius: var(--r-md); corner-shape: var(--corner); padding: 0 18px;
     display: flex; flex-direction: column; align-items: stretch; }
 .settings-card > * { padding: 16px 0; }
 .settings-card > .hint { padding-top: 0; }
