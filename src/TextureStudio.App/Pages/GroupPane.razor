@@ -1241,10 +1241,15 @@
     }
 
     /// <summary>Overlay boxes are positioned in percentages of the image, so they stay
-    /// aligned at any rendered size.</summary>
+    /// aligned at any rendered size. Every number goes through <see cref="Pct"/> rather than
+    /// being interpolated here: a bare interpolation formats in the browser's culture, and
+    /// Blazor WebAssembly takes CurrentCulture from the browser — so under de-DE or fr-FR this
+    /// emitted "left:12,345%" and the browser dropped every declaration, taking the whole
+    /// overlay with it. Interpolating the returned strings is safe; interpolating the doubles
+    /// is not. Route new percentage emitters through Pct for the same reason.</summary>
     private static string RegionStyle(RevisionRegion region, GenerationJob job) =>
-        $"left:{100.0 * region.X / job.SheetWidth:F3}%; top:{100.0 * region.Y / job.SheetHeight:F3}%; " +
-        $"width:{100.0 * region.Width / job.SheetWidth:F3}%; height:{100.0 * region.Height / job.SheetHeight:F3}%;";
+        $"left:{Pct(region.X, job.SheetWidth)}; top:{Pct(region.Y, job.SheetHeight)}; " +
+        $"width:{Pct(region.Width, job.SheetWidth)}; height:{Pct(region.Height, job.SheetHeight)};";
 
     private static string ShortKey(string key) => key.Replace("wall:", "w").Replace("sprite:", "s");
 }

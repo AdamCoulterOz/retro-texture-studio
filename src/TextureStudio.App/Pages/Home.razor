@@ -112,12 +112,12 @@
         @if (_drawer == Drawer.Game)
         {
             <div class="drawer-body">
-        <span class="wide"><strong class="ref-heading">Source game</strong></span>
+        <span><strong class="ref-heading">Source game</strong></span>
         <div class="settings-card">
-        <span class="hint wide">Each workspace targets one game. The plugin decides how its
+        <span class="hint">Each workspace targets one game. The plugin decides how its
             art is read, which tiles pair light/dark, and where a packed texture lands in the
             mod directory.</span>
-        <label class="wide">Game
+        <label>Game
             <select value="@State.Project.GameId" disabled="@(!State.CanChangeGame)"
                     @onchange="e => State.SetGame((string?)e.Value ?? State.Project.GameId)">
                 @foreach (var game in State.Games)
@@ -126,7 +126,7 @@
                 }
             </select>
         </label>
-        <label class="wide" title="which release of the game, picks the mod-dir folder and the engine reference table">Edition
+        <label title="which release of the game, picks the mod-dir folder and the engine reference table">Edition
             <select value="@(State.EditionIsAuto ? "" : State.Project.EditionId)"
                     disabled="@(!State.CanChangeEdition)"
                     @onchange="e => State.SetEdition((string?)e.Value)">
@@ -141,7 +141,7 @@
            which of them is actually closed rather than implying both always are. *@
         @if (!State.CanChangeGame || !State.CanChangeEdition)
         {
-            <div class="warn-card wide">
+            <div class="warn-card">
                 <IconWarn />
                 <span>
                     @if (!State.CanChangeEdition)
@@ -158,16 +158,16 @@
             </div>
         }
         </div>
-        <span class="wide"><strong class="ref-heading">Game data</strong></span>
+        <span><strong class="ref-heading">Game data</strong></span>
         <div class="settings-card">
-        <span class="hint wide">@State.Game.Description</span>
-        <span class="hint wide">Supply your own legally owned game files: @State.Game.ImportHint.
+        <span class="hint">@State.Game.Description</span>
+        <span class="hint">Supply your own legally owned game files: @State.Game.ImportHint.
             They are copied into the workspace and decoded into <code>originals/</code>.</span>
         @if (State.Game.Locator is { } locator)
         {
             @* Two ways in, one row each: hunt for the file, or hand it over. The long
                game-specific guidance moves to each button's tooltip. *@
-            <div class="wide setting-row">
+            <div class="setting-row">
             <span class="row-text">
                 <span class="row-label">Search a folder</span>
                 <span class="hint">App bundles inside are searched too.</span>
@@ -195,7 +195,7 @@
                 }
             </span>
             </div>
-            <div class="wide setting-row">
+            <div class="setting-row">
             <span class="row-text">
                 <span class="row-label">Pick the file</span>
                 <span class="hint">If you already know where it is.</span>
@@ -222,14 +222,14 @@
             </div>
             @if (State.Searching)
             {
-                <span class="hint wide">Searching…</span>
+                <span class="hint">Searching…</span>
             }
             else if (State.FoundSources is { } found)
             {
                 @foreach (var source in found.Sources)
                 {
                     var located = source;
-                    <div class="wide found-row">
+                    <div class="found-row">
                         <span class="found-what">
                             <strong>@located.Edition.Name</strong>
                             <span class="badge store">@located.StoreLabel</span>
@@ -243,7 +243,7 @@
                 }
                 @if (found.Sources.Count == 0)
                 {
-                    <span class="hint wide">
+                    <span class="hint">
                         Nothing found in @found.DirectoriesVisited folder(s).
                         @(found.Exhausted
                             ? "The search hit its limit. Choose a folder closer to the game."
@@ -251,14 +251,14 @@
                 }
                 else if (found.Exhausted)
                 {
-                    <span class="hint wide">The search hit its limit, so there may be more,
+                    <span class="hint">The search hit its limit, so there may be more,
                         choose a folder closer to the game to be sure.</span>
                 }
             }
         }
         @if (State.Game.Locator is null)
         {
-            <div class="wide">
+            <div>
                 <label class="file-button @(State.Workspace.IsOpen ? "" : "disabled")"
                        title="@(State.Workspace.IsOpen ? $"import {State.Game.ImportHint}" : "open a workspace first")">
                     <span class="btn-label">File</span>
@@ -269,10 +269,10 @@
         }
         @if (State.Archive is { } archive)
         {
-            <span class="hint wide">@State.TileKeys.Count tiles decoded.</span>
+            <span class="hint">@State.TileKeys.Count tiles decoded.</span>
         }
         </div>
-        <span class="wide"><strong class="ref-heading">Installing a pack</strong></span>
+        <span><strong class="ref-heading">Installing a pack</strong></span>
         <div class="settings-card">
         @{
             var guide = State.Game.InstallGuide;
@@ -280,7 +280,7 @@
                 ? $"{State.Workspace.Name}/{StudioState.PackFolderName}"
                 : $"<workspace>/{StudioState.PackFolderName}";
         }
-        <div class="wide setting-row">
+        <div class="setting-row">
         <span class="row-text">
             <span class="row-label">Pack</span>
             <span class="hint">Generates the mod bundle file export.</span>
@@ -312,7 +312,7 @@
         </span>
         </div>
         @* Commentary lives at the foot of the card, clear of the action itself. *@
-        <span class="hint wide">Written to <code>@packFolder</code>. Keep the folder
+        <span class="hint">Written to <code>@packFolder</code>. Keep the folder
             anywhere on disk, then point the
             <a href="@guide.PortUrl" target="_blank" rel="noopener">@guide.PortName</a> launcher
             at it (<a href="@guide.PackInstructionsUrl" target="_blank" rel="noopener">how</a>).@if (guide.ExtraStep is { } extraStep)
@@ -327,7 +327,7 @@
         <div class="settings-card">
         <label title="pasted once, then stored in the workspace, never in the repo">Gemini key <input type="password" @bind="State.ApiKey" placeholder="saved to workspace" /></label>
         <label title="pasted once, then stored in the workspace, never in the repo">OpenAI key <input type="password" @bind="State.OpenAiApiKey" placeholder="saved to workspace" /></label>
-        <label class="wide">Model
+        <label>Model
             <span class="model-row">
                 <select value="@State.Project.Generation.ModelId" @onchange="OnModelChanged">
                     @foreach (var model in ModelOptions())
@@ -356,7 +356,7 @@
         {
             <span class="hint">this model has no thinking control</span>
         }
-        <div class="inline-selects wide">
+        <div class="inline-selects">
             <label title="each Generate click produces this many versions, generated one after another (in series) with different top-p values">Versions
                 <select @bind="State.Project.Generation.VersionCount" @bind:after="State.Notify">
                     <option value="1">1</option>
@@ -383,11 +383,11 @@
         {
             <div class="drawer-body">
         <div class="settings-card">
-        <label class="wide" title='injected into every generation prompt as "Style Description: …"'>Description
+        <label title='injected into every generation prompt as "Style Description: …"'>Description
             <textarea rows="4" @bind="State.Project.Generation.StylePrompt"
                       @bind:event="oninput" @bind:after="State.Notify"></textarea>
         </label>
-        <div class="wide">
+        <div>
             <div class="ref-header">
                 <strong title="attached in order after the sheet; each context is quoted against its image index in the prompt">Reference images</strong>
                 <label class="file-button ref-add" title="add reference images">
@@ -448,9 +448,9 @@
         else if (_drawer == Drawer.Application)
         {
             <div class="drawer-body">
-        <span class="wide"><strong class="ref-heading">Notifications</strong></span>
+        <span><strong class="ref-heading">Notifications</strong></span>
         <div class="settings-card">
-        <div class="wide setting-row">
+        <div class="setting-row">
             <span class="row-text">
                 <span class="row-label">Error banners</span>
                 <span class="hint">Progress shows where you are waiting for it; only errors
@@ -470,11 +470,11 @@
         else
         {
             <div class="drawer-body dark-panel">
-            <span class="wide"><strong class="ref-heading">Sprite Size (px)</strong></span>
+            <span><strong class="ref-heading">Sprite Size (px)</strong></span>
             <div class="settings-card">
-            <span class="hint wide">If 1:1, no scaling will be applied, otherwise the generated
+            <span class="hint">If 1:1, no scaling will be applied, otherwise the generated
                 image will be scaled up or down to the target size. Both persist with the project.</span>
-            <div class="inline-selects wide">
+            <div class="inline-selects">
                 <span class="field-col">
                     <label title="cell size composed into outgoing generation sheets">Generated
                         <select @bind="State.Project.Generation.TilePx" @bind:after="State.Notify">
@@ -499,9 +499,9 @@
                 </span>
             </div>
             </div>
-            <span class="wide"><strong class="ref-heading">Dark variants</strong></span>
+            <span><strong class="ref-heading">Dark variants</strong></span>
             <div class="settings-card">
-            <span class="hint wide">Adjust the sliders until each pair matches as closely as
+            <span class="hint">Adjust the sliders until each pair matches as closely as
                 possible, left is the light original darkened live, right is the true 1993 dark.</span>
             <label class="range-row">Multiply<span class="range-value">@State.Project.DarkParams.Multiply.ToString("F2")</span>
                 <input type="range" min="0.30" max="1.00" step="0.01"
@@ -520,7 +520,7 @@
             </label>
             @if (_darkPairs.Count > 0)
             {
-                <div class="pair-strip wide">
+                <div class="pair-strip">
                     @foreach (var pair in _darkPairs)
                     {
                         <span class="pair">
@@ -532,12 +532,12 @@
             }
             else
             {
-                <span class="hint wide">no native light/dark pairs available, import game data first</span>
+                <span class="hint">no native light/dark pairs available, import game data first</span>
             }
             </div>
-            <span class="wide"><strong class="ref-heading">Lighten dark variants</strong></span>
+            <span><strong class="ref-heading">Lighten dark variants</strong></span>
             <div class="settings-card">
-            <span class="hint wide">Alternate Dark originals are brightened with this transform
+            <span class="hint">Alternate Dark originals are brightened with this transform
                 before entering generation sheets, so the model redraws them as light art (dark
                 inputs tend to come back as noise); the result is re-darkened for display and
                 packing by the Dark variants transform above. Match each lightened dark (left)
@@ -559,7 +559,7 @@
             </label>
             @if (_lightenPairs.Count > 0)
             {
-                <div class="pair-strip wide">
+                <div class="pair-strip">
                     @foreach (var pair in _lightenPairs)
                     {
                         <span class="pair">
@@ -571,7 +571,7 @@
             }
             else
             {
-                <span class="hint wide">no Alternate Dark pairs available, import game data first</span>
+                <span class="hint">no Alternate Dark pairs available, import game data first</span>
             }
             </div>
             </div>

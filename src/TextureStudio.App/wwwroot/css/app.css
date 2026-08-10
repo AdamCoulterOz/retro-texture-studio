@@ -150,6 +150,16 @@ code {
     --warn-bg: #fdf8f4; --warn-edge: #f2e7dd; --warn-icon: #d9600b;
     --danger-fill: #fceae9; --danger-hover: #f5d9d7; --danger-ink: #e12c22;
     --field: #f1f1f1; --cta: #2277cc;
+    /* Mirrors, not sources. Each of these is baked as a literal somewhere a CSS variable
+       cannot reach, so the token exists to make the pair findable rather than to feed it.
+       Change the token and its twin in the same commit.
+         --chevron-ink  → the fill inside select's two background-image data-URIs. An SVG
+                          referenced by url() is a separate resource and cannot read a var.
+         --titlebar-fill → index.html's two <meta name="theme-color"> values. The browser
+                          paints the window-controls-overlay strips in the meta colour before
+                          any CSS exists, so the meta is the source and this follows it. */
+    --chevron-ink: #878787;    /* dark: #9D9D9D */
+    --titlebar-fill: #e9ebef;  /* dark: #262a31 */
 }
 @media (prefers-color-scheme: dark) {
     :root {
@@ -168,6 +178,7 @@ code {
         /* #4f9dde as a fill gives white text 2.9:1, which is why it looked
            washed out. This is 4.7:1 and still reads as the same blue. */
         --cta: #2f6fe0;
+        --chevron-ink: #9d9d9d; --titlebar-fill: #262a31;
     }
 }
 body { background: var(--bg); color: var(--ink-body);
@@ -219,7 +230,7 @@ body { background: var(--bg); color: var(--ink-body);
        change of colour across the whole width, including underneath the strips, so it depends
        on nothing surviving at a single row of pixels. index.html's theme-color metas must
        match this, since that is what the strips themselves are painted in. */
-    background: var(--panel2); border-bottom-color: transparent; box-shadow: none;
+    background: var(--titlebar-fill); border-bottom-color: transparent; box-shadow: none;
     /* Above the drawer (41) and its backdrop (40), so a drawer slides *under* the bar rather
        than spilling its shadow across it. The bar is window chrome once the OS title bar is
        gone — it should stay put and stay undimmed while a panel comes and goes beneath it. */
@@ -232,7 +243,7 @@ body { background: var(--bg); color: var(--ink-body);
    name the same value or the strips show as blocks at either end. Change both together.
    Placed after :root.wco .topbar deliberately: equal specificity, so source order decides. */
 @media (prefers-color-scheme: dark) {
-    .topbar, :root.wco .topbar { background: #262a31; }
+    .topbar, :root.wco .topbar { background: var(--titlebar-fill); }
 }
 /* The workspace's game, in the status bar beside the workspace it belongs to — click to open
    the Game drawer. Height matches .statusbar button so it sits on the same baseline. */
@@ -300,8 +311,12 @@ textarea { border-radius: 12px; padding: 6px 8px; }
    <select> can't host a child SVG the way a button can, so it goes in as a background-image
    instead of the IconChevron component, with appearance:none clearing the UA-drawn one it
    would otherwise sit behind. currentColor does not reach into an SVG referenced by url() —
-   that SVG is a separate resource, not inline markup — so the chevron's fill is the --dim hex
-   baked in twice, once per scheme, the same way index.html's theme-color metas are doubled. */
+   that SVG is a separate resource, not inline markup — so the fill is a literal baked into the
+   URI once per scheme, the same way index.html's theme-color metas are doubled. The two values
+   are --chevron-ink below; they are NOT --dim, which is what this comment used to claim. Light
+   is #878787, the same grey as --btn-fg, because the chevron is button-glyph content; dark is
+   #9D9D9D, its own value. A token cannot be read from inside a url(), so --chevron-ink is a
+   mirror to keep the pair findable — change the token and both URIs together. */
 /* box-sizing explicit rather than assumed: the 1px border has to come out of the 28px height,
    not add to it, or a field would stand 2px taller than a same-height borderless button next
    to it in the same bar. */
@@ -331,9 +346,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .item-description .field-head .row-label { font: var(--label-field); color: var(--label-field-ink); }
 .setting-row .row-label,
 .drawer-body label { font: var(--label-setting); color: var(--label-setting-ink); }
-.settings { display: flex; gap: 12px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--edge); flex-wrap: wrap; align-items: flex-start; }
-.settings .wide { flex: 1 1 100%; }
-.settings textarea { width: 100%; }
 .studio-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.6fr) minmax(280px, 0.9fr); gap: 0; flex: 1; min-height: 0; }
 .pane { overflow-y: auto; padding: 10px; border-right: 1px solid var(--edge); min-height: 0; }
 .pane-header { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
@@ -551,16 +563,7 @@ figcaption { color: var(--dim); font-size: 11px; }
 .ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: 5px; corner-shape: superellipse(1.6); padding: 3px 9px; }
 ::placeholder { font-style: italic; color: var(--dim); opacity: 1; }
 select.mixed { font-style: italic; color: var(--dim); }
-.settings .dark-panel { border-top: 1px solid var(--edge); padding-top: 8px; display: flex; gap: 16px; align-items: flex-end; flex-wrap: wrap; }
-.settings .dark-panel h4 { margin: 0; flex-basis: 100%; }
-.settings .dark-panel label { flex-direction: column; align-items: stretch; min-width: 180px; }
 .tile-grid { user-select: none; }
-.settings { flex-direction: column; gap: 4px; }
-.settings-section { width: 100%; }
-.settings-section summary { cursor: pointer; font-weight: 600; padding: 3px 0; }
-.settings-section summary:hover { color: var(--accent); }
-.settings-body { display: flex; gap: 12px; flex-wrap: wrap; align-items: flex-start; padding: 6px 0 4px 14px; }
-.settings .dark-panel { border-top: none; padding-top: 0; }
 .ws-chip.blocked { border-color: #e0a030; color: #e0a030; }
 .file-button.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .style-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -588,7 +591,10 @@ select.mixed { font-style: italic; color: var(--dim); }
 .sidebar-strip .strip-label { writing-mode: vertical-rl; transform: rotate(180deg);
     font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink-body); }
 .collapse-ctl { cursor: pointer; margin-right: 2px; }
-.props-column { flex: none; background: var(--bg); border-right: 1px solid var(--edge); }
+/* Both side columns are sized by an inline width from the splitter, so both need flex:none —
+   .side-section leaves flex-shrink at 1, which made the set column's width a suggestion the
+   flex row could take back while the properties column's was a floor. */
+.props-column, .set-column { flex: none; background: var(--bg); border-right: 1px solid var(--edge); }
 .statusbar-spacer { flex: 1; }
 .jobs-btn { font-size: 16px; height: 28px; display: inline-flex; align-items: center; }
 /* A button ending in a pill closes at 4px, not the usual 8px: the pill carries its own visual
@@ -886,9 +892,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .item-cell .item-name.placeholder { color: var(--dim); font-style: italic; }
 .badge.frames { right: 2px; bottom: 20px; color: var(--overlay-text); }
 .item-props { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-/* Field labels take the Heading3 role, the same as the settings drawers. Without this they
-   fell through to Body and read as descriptions — which is why Animation, added later with
-   the role applied, looked like a different kind of label to Name and Category. */
+/* Layout only — the type comes from the field-label list beside the base label rule, which is
+   the one place any label in the app gets its font. These used to take the Heading3 role and
+   no longer do: a field label names the box beneath it rather than heading a section, so it
+   sits below the body scale and lets the value carry the weight. */
 .item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
 .frame-list { display: flex; flex-direction: column; gap: 4px; }
@@ -1047,8 +1054,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .set-frame-row .frame-label { flex: 1; min-width: 0; }
 .set-pane-foot { margin-top: auto; padding-top: 10px; }
 /* Headings breathe against the card above them, and the drawer's own gap handles the rest. */
-.drawer-body > .wide:has(> .ref-heading) { margin-top: 34px; }
-.drawer-body > .wide:has(> .ref-heading):first-child { margin-top: 0; }
+/* Matched structurally rather than by a class: the wrapper's only job is to hold a heading,
+   and `.wide` used to be that marker on 7 elements — and on 29 others where it did nothing at
+   all, because the sole rule giving it a width was `.settings .wide` and no element in the app
+   has ever carried `class="settings"`. :has() says the same thing without a class to keep true. */
+.drawer-body > :has(> .ref-heading) { margin-top: 34px; }
+.drawer-body > :has(> .ref-heading):first-child { margin-top: 0; }
 .drawer-body .hint, .hint { font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); }
 .drawer-body { padding: 0 28px 40px; display: flex;
     flex-direction: column; gap: 16px; }
@@ -1200,7 +1211,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .toast-cancel:disabled { background: #c43c3c; border-color: #c43c3c; }
 
 /* Results-view title bars: left controls, centered stage title, right-aligned CTAs. */
-.results-bar { position: relative; }
+.results-bar { position: relative; container-type: inline-size; }
 /* These are section headers over the review and adjust panes, so they take the Heading2
    role rather than the ad-hoc 600-weight they carried. */
 .pending-title { position: absolute; left: 50%; transform: translateX(-50%);
@@ -1316,7 +1327,11 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .side-section h5 .size-controls .seg-btn { height: 28px; }
 /* Narrow results bars: the centered title becomes its own first row and every button
    wraps below it. */
-.group-pane { container-type: inline-size; }
+/* The container is the bar, not the pane. inline-size containment makes an element the
+   containing block for its position:fixed descendants, and GroupPane's two menu backdrops sit
+   inside this component — on .group-pane, their `inset: 0` resolved against the pane and was
+   then clipped by .pane's overflow, so clicking anywhere outside the pane failed to dismiss
+   either menu. Measuring .results-bar also says what was meant: the bar is what wraps. */
 @container (max-width: 700px) {
     .results-bar .pending-title { position: static; transform: none; order: -1;
         flex-basis: 100%; text-align: center; }
