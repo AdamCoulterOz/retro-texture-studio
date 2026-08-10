@@ -1000,6 +1000,16 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     color: var(--ink-body); background: color-mix(in srgb, var(--edge) 70%, var(--panel)); }
 .spare-row { background: none; border-style: dashed; border-color: var(--edge); }
 .set-row-add { display: flex; }
+/* Drop feedback. A row about to receive a set is marked on its leading edge, the way every
+   other reorder list in the app marks one; a frame about to be inserted is marked on the
+   cell's left edge, since a strip reorders horizontally. Both are drawn with an inset shadow
+   rather than a border, so nothing reflows by a pixel as the target moves under the cursor. */
+.set-row.drop-indicator { box-shadow: inset 0 2px 0 0 var(--cta); }
+.spare-row.drop-indicator { border-color: var(--cta); border-style: solid; }
+.frame-cell.drop-indicator { box-shadow: inset 2px 0 0 0 var(--cta); }
+.set-row-head .drag-handle { align-self: center; }
+/* Pushed to the far end of the head so deleting a set is never next to opening it. */
+.set-row-remove { margin-left: auto; }
 
 /* ---- Item: reference images ---- */
 /* The add tile sits in the reference row's strip, sized like the frames beside it. */

@@ -1088,9 +1088,15 @@ public sealed class StudioState(
 
     public TileItem? SelectedItem => SelectedItems.Count == 1 ? SelectedItems[0] : null;
 
-    /// <summary>Frame edit mode (toggled by [Edit] in the Properties header): shows the ×
-    /// remove control on frame rows. Resets whenever the selection changes.</summary>
+    /// <summary>Frame edit mode (toggled by [Edit] in the set column's header): shows the
+    /// drag handle and × on frame rows. Resets whenever the selection changes.</summary>
     public bool FrameEditMode { get; set; }
+
+    /// <summary>Set edit mode (toggled by [Edit] in the Item column's header): shows the drag
+    /// handle and × on set *rows*. Deliberately a second flag rather than one shared edit
+    /// mode — the two columns edit different things (sets here, frames there), and one flag
+    /// would reveal handles in a column the user was not editing.</summary>
+    public bool SetEditMode { get; set; }
 
     /// <summary>Plain click: select (or deselect when already the sole selection).
     /// Additive click (cmd/ctrl): toggle membership for multi-item operations.</summary>
@@ -1119,6 +1125,7 @@ public sealed class StudioState(
         Selection.Clear();
         Selection.AddRange(SelectedItems.SelectMany(i => i.TileKeys));
         FrameEditMode = false;
+        SetEditMode = false;
         Notify();
     }
 
@@ -1136,6 +1143,7 @@ public sealed class StudioState(
         Selection.Clear();
         Selection.AddRange(SelectedItems.SelectMany(i => i.TileKeys));
         FrameEditMode = false;
+        SetEditMode = false;
         Notify();
     }
 
@@ -2485,14 +2493,46 @@ public sealed class StudioState(
     }
 
     /// <summary>Move a frame into a set, removing it from whichever set held it — a frame
-    /// belongs to at most one, so this is one edit.</summary>
-    public void AssignFrame(TileItem item, string tileKey, FrameSet? target)
+    /// belongs to at most one, so this is one edit. A null target unassigns it back to the
+    /// item's spare row. <paramref name="index"/> is where to insert; -1 appends.</summary>
+    public void AssignFrame(TileItem item, string tileKey, FrameSet? target, int index = -1)
     {
         foreach (var existing in item.FrameSets)
         {
-            existing.TileKeys.Remove(tileKey);
+            var from = existing.TileKeys.IndexOf(tileKey);
+            if (from < 0)
+            {
+                continue;
+            }
+            existing.TileKeys.RemoveAt(from);
+            // Reordering within one set: the removal shifts everything after it down, so a
+            // target further along the list has to come back one to land where the user aimed.
+            if (ReferenceEquals(existing, target) && index > from)
+            {
+                index--;
+            }
         }
-        target?.TileKeys.Add(tileKey);
+        target?.TileKeys.Insert(
+            index < 0 ? target.TileKeys.Count : Math.Clamp(index, 0, target.TileKeys.Count),
+            tileKey);
+        Notify();
+    }
+
+    /// <summary>Reorder a set within its item. Same remove-then-insert as frames, including
+    /// the decrement when moving down the list.</summary>
+    public void MoveSet(TileItem item, FrameSet set, int index)
+    {
+        var from = item.FrameSets.IndexOf(set);
+        if (from < 0)
+        {
+            return;
+        }
+        item.FrameSets.RemoveAt(from);
+        if (from < index)
+        {
+            index--;
+        }
+        item.FrameSets.Insert(Math.Clamp(index, 0, item.FrameSets.Count), set);
         Notify();
     }
 

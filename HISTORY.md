@@ -496,6 +496,11 @@ only, so the shape can be lived with before anything depends on it.
   workspace-relative: **references are imported into the workspace on attach,
   never linked to a path elsewhere on disk**, so a workspace stays portable and
   cannot rot when a folder moves.
+- **Frames move by drag, sets reorder by drag.** A frame goes to any set, to a
+  position within one, or out to the unassigned row; a set moves within its item.
+  The two drags share the same rows without a mode switch because they start from
+  different places — a frame from its image, a set only from the handle Edit
+  reveals — so what is in flight is always unambiguous.
 - **`NormaliseItems` exists because hot reload poisons data.** Adding a field to
   a live object skips its initialiser, so it arrives `null` — and the auto-save
   then persists that null into `project.json`, where it outlives the session and
