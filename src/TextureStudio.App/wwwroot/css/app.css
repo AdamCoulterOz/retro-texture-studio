@@ -1,40 +1,49 @@
-html, body {
-    font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-}
+/* ---- Reset ----
+   Owned outright rather than inherited from Bootstrap's reboot. Bootstrap was linked for
+   nothing else: of the 271 distinct class tokens used across every .razor file, not one was
+   Bootstrap's. Only the reboot was doing anything, invisibly — and the block that used to sit
+   here was largely written to fight it.
 
-h1:focus {
-    outline: none;
-}
-
-a, .btn-link {
-    color: #0071c1;
-}
-
-.btn-primary {
-    color: #fff;
-    background-color: #1b6ec2;
-    border-color: #1861ac;
-}
-
-.btn:focus, .btn:active:focus, .btn-link.nav-link:focus, .form-control:focus, .form-check-input:focus {
-  box-shadow: 0 0 0 0.1rem white, 0 0 0 0.25rem #258cfb;
-}
-
-.content {
-    padding-top: 1.1rem;
-}
-
-.valid.modified:not([type=checkbox]) {
-    outline: 1px solid #26b050;
-}
-
-.invalid {
-    outline: 1px solid red;
-}
-
-.validation-message {
-    color: red;
-}
+   Scope is deliberate. This covers the elements the app actually renders, not a general-purpose
+   normalise. box-sizing is the load-bearing line: several rules below note that they set
+   box-sizing "explicit rather than assumed", and they were only ever redundant because the
+   reboot set it globally. */
+*, ::before, ::after { box-sizing: border-box; }
+body { margin: 0; }
+/* Headings map onto the app's own type scale rather than the browser's em-based defaults.
+   Nearly every heading here is given its type by the rule that owns it; this is what the
+   remainder get, and it keeps a bare <h3> in the type system instead of at 1.17em bold. */
+h1, h2, h3, h4, h5, h6 { margin: 0; color: var(--ink); }
+h1 { font: 400 var(--h1-size)/1.2 var(--font); }
+h2 { font: 500 var(--h2-size)/1.3 var(--font); }
+h3 { font: 500 var(--h3-size)/1.3 var(--font); }
+h4, h5, h6 { font: 500 var(--body-size)/1.35 var(--font); }
+p { margin: 0 0 1rem; }
+ul, ol, dl { margin: 0 0 1rem; padding-left: 2rem; }
+dd { margin-left: 0; }
+strong, b { font-weight: bolder; }
+small { font-size: 0.875em; }
+figure, fieldset, legend { margin: 0; padding: 0; }
+fieldset { min-width: 0; border: 0; }
+hr { box-sizing: content-box; height: 0; margin: 1rem 0; border: 0; border-top: 1px solid var(--edge); }
+img, svg { vertical-align: middle; }
+table { border-collapse: collapse; caption-side: bottom; }
+summary { display: list-item; cursor: pointer; }
+textarea { resize: vertical; }
+/* Form controls inherit nothing by default — every browser hands them a system font instead.
+   The control rules further down all set their own, so this only catches what they miss. */
+button, input, optgroup, select, textarea { margin: 0; font: inherit; }
+/* Links and inline code were the two things the old template block coloured with literals that
+   ignored the scheme (#0071c1 and #c02d76). Both now take a token, so both follow dark mode. */
+a { color: var(--accent); }
+code, kbd, samp, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.875em; }
+code { color: var(--ink); word-wrap: break-word; }
+pre { display: block; margin: 0 0 1rem; overflow: auto; }
+/* The one page that renders a bare heading, and so the only one that was relying on the
+   browser's default heading size. It takes the H1 role, like any other page title. */
+.not-found { padding: 40px 28px; }
+.not-found p { margin: 6px 0 0; }
 
 #blazor-error-ui {
     color-scheme: light only;
@@ -101,18 +110,6 @@ a, .btn-link {
         content: var(--blazor-load-percentage-text, "Loading");
     }
 
-code {
-    color: #c02d76;
-}
-
-.form-floating > .form-control-plaintext::placeholder, .form-floating > .form-control::placeholder {
-    color: var(--bs-secondary-color);
-    text-align: end;
-}
-
-.form-floating > .form-control-plaintext:focus::placeholder, .form-floating > .form-control:focus::placeholder {
-    text-align: start;
-}
 /* ---- Retro Texture Studio ---- */
 /* Light theme is the default; dark values apply when the system prefers dark. */
 :root {
@@ -361,7 +358,16 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .tile-cell img { width: 64px; height: 64px; image-rendering: pixelated; display: block; }
 .tile-cell.selected { border-color: var(--accent); }
 .tile-placeholder { width: 64px; height: 64px; background: var(--panel2); }
-.badge { position: absolute; font-size: 9px; line-height: 1; padding: 1px 3px; border-radius: 3px; background: var(--overlay); color: var(--overlay-text); }
+/* display/font-weight/text-align/white-space were coming from Bootstrap's .badge, which
+   collided with this one by name. They are spelled out here now that the reboot is gone —
+   bold at 9px is what keeps a count legible over artwork. Deliberately NOT carried over:
+   Bootstrap's second .badge rule also set `top: -1px`, which .badge.frames inherited on top of
+   its own `bottom: 20px`. An absolutely positioned box given both, with auto height, stretches
+   between them — so the frame count was pinned near the top of the tile rather than sitting
+   20px up from the bottom as its rule asks. Dropping the reboot fixes that. */
+.badge { position: absolute; display: inline-block; font-size: 9px; font-weight: 700;
+    line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline;
+    padding: 1px 3px; border-radius: 3px; background: var(--overlay); color: var(--overlay-text); }
 .badge.redraw { right: 2px; top: 2px; width: 8px; height: 8px; background: var(--ok); border-radius: 50%; }
 .badge.role { left: 2px; bottom: 2px; color: var(--dim); }
 .join-btn { height: 28px; font-size: 16px; }
