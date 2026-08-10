@@ -73,24 +73,43 @@
             </datalist>
             @if (item.TileKeys.Count > 1)
             {
-                <label class="toggle">
-                    <input type="checkbox" checked="@item.IsAnimation"
-                           @onchange="e => { item.IsAnimation = (bool)e.Value!; State.Notify(); }" />
-                    animation (cycle fast)
-                </label>
+                @* Label left, switch right, like every other setting row in the app. *@
+                <div class="field-row">
+                    <span class="row-label">Animation</span>
+                    <label class="toggle" title="cycle the item's frames in the grid">
+                        <input type="checkbox" checked="@item.IsAnimation"
+                               @onchange="e => { item.IsAnimation = (bool)e.Value!; State.Notify(); }" />
+                    </label>
+                </div>
             }
+            @* Collapsed fields live in the field column under Animation: an unfilled field is
+               a short affordance, not a section, so it belongs with the other short details
+               rather than taking a full-width row of its own. *@
+            <div class="collapsed-fields">
+                @if (item.Description is not { Length: > 0 } && !IsOpen(item, _descriptionOpenFor))
+                {
+                    <button title="describe this item"
+                            @onclick="() => _descriptionOpenFor = item.Id"><IconAdd /><span class="btn-label">Description</span></button>
+                }
+                @if (item.References is not { Count: > 0 } && !IsOpen(item, _referencesOpenFor))
+                {
+                    <button title="attach reference images for this item"
+                            @onclick="() => _referencesOpenFor = item.Id"><IconAdd /><span class="btn-label">Reference</span></button>
+                }
+            </div>
         </div>
-
+        @* Reference images live on the item, not the group: they describe the subject, and
+           the subject is the item. *@
         @if (item.TileKeys.Count == 1)
         {
             var soloKey = item.TileKeys[0];
             var soloMeta = State.GetMeta(soloKey);
             <div class="item-props">
-                <label>Purpose
+                <label>Label
                     <span class="alias-row">
-                        <input value="@soloMeta.Purpose"
-                               placeholder="@State.FramePurposePlaceholder(soloKey)"
-                               @onchange="e => { soloMeta.Purpose = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                        <input value="@soloMeta.Label"
+                               placeholder="@State.FrameLabelPlaceholder(soloKey)"
+                               @onchange="e => { soloMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
                         <button class="alias-toggle @(soloMeta.GenerationAlias is { Length: > 0 } ? "active" : "")"
                                 title="prompt alias: safer alternate terms for AI prompts only"
                                 @onclick:preventDefault @onclick="() => ToggleAlias(soloMeta)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 8C13.6569 8 15 9.34315 15 11C15 12.6569 13.6569 14 12 14C10.5136 13.9999 9.2801 12.9188 9.04204 11.5H6.95805C6.71996 12.9188 5.4865 14 4.00004 14C2.34326 13.9999 1.00004 12.6568 1.00004 11C1.00004 9.3432 2.34326 8.00009 4.00004 8C5.4865 8 6.71996 9.0812 6.95805 10.5H9.04204C9.2801 9.08124 10.5137 8.00008 12 8ZM4.00004 9C2.89555 9.00009 2.00004 9.89549 2.00004 11C2.00004 12.1045 2.89555 12.9999 4.00004 13C5.10461 13 6.00004 12.1046 6.00004 11C6.00004 9.89543 5.10461 9 4.00004 9ZM12 9C10.8956 9.00009 10 9.89549 10 11C10 12.1045 10.8956 12.9999 12 13C13.1046 13 14 12.1046 14 11C14 9.89543 13.1046 9 12 9ZM8.00004 5.5C9.79151 5.5 11.4353 5.62667 12.6299 5.75293C13.2274 5.81608 13.714 5.8792 14.0518 5.92676C14.3462 5.9682 14.5293 5.99767 14.5733 6.00488C14.5762 6.00536 14.5801 6.00684 14.5801 6.00684H14.5831C14.8553 6.05279 15.039 6.31081 14.9932 6.58301C14.9472 6.8552 14.6892 7.03898 14.417 6.99316H14.4151C14.2508 6.9562 14.0786 6.94043 13.9122 6.91699C13.5842 6.87082 13.1092 6.80887 12.5245 6.74707C11.3537 6.62334 9.74682 6.5 8.00004 6.5C6.25324 6.50001 4.64635 6.62334 3.47563 6.74707C2.89087 6.80888 2.41584 6.87083 2.08793 6.91699C1.92406 6.94006 1.7966 6.95934 1.71098 6.97266C1.63855 6.98392 1.585 6.99316 1.585 6.99316H1.58305C1.31091 7.03888 1.05282 6.85516 1.00687 6.58301C0.961081 6.31087 1.14492 6.05287 1.41703 6.00684H1.41996C1.41996 6.00684 1.47994 5.99647 1.55766 5.98438C1.64774 5.97036 1.77961 5.95051 1.94828 5.92676C2.28609 5.8792 2.77267 5.81609 3.37016 5.75293C4.56476 5.62667 6.20856 5.50001 8.00004 5.5ZM10.8829 2C11.4508 2.0001 11.9706 2.32113 12.2247 2.8291L12.9483 4.27734C13.1138 4.60947 12.8722 4.99995 12.501 5C12.3118 5 12.1384 4.89288 12.0538 4.72363L11.3301 3.27637C11.2454 3.10718 11.0721 3.0001 10.8829 3H5.11918C4.93002 3.00016 4.75658 3.10719 4.67191 3.27637L3.9473 4.72363C3.8627 4.89275 3.69009 4.99984 3.50102 5C3.12968 5 2.888 4.60954 3.05375 4.27734L3.77738 2.8291C4.03144 2.32114 4.55124 2.00016 5.11918 2H10.8829ZM14.5801 6.00684L14.5733 6.00488L14.5831 6.00684" fill="currentColor"/></svg></button>
@@ -134,91 +153,150 @@
         }
         </div>
         </div>
-        @if (item.TileKeys.Count > 1)
+        @* Description sits under the whole head rather than in the field column: at the wide
+           breakpoint the head is two columns, and a description reads badly in a half-width
+           box next to a 176px hero. Empty and unopened, it collapses to its own button —
+           an empty box earns none of that room. *@
+        @if (item.Description is { Length: > 0 } || IsOpen(item, _descriptionOpenFor))
         {
-            <div class="frame-list">
-                @foreach (var (key, frameIndex) in item.TileKeys.Select((k, i) => (k, i)))
-                {
-                    var meta = State.GetMeta(key);
-                    var dropIndex = frameIndex;
-                    <div class="frame-row @(_dropIndex == dropIndex && _dragFrameKey is not null ? "drop-indicator" : "")"
-                         @ondragover:preventDefault
-                         @ondragover="() => DragOver(dropIndex)"
-                         @ondrop="() => DropFrame(item, dropIndex)">
-                        @if (State.FrameEditMode)
-                        {
-                            <span class="drag-handle" title="drag to reorder" draggable="true"
-                                  @ondragstart="() => _dragFrameKey = key"
-                                  @ondragend="ResetFrameDrag">☰</span>
-                        }
-                        <img class="frame-thumb" src="@State.GetUrl(key)" alt="@key"
-                             style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
-                             title="@(State.GetCanonical(key)?.Constant ?? key)"
-                             draggable="true" @ondragstart="() => DragPayload.Keys = [key]" />
-                        <div class="frame-fields">
-                            <input class="frame-purpose"
-                                   value="@meta.Purpose"
-                                   placeholder="@State.FramePurposePlaceholder(key)"
-                                   @onchange="e => { meta.Purpose = (string?)e.Value ?? string.Empty; State.Notify(); }" />
-                            @if (State.VersionsFor(key).Count > 1)
-                            {
-                                <div class="frame-versions" title="@ActiveVersionTitle(key)">
-                                    <button @onclick="() => StepVersion(key, -1)">‹</button>
-                                    <span>@VersionLabel(key)</span>
-                                    <button @onclick="() => StepVersion(key, +1)">›</button>
-                                </div>
-                            }
-                            @if (_roleOpen.Contains(key))
-                            {
-                                <div class="frame-role">
-                                    <select value="@meta.Role.ToString()"
-                                            @onchange="e => SetRole(key, meta, (string?)e.Value)">
-                                        <option value="@nameof(PairRole.Unclassified)">unclassified</option>
-                                        <option value="@nameof(PairRole.Light)">light (pair source)</option>
-                                        <option value="@nameof(PairRole.DerivedDark)">derived dark</option>
-                                        <option value="@nameof(PairRole.AlternateDark)">alternate dark</option>
-                                        <option value="@nameof(PairRole.Unique)">unique</option>
-                                    </select>
-                                    @if (meta.Role is PairRole.DerivedDark or PairRole.AlternateDark)
-                                    {
-                                        <select class="role-source"
-                                                title="@(meta.Role == PairRole.DerivedDark ? "light source" : "brightness reference light")"
-                                                value="@(meta.LightSourceKey ?? string.Empty)"
-                                                @onchange="e => { meta.LightSourceKey = string.IsNullOrEmpty((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }">
-                                            <option value="">auto (@(State.DefaultLightSource(key) ?? "sibling"))</option>
-                                            @foreach (var lightKey in LightSourceOptions(item, key))
-                                            {
-                                                <option value="@lightKey">@LightOptionLabel(lightKey)</option>
-                                            }
-                                            @if (meta.LightSourceKey is { Length: > 0 } current &&
-                                                 !LightSourceOptions(item, key).Contains(current))
-                                            {
-                                                <option value="@current">@LightOptionLabel(current) (@current)</option>
-                                            }
-                                        </select>
-                                    }
-                                </div>
-                            }
-                        </div>
-                        <button class="role-toggle @(meta.Role != PairRole.Unclassified ? "has-role" : "")"
-                                title="@(meta.Role == PairRole.Unclassified ? "set light/dark role" : meta.Role.ToString())"
-                                @onclick="() => ToggleRole(key)">◐</button>
-                        @if (State.FrameEditMode)
-                        {
-                            <span class="frame-remove" title="detach frame from this item"
-                                  @onclick="() => State.RemoveFrame(item, key)"><IconDismiss /></span>
-                        }
-                    </div>
-                }
-                @if (State.FrameEditMode)
-                {
-                    <div class="frame-drop-tail @(_dropIndex == item.TileKeys.Count && _dragFrameKey is not null ? "drop-indicator" : "")"
-                         @ondragover:preventDefault
-                         @ondragover="() => DragOver(item.TileKeys.Count)"
-                         @ondrop="() => DropFrame(item, item.TileKeys.Count)">drop here to move to end</div>
-                }
+            <div class="item-description">
+                @* The dismiss only exists while the field is empty: with text in it, closing
+                   would either lose the text or lie about what is stored. *@
+                <span class="field-head">
+                    <span class="row-label">Description</span>
+                    @if (item.Description is not { Length: > 0 })
+                    {
+                        <button class="close-btn" title="collapse"
+                                @onclick="() => _descriptionOpenFor = null"><IconDismiss /></button>
+                    }
+                </span>
+                <textarea rows="3" placeholder="what this item is"
+                          value="@item.Description"
+                          @onchange="e => { item.Description = (string?)e.Value ?? string.Empty; State.Notify(); }"></textarea>
             </div>
         }
+        @* Frames are laid out one row per action, each row scrolling horizontally, so a
+           long walk cycle never pushes the other actions off screen. Frames no action has
+           claimed sit in a spare row at the end. *@
+        <div class="set-rows">
+            @* References read as a first, fixed set: same row shape, same toggle, and the
+               same third column — minus the fields a reference has no answer for. *@
+            @if (item.References is { Count: > 0 } || IsOpen(item, _referencesOpenFor))
+            {
+            <div class="set-row @(State.ReferencesSelected ? "active" : "")">
+                <div class="set-row-head">
+                    <button class="set-name @(State.ReferencesSelected ? "active" : "")"
+                            title="label and reorder the reference images"
+                            @onclick="() => State.SelectReferences()">
+                        Reference images <span class="job-num">@item.References.Count</span>
+                    </button>
+                    @if (item.References is not { Count: > 0 })
+                    {
+                        <button class="close-btn" title="collapse"
+                                @onclick="() => { _referencesOpenFor = null; if (State.ReferencesSelected) State.SelectReferences(); }"><IconDismiss /></button>
+                    }
+                </div>
+                <div class="frame-strip">
+                    @foreach (var reference in item.References)
+                    {
+                        var refRef = reference;
+                        <div class="frame-cell" title="@State.ReferenceLabel(item, refRef)">
+                            @if (State.ItemReferenceUrl(refRef.File) is { Length: > 0 } refUrl)
+                            {
+                                <img src="@refUrl" alt="reference"
+                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px" />
+                            }
+                            else
+                            {
+                                <span class="ref-placeholder"
+                                      style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"></span>
+                            }
+                            <span class="frame-cell-label">@State.ReferenceLabel(item, refRef)</span>
+                        </div>
+                    }
+                    <label class="file-button item-ref-add" title="attach a reference image">
+                        <IconAdd />
+                        <InputFile OnChange="e => OnItemReferenceSelected(item, e)" accept="image/*" />
+                    </label>
+                </div>
+            </div>
+            }
+            @foreach (var frameSet in item.FrameSets)
+            {
+                var rowSet = frameSet;
+                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")">
+                    <div class="set-row-head">
+                        <button class="set-name @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
+                                title="open this set"
+                                @onclick="() => State.SelectSet(rowSet)">
+                            @(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")
+                            <span class="job-num">@rowSet.TileKeys.Count</span>
+                        </button>
+                        @if (rowSet.Kind == FrameSetKind.Join)
+                        {
+                            <span class="joined-chip" title="these frames butt together into one image">joined</span>
+                        }
+                    </div>
+                    <div class="frame-strip @(rowSet.Kind == FrameSetKind.Join ? "joined" : "")">
+                        @foreach (var frameKey in rowSet.TileKeys)
+                        {
+                            var stripKey = frameKey;
+                            <div class="frame-cell" title="@State.FrameLabel(rowSet, stripKey)">
+                                <img src="@State.GetUrl(stripKey)" alt="@stripKey"
+                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                                     draggable="true"
+                                     @onclick="() => OpenLightbox(item, stripKey)"
+                                     @ondragstart="() => DragPayload.Keys = [stripKey]" />
+                                <span class="frame-cell-label">@State.FrameLabel(rowSet, stripKey)</span>
+                            </div>
+                        }
+                        @if (rowSet.TileKeys.Count == 0)
+                        {
+                            <span class="hint">empty</span>
+                        }
+                    </div>
+                </div>
+            }
+
+            @{
+                var spare = State.UnassignedFrames(item);
+            }
+            @if (spare.Count > 0)
+            {
+                <div class="set-row spare-row">
+                    <div class="set-row-head">
+                        <span class="set-name-static">
+                            @(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")
+                            <span class="job-num">@spare.Count</span>
+                        </span>
+                    </div>
+                    <div class="frame-strip">
+                        @foreach (var key in spare)
+                        {
+                            var spareKey = key;
+                            <div class="frame-cell" title="@spareKey">
+                                <img src="@State.GetUrl(spareKey)" alt="@spareKey"
+                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                                     draggable="true"
+                                     @onclick="() => OpenLightbox(item, spareKey)"
+                                     @ondragstart="() => DragPayload.Keys = [spareKey]" />
+                                @if (State.SelectedSet is { } target && item.FrameSets.Contains(target))
+                                {
+                                    <button class="frame-cell-add"
+                                            title="move into '@(target.Name is { Length: > 0 } ? target.Name : "the open set")'"
+                                            @onclick="() => State.AssignFrame(item, spareKey, target)"><IconAdd /></button>
+                                }
+                            </div>
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="set-row-add">
+                <button title="collect frames into a named set — an action, variants, or joined panels"
+                        @onclick="() => State.AddSet(item)"><IconAdd /><span class="btn-label">Set</span></button>
+            </div>
+        </div>
     }
 </div>
 
@@ -233,11 +311,11 @@
                     OnPrev="() => StepLightbox(-1)"
                     OnNext="() => StepLightbox(+1)">
         <LeftContent>
-            <label>Purpose
+            <label>Label
                 <span class="alias-row">
-                    <input value="@lightboxMeta.Purpose"
-                           placeholder="@State.FramePurposePlaceholder(lightboxKey)"
-                           @onchange="e => { lightboxMeta.Purpose = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                    <input value="@lightboxMeta.Label"
+                           placeholder="@State.FrameLabelPlaceholder(lightboxKey)"
+                           @onchange="e => { lightboxMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
                     <button class="alias-toggle @(lightboxMeta.GenerationAlias is { Length: > 0 } ? "active" : "")"
                             title="prompt alias: safer alternate terms for AI prompts only"
                             @onclick:preventDefault @onclick="() => ToggleAlias(lightboxMeta)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 8C13.6569 8 15 9.34315 15 11C15 12.6569 13.6569 14 12 14C10.5136 13.9999 9.2801 12.9188 9.04204 11.5H6.95805C6.71996 12.9188 5.4865 14 4.00004 14C2.34326 13.9999 1.00004 12.6568 1.00004 11C1.00004 9.3432 2.34326 8.00009 4.00004 8C5.4865 8 6.71996 9.0812 6.95805 10.5H9.04204C9.2801 9.08124 10.5137 8.00008 12 8ZM4.00004 9C2.89555 9.00009 2.00004 9.89549 2.00004 11C2.00004 12.1045 2.89555 12.9999 4.00004 13C5.10461 13 6.00004 12.1046 6.00004 11C6.00004 9.89543 5.10461 9 4.00004 9ZM12 9C10.8956 9.00009 10 9.89549 10 11C10 12.1045 10.8956 12.9999 12 13C13.1046 13 14 12.1046 14 11C14 9.89543 13.1046 9 12 9ZM8.00004 5.5C9.79151 5.5 11.4353 5.62667 12.6299 5.75293C13.2274 5.81608 13.714 5.8792 14.0518 5.92676C14.3462 5.9682 14.5293 5.99767 14.5733 6.00488C14.5762 6.00536 14.5801 6.00684 14.5801 6.00684H14.5831C14.8553 6.05279 15.039 6.31081 14.9932 6.58301C14.9472 6.8552 14.6892 7.03898 14.417 6.99316H14.4151C14.2508 6.9562 14.0786 6.94043 13.9122 6.91699C13.5842 6.87082 13.1092 6.80887 12.5245 6.74707C11.3537 6.62334 9.74682 6.5 8.00004 6.5C6.25324 6.50001 4.64635 6.62334 3.47563 6.74707C2.89087 6.80888 2.41584 6.87083 2.08793 6.91699C1.92406 6.94006 1.7966 6.95934 1.71098 6.97266C1.63855 6.98392 1.585 6.99316 1.585 6.99316H1.58305C1.31091 7.03888 1.05282 6.85516 1.00687 6.58301C0.961081 6.31087 1.14492 6.05287 1.41703 6.00684H1.41996C1.41996 6.00684 1.47994 5.99647 1.55766 5.98438C1.64774 5.97036 1.77961 5.95051 1.94828 5.92676C2.28609 5.8792 2.77267 5.81609 3.37016 5.75293C4.56476 5.62667 6.20856 5.50001 8.00004 5.5ZM10.8829 2C11.4508 2.0001 11.9706 2.32113 12.2247 2.8291L12.9483 4.27734C13.1138 4.60947 12.8722 4.99995 12.501 5C12.3118 5 12.1384 4.89288 12.0538 4.72363L11.3301 3.27637C11.2454 3.10718 11.0721 3.0001 10.8829 3H5.11918C4.93002 3.00016 4.75658 3.10719 4.67191 3.27637L3.9473 4.72363C3.8627 4.89275 3.69009 4.99984 3.50102 5C3.12968 5 2.888 4.60954 3.05375 4.27734L3.77738 2.8291C4.03144 2.32114 4.55124 2.00016 5.11918 2H10.8829ZM14.5801 6.00684L14.5733 6.00488L14.5831 6.00684" fill="currentColor"/></svg></button>
@@ -281,6 +359,27 @@
 }
 
 @code {
+    /// <summary>Which item each collapsed field was opened for. Held per item id rather than
+    /// as a bare bool so selecting a different item re-collapses rather than inheriting the
+    /// last one's state.</summary>
+    private string? _descriptionOpenFor;
+    private string? _referencesOpenFor;
+
+    private static bool IsOpen(TileItem item, string? openFor) => openFor == item.Id;
+
+    /// <summary>Read a picked reference image into the workspace under the item.</summary>
+    private async Task OnItemReferenceSelected(TileItem item, InputFileChangeEventArgs e)
+    {
+        if (e.FileCount == 0)
+        {
+            return;
+        }
+        using var stream = e.File.OpenReadStream(20 * 1024 * 1024);
+        using var buffer = new MemoryStream();
+        await stream.CopyToAsync(buffer);
+        await State.AddItemReferenceAsync(item, buffer.ToArray());
+    }
+
     private bool IsCutoutKey(string key) => State.Game.KindOf(key) == TileKind.Cutout;
 
     // Alias fields reveal behind the incognito toggle; a non-empty alias always shows.
@@ -402,7 +501,7 @@
     private string LightOptionLabel(string key)
     {
         var meta = State.GetMeta(key);
-        return meta.Purpose.Length > 0 ? meta.Purpose : State.FramePurposePlaceholder(key);
+        return meta.Label.Length > 0 ? meta.Label : State.FrameLabelPlaceholder(key);
     }
 
     private void DragOver(int index)

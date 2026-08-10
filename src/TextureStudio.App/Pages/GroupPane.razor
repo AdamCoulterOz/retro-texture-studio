@@ -609,8 +609,8 @@
 
     private string PlacementLabel(SlicePlacement p)
     {
-        var purpose = State.GetMeta(p.TileKey).Purpose;
-        return purpose.Length > 0 ? purpose : State.FramePurposePlaceholder(p.TileKey);
+        var label = State.GetMeta(p.TileKey).Label;
+        return label.Length > 0 ? label : State.FrameLabelPlaceholder(p.TileKey);
     }
 
     private void PlacementDown(SlicePlacement p, PointerEventArgs e)

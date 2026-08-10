@@ -138,6 +138,31 @@ hot-reloads C#/Razor in-process and serves changed static assets immediately.
 > re-fetches the document and its same-origin assets with `cache: "reload"`, which
 > is what the Update button's no-worker path now does.
 
+> **The installed app can serve frozen CSS and JS for days without a single
+> error.** Razor deltas arrive over watch's websocket, so markup keeps updating
+> and the loop *looks* healthy while every static asset comes from a stale cache
+> keyed by exact URL. The tell is that `fetch('/css/app.css?x=' + Date.now())`
+> returns the new bytes — a query string misses the cache — while the `<link>`
+> requesting the bare path gets the old ones. Clear it from the app's own console
+> (a different browser profile from the preview pane, with its own registration
+> and Cache Storage):
+>
+> ```js
+> for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+> for (const k of await caches.keys()) await caches.delete(k);
+> location.reload();
+> ```
+>
+> This cost most of a session: CSS edits were landing correctly and being read
+> back correctly from the server the whole time.
+
+**Live CSS reload.** `interop.js` runs a dev-only watcher (localhost origins only)
+that polls `css/app.css?live=<ts>`, hashes the body, and on a change swaps the
+`<link>` for one with a fresh query string. CSS then applies **without a reload**,
+so the open workspace, selection and scroll position survive. It logs
+`[live-css] watching …` on start and one line per swap. If those lines are absent,
+the running `interop.js` is itself stale — see the cache note above.
+
 The app is used in Edge/Chrome (File System Access API required). The embedded
 preview pane refuses FS Access writes on restored handles.
 
@@ -176,9 +201,26 @@ files for a few minutes after that.
   plugin) and one `Project.EditionId` (empty = detected from the archive). The
   game owns tile decoding, the light/dark convention, the mod-dir layout and the
   engine reference table; nothing downstream of decoding knows which game it is.
-- **Category → Item → Frame.** `TileItem` owns Name/Category/IsAnimation and an
-  ordered list of frame keys; per-frame `TileMeta` holds Purpose (the
-  differentiator only), Role, LightSourceKey, and prompt alias.
+- **Category → Item → Frame set → Frame.** `TileItem` owns
+  Name/Category/Description/IsAnimation, an ordered list of frame keys, its
+  `FrameSets` and its `References`; per-frame `TileMeta` holds Label (the
+  differentiator only, once called Purpose), Role, LightSourceKey, and prompt
+  alias.
+- **Frame sets** (`FrameSet`) are the semantic grouping *inside* an item: a name,
+  a `FrameSetKind` (Action / Variant / Join), a description, and an ordered slice
+  of the item's frame keys. A frame belongs to at most one set, so membership is
+  the key's presence in exactly one `TileKeys` list and nothing else records it.
+  Kind is a statement about what the frames are *to each other* — a motion, an
+  alternative, or panels of one continuous image — never a layout instruction,
+  and never a property of the item: an item can hold an Action set and three
+  single-frame Variant sets at once.
+- **Frame sets are not `TileGroup`s.** Groups are sheets, a packing concern; sets
+  are meaning, independent of how anything is laid out. A Join set says three
+  frames form one picture; it does not say they will be rendered butted together.
+- **Reference images** (`ItemReference`) hang off the item, ordered and each
+  labelled. `File` is always a workspace-relative path under `refs/` — references
+  are **imported into the workspace on attach, never linked to a path elsewhere
+  on disk**, since the workspace has to stay self-contained and portable.
 - **Tile ids** are opaque short strings minted by the game — `w22`, `s53`. Only
   the plugin knows what the characters mean; everything else treats them as keys
   and asks `IGame` for anything it needs. Ids are the game's to mint and to change; there is no
@@ -256,6 +298,17 @@ files for a few minutes after that.
   the topbar must keep its normal flow height.
 - Controls inside the bar need `app-region: no-drag` or the drag region eats the
   click.
+- **The bar's background and `<meta name="theme-color">` are one setting in two
+  files.** The browser paints the overlay strips at either end in the theme
+  colour, and a page cannot read that value back, so `.topbar` has to name the
+  same literal. Dark is `#262a31` in both `app.css` and `index.html`; they drifted
+  apart once when the palette moved to neutral tokens and the strips showed as
+  blocks. (Light is still mismatched: meta `#e9ebef` against a `--panel2` bar.)
+- **Overriding `.topbar` needs `:root.wco .topbar` named explicitly**, and needs
+  to sit *after* it in the file. The two selectors have equal specificity, so
+  source order decides, and a bare `.topbar` rule (0,1,0) loses to the WCO one
+  (0,2,0) outright — which means an override can look completely inert in the
+  installed window while working fine in a tab.
 
 ### Legacy and migrations
 
@@ -274,6 +327,16 @@ files for a few minutes after that.
 - `ItemLayerBuilder` is **not** a migration despite its history — items are
   derived from tiles, so it runs on every fresh import. Same for
   `ReconcileDuplicateItems` and `ValidateRuns`: invariants, not compatibility.
+- Two set-only shims read the old keys and are due for deletion once both
+  workspaces are converted: `TileItem.LegacyReferenceFiles` (bare paths →
+  `References`) and `TileMeta.LegacyPurpose` (`"Purpose"` → `Label`). Set-only
+  properties deserialise without ever being written back, so the old key
+  disappears on the next save.
+- `NormaliseItems` runs on load and repairs nulls in every new field. This is not
+  belt-and-braces: **hot reload adds a field to objects that already exist**, so
+  its initialiser never runs, the field arrives `null`, and the auto-save writes
+  that null into `project.json` where it outlives the session. Any new
+  collection or string on the item model needs a line here.
 
 ### Games
 

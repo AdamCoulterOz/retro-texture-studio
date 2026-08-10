@@ -621,3 +621,64 @@ window.studioInterop.autoSizePrompt = function (el, force) {
   el.style.height = h + "px";
   el.dataset.autoH = h;
 };
+
+// ---- Dev-only live CSS ----
+//
+// dotnet watch pushes C#/Razor deltas over its websocket, but a stylesheet edit produces
+// "No managed code changes to apply" and nothing re-requests the file, so the running page
+// keeps the old CSS until someone reloads.
+//
+// This polls the file itself rather than its ETag or Last-Modified. Header polling looked
+// tidier and did not work: an installed app window sits behind a service worker, and the
+// headers came back frozen while the file on disk had plainly changed. A unique query per
+// poll cannot be answered from any cache, so the bytes are always the current ones, and
+// comparing them is the only signal that cannot lie.
+//
+// The swap adds the new <link> and removes the old one only once the new one has loaded,
+// which avoids a frame of unstyled content. Nothing reloads the page: app state, the
+// workspace handle and the current selection all survive.
+//
+// Localhost only. In the published app the service worker owns freshness.
+(function liveCss() {
+  if (!/^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname)) {
+    return;
+  }
+  const link = document.querySelector('link[rel="stylesheet"][href*="app"]');
+  if (!link) {
+    return;
+  }
+  const path = new URL(link.getAttribute("href"), location.href).pathname;
+  const hash = text => {
+    let h = 0;
+    for (let i = 0; i < text.length; i++) {
+      h = (Math.imul(31, h) + text.charCodeAt(i)) | 0;
+    }
+    return `${text.length}:${h}`;
+  };
+  let seen = null;
+  console.info(`[live-css] watching ${path}`);
+  setInterval(async () => {
+    let stamp;
+    try {
+      const url = `${path}?live=${Date.now()}`;
+      stamp = hash(await (await fetch(url, { cache: "no-store" })).text());
+    } catch {
+      return; // server restarting: try again on the next tick
+    }
+    if (seen === null) {
+      seen = stamp;
+      return;
+    }
+    if (stamp === seen) {
+      return;
+    }
+    seen = stamp;
+    const current = document.querySelector('link[rel="stylesheet"][href*="app"]');
+    const fresh = document.createElement("link");
+    fresh.rel = "stylesheet";
+    fresh.href = `${path}?live=${Date.now()}`;
+    fresh.addEventListener("load", () => current?.remove(), { once: true });
+    current.after(fresh);
+    console.info("[live-css] stylesheet changed, swapped without reloading");
+  }, 1000);
+})();

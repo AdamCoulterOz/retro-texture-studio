@@ -28,6 +28,7 @@ public sealed class StudioState(
     private readonly HashSet<string> _urlPending = [];
     private byte[]? _sourceBytes;
     private CancellationTokenSource? _autoSaveCts;
+    private Task? _autoSaveTask;
 
     public WorkspaceService Workspace => workspace;
 
@@ -1155,10 +1156,10 @@ public sealed class StudioState(
         TileItem? merged = null;
         if (name.Length > 0)
         {
-            // Any other item of the same kind with this name joins the merge — category is
-            // no barrier (the merged item keeps the first/canonical item's category).
+            // Any other item with this name joins the merge — neither category nor frame
+            // kind is a barrier (the merged item keeps the first/canonical item's category).
             var sameName = Project.Items
-                .Where(i => i.Name == name && ItemKind(i) == ItemKind(SelectedItems[0]))
+                .Where(i => i.Name == name)
                 .ToList();
             if (sameName.Count > 1)
             {
@@ -1187,20 +1188,14 @@ public sealed class StudioState(
         Notify();
     }
 
-    /// <summary>An item's kind is its first frame's — frames of different kinds never share
-    /// an item, because the pipeline treats them differently end to end.</summary>
-    private TileKind ItemKind(TileItem item) =>
-        item.TileKeys.Count > 0 ? Game.KindOf(item.TileKeys[0]) : TileKind.Cutout;
-
     private TileItem MergeItems(List<TileItem> items)
     {
         var target = items[0];
+        // Kind is per frame, never per item: an item is a thing, and a thing can be made of
+        // a wall panel and a sprite. Every stage that cares asks Game.KindOf(tileKey) for the
+        // frame in front of it, so nothing downstream needs the item to be uniform.
         foreach (var source in items.Skip(1))
         {
-            if (ItemKind(source) != ItemKind(target))
-            {
-                continue; // items of different kinds never merge
-            }
             target.TileKeys.AddRange(source.TileKeys);
             Project.Items.Remove(source);
         }
@@ -1326,7 +1321,7 @@ public sealed class StudioState(
         }
         var duplicateGroups = Project.Items
             .Where(i => i.Name.Length > 0)
-            .GroupBy(i => (Kind: ItemKind(i), i.Name))
+            .GroupBy(i => i.Name)
             .Where(g => g.Count() > 1)
             .ToList();
         foreach (var group in duplicateGroups)
@@ -1336,7 +1331,7 @@ public sealed class StudioState(
         if (duplicateGroups.Count > 0)
         {
             SetStatus($"Merged {duplicateGroups.Count} duplicate item name(s) " +
-                      $"({string.Join(", ", duplicateGroups.Select(g => $"'{g.Key.Name}'"))}).");
+                      $"({string.Join(", ", duplicateGroups.Select(g => $"'{g.Key}'"))}).");
         }
     }
 
@@ -1372,8 +1367,8 @@ public sealed class StudioState(
         return item.TileKeys.FirstOrDefault() ?? "item";
     }
 
-    /// <summary>Grey placeholder for an empty frame purpose: the engine's own constant.</summary>
-    public string FramePurposePlaceholder(string key) => GetCanonical(key)?.Constant ?? key;
+    /// <summary>Grey placeholder for an empty frame label: the engine's own constant.</summary>
+    public string FrameLabelPlaceholder(string key) => GetCanonical(key)?.Constant ?? key;
 
     public IEnumerable<string> UsedCategories() =>
         Project.Items.Select(i => i.Category)
@@ -1748,9 +1743,9 @@ public sealed class StudioState(
             var col = cell.CellIndex % manifest.Columns + 1;
             var item = itemByKey.GetValueOrDefault(cell.TileKey);
             var meta = Project.Meta.GetValueOrDefault(cell.TileKey);
-            var purpose = meta?.GenerationAlias is { Length: > 0 } frameAlias ? frameAlias
-                : meta?.Purpose is { Length: > 0 } p ? p : FramePurposePlaceholder(cell.TileKey);
-            sb.Append($"({row},{col}) {ItemName(item)}, {purpose}");
+            var label = meta?.GenerationAlias is { Length: > 0 } frameAlias ? frameAlias
+                : meta?.Label is { Length: > 0 } p ? p : FrameLabelPlaceholder(cell.TileKey);
+            sb.Append($"({row},{col}) {ItemName(item)}, {label}");
             if (Game.KindOf(cell.TileKey) == TileKind.Cutout &&
                 GetArtBox(cell.TileKey) is { } artBox)
             {
@@ -1772,7 +1767,7 @@ public sealed class StudioState(
                     var referenceLabel = referenceCell is not null
                         ? $"cell ({referenceCell.CellIndex / manifest.Columns + 1}," +
                           $"{referenceCell.CellIndex % manifest.Columns + 1})"
-                        : $"its light frame \"{(referenceMeta?.GenerationAlias is { Length: > 0 } ra ? ra : referenceMeta?.Purpose is { Length: > 0 } rp ? rp : FramePurposePlaceholder(referenceKey))}\"";
+                        : $"its light frame \"{(referenceMeta?.GenerationAlias is { Length: > 0 } ra ? ra : referenceMeta?.Label is { Length: > 0 } rp ? rp : FrameLabelPlaceholder(referenceKey))}\"";
                     sb.Append($" [variant frame: match the lighting and brightness of {referenceLabel} " +
                               "exactly, keeping only this cell's own variation]");
                 }
@@ -2401,6 +2396,190 @@ public sealed class StudioState(
 
     private readonly Dictionary<string, string> _characterRefUrls = [];
 
+    // ---- Item frame sets ----
+
+    /// <summary>The frame set whose detail column is open, or null for none. Held by
+    /// identity, so selecting a different item closes it.</summary>
+    public FrameSet? SelectedSet { get; private set; }
+
+    public void SelectSet(FrameSet? set)
+    {
+        SelectedSet = ReferenceEquals(SelectedSet, set) ? null : set;
+        ReferencesSelected = false;
+        Notify();
+    }
+
+    /// <summary>References behave like a first, fixed set: they open the same third column,
+    /// which drops the name/kind/description fields it has nothing to show for them.</summary>
+    public bool ReferencesSelected { get; private set; }
+
+    public void SelectReferences()
+    {
+        ReferencesSelected = !ReferencesSelected;
+        SelectedSet = null;
+        Notify();
+    }
+
+    public FrameSet AddSet(TileItem item, string name = "")
+    {
+        var set = new FrameSet { Name = name };
+        item.FrameSets.Add(set);
+        SelectedSet = set;
+        Notify();
+        return set;
+    }
+
+    /// <summary>Drop a set. Its frames are not deleted — they fall back to the item's
+    /// unassigned row, because a set is a grouping over frames, not their owner.</summary>
+    public void RemoveSet(TileItem item, FrameSet set)
+    {
+        item.FrameSets.Remove(set);
+        if (ReferenceEquals(SelectedSet, set))
+        {
+            SelectedSet = null;
+        }
+        Notify();
+    }
+
+    /// <summary>Fill in anything a stored project may be missing — collections *and* strings.
+    /// A property initializer only runs in the constructor, so a project.json written before a
+    /// field existed — or one written while the app was hot-reloaded, which adds the field to
+    /// live objects without running the initializer — deserializes it as null and every reader
+    /// throws. The auto-save then persists that null, so it outlives the reload that caused it.
+    /// Normalising once on load beats null-guarding every use site; any new field on these
+    /// types belongs here the same day it is added.</summary>
+    private void NormaliseItems()
+    {
+        foreach (var item in Project.Items)
+        {
+            item.References ??= [];
+            item.FrameSets ??= [];
+            item.TileKeys ??= [];
+            item.Name ??= "";
+            item.Category ??= Categories.Uncategorized;
+            item.Description ??= "";
+            foreach (var set in item.FrameSets)
+            {
+                set.TileKeys ??= [];
+                set.Name ??= "";
+                set.Description ??= "";
+            }
+            foreach (var reference in item.References)
+            {
+                reference.Label ??= "";
+            }
+        }
+        foreach (var meta in Project.Meta.Values)
+        {
+            meta.Name ??= "";
+            meta.Label ??= "";
+            meta.Category ??= Categories.Uncategorized;
+        }
+    }
+
+    /// <summary>Frames of the item that no set has claimed, in item order.</summary>
+    public List<string> UnassignedFrames(TileItem item)
+    {
+        var claimed = item.FrameSets.SelectMany(a => a.TileKeys).ToHashSet();
+        return item.TileKeys.Where(k => !claimed.Contains(k)).ToList();
+    }
+
+    /// <summary>Move a frame into a set, removing it from whichever set held it — a frame
+    /// belongs to at most one, so this is one edit.</summary>
+    public void AssignFrame(TileItem item, string tileKey, FrameSet? target)
+    {
+        foreach (var existing in item.FrameSets)
+        {
+            existing.TileKeys.Remove(tileKey);
+        }
+        target?.TileKeys.Add(tileKey);
+        Notify();
+    }
+
+    /// <summary>Label shown under a frame: the frame's own Label, else the set name and
+    /// ordinal ("Walk 3"), which reads correctly for variants and joined panels as well.</summary>
+    public string FrameLabel(FrameSet set, string tileKey)
+    {
+        if (GetMeta(tileKey).Label is { Length: > 0 } label)
+        {
+            return label;
+        }
+        var ordinal = set.TileKeys.IndexOf(tileKey) + 1;
+        return set.Name is { Length: > 0 } ? $"{set.Name} {ordinal}" : ordinal.ToString();
+    }
+
+    /// <summary>Display name for a set's kind — also the title of the detail column.</summary>
+    public static string SetKindLabel(FrameSetKind kind) => kind switch
+    {
+        FrameSetKind.Variant => "Variant",
+        FrameSetKind.Join => "Join",
+        _ => "Action",
+    };
+
+    // ---- Item reference images ----
+
+    /// <summary>Add a reference image to an item. Files are per item and per index, so two
+    /// items never collide and replacing one does not disturb the others.</summary>
+    public async Task AddItemReferenceAsync(TileItem item, byte[] png)
+    {
+        if (!workspace.IsOpen || workspace.WritesBlocked)
+        {
+            SetStatus("Adding a reference image needs a writable workspace.", "Errors");
+            return;
+        }
+        var file = $"refs/item-{item.Id}-{Guid.NewGuid().ToString("N")[..6]}.png";
+        await workspace.WriteAsync(file, png);
+        item.References.Add(new ItemReference { File = file });
+        Notify();
+    }
+
+    public void RemoveItemReference(TileItem item, ItemReference reference)
+    {
+        item.References.Remove(reference);
+        _itemRefUrls.Remove(reference.File);
+        Notify();
+    }
+
+    /// <summary>Label shown under a reference: the author's, else its ordinal.</summary>
+    public string ReferenceLabel(TileItem item, ItemReference reference) =>
+        reference.Label is { Length: > 0 } label
+            ? label
+            : $"Reference {item.References.IndexOf(reference) + 1}";
+
+    private readonly Dictionary<string, string> _itemRefUrls = [];
+
+    /// <summary>Thumbnail data URL for an item reference image (async fill).</summary>
+    public string? ItemReferenceUrl(string file)
+    {
+        if (!workspace.IsOpen)
+        {
+            return null;
+        }
+        if (_itemRefUrls.TryGetValue(file, out var url))
+        {
+            return url;
+        }
+        _itemRefUrls[file] = "";
+        _ = FillItemRefUrlAsync(file);
+        return null;
+    }
+
+    private async Task FillItemRefUrlAsync(string file)
+    {
+        try
+        {
+            if (await workspace.ReadAsync(file) is { } png)
+            {
+                _itemRefUrls[file] = await codec.PreviewDataUrlAsync(png, 160);
+                Notify();
+            }
+        }
+        catch
+        {
+            // thumbnail only — generation reads the file directly
+        }
+    }
+
     /// <summary>Thumbnail data URL for the group's character reference (async fill).</summary>
     public string? CharacterRefUrl(TileGroup group)
     {
@@ -2910,11 +3089,7 @@ public sealed class StudioState(
     /// blank slate. Opening a different folder is done via Open workspace afterwards.</summary>
     public async Task CloseWorkspaceAsync()
     {
-        _autoSaveCts?.Cancel();
-        if (workspace.IsOpen && !workspace.WritesBlocked)
-        {
-            await SaveProjectToWorkspaceAsync();
-        }
+        await FlushAsync();
         var name = workspace.Name;
         workspace.Close();
         ResetSessionState();
@@ -2981,6 +3156,7 @@ public sealed class StudioState(
         if (projectJson is not null)
         {
             Project = JsonSerializer.Deserialize<Project>(projectJson, JsonOptions) ?? new Project();
+            NormaliseItems();
             ActiveGroup = Project.Groups.FirstOrDefault();
             RestoreJobHistory();
         }
@@ -3049,7 +3225,7 @@ public sealed class StudioState(
         _autoSaveCts?.Cancel();
         var cts = new CancellationTokenSource();
         _autoSaveCts = cts;
-        _ = Task.Run(async () =>
+        _autoSaveTask = Task.Run(async () =>
         {
             try
             {
@@ -3060,6 +3236,29 @@ public sealed class StudioState(
             {
             }
         });
+    }
+
+    /// <summary>Settle the workspace: cancel the pending debounce, let any save already in
+    /// flight finish, then write once more. Anything that ends the session — the Update
+    /// button's reload above all — must await this, or the last 1.5 seconds of edits go with
+    /// it. Awaiting the in-flight task first also stops two writers racing on project.json.</summary>
+    public async Task FlushAsync()
+    {
+        _autoSaveCts?.Cancel();
+        if (_autoSaveTask is { } inFlight)
+        {
+            try
+            {
+                await inFlight;
+            }
+            catch (OperationCanceledException)
+            {
+            }
+        }
+        if (workspace.IsOpen && !workspace.WritesBlocked)
+        {
+            await SaveProjectToWorkspaceAsync();
+        }
     }
 
     public async Task SaveProjectToWorkspaceAsync()

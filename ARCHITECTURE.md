@@ -545,10 +545,29 @@ spelled-out commands, which differ per platform and go stale here.
 ## UI composition
 
 - **Shell** (`Home.razor`) — topbar (update pill, Preview toggle, Settings cog),
-  collapsible Items sidebar, optional Properties column, main pane, statusbar
+  up to three collapsible columns left of the main pane, statusbar
   (game chip, workspace split button, busy ring, Jobs button with status pills),
   and the drawer host (Game / Model API / Style / Generation / Application). The
   game chip shows the workspace's game and edition and opens the Game drawer.
+- **The three columns widen as you drill in**, each opening the next:
+  **Category** (the sidebar) → **Item** (`InspectorPane.razor`) → **Set**
+  (`SetPane.razor`). The Item column shows the item's identity — hero image,
+  name, category, animation toggle, description — then one horizontally
+  scrolling row of frames per set, so an item's whole structure is legible at a
+  glance without opening anything. The Set column is the detail view for one row:
+  name, kind, description, and a per-frame label. It is titled by the open set's
+  kind rather than carrying a fixed name.
+  - **References are the first row and behave as a fixed set**, deliberately.
+    They get the same row treatment and the same third-column view, minus the
+    fields that would be meaningless for them (name, kind, description) — a bag
+    of reference images does not depict anything. What they do get is ordering,
+    removal and a label each.
+  - **Description and References collapse behind `+ Description` / `+ Reference`**
+    when empty, so an item that uses neither shows neither. The flags are keyed
+    by item id, not booleans, or opening a second item would inherit the first
+    one's disclosure state.
+  - **Edit mode lives in the Set column**, not the Item column, because what it
+    edits is frames: it reveals the drag handles and the per-frame ×.
 - **Job card** (`JobCard.razor`) — one job, drawn one way. Both the jobs list
   (`JobsPanel`) and the bottom-right toasts (`JobToasts`) render this component,
   so a job looks identical floating above the Jobs button and settled in the list.

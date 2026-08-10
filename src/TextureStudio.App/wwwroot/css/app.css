@@ -214,6 +214,14 @@ body { background: var(--bg); color: var(--ink-body);
     z-index: 45; }
 /* Controls have to opt back out, or the drag region swallows the click. */
 :root.wco .topbar button, :root.wco .topbar .seg { -webkit-app-region: no-drag; }
+
+/* The overlay strips at either end of the title bar are painted by the browser in the dark
+   <meta name="theme-color"> from index.html, which a page cannot read back, so the bar has to
+   name the same value or the strips show as blocks at either end. Change both together.
+   Placed after :root.wco .topbar deliberately: equal specificity, so source order decides. */
+@media (prefers-color-scheme: dark) {
+    .topbar, :root.wco .topbar { background: #262a31; }
+}
 /* The workspace's game, in the status bar beside the workspace it belongs to — click to open
    the Game drawer. Height matches .statusbar button so it sits on the same baseline. */
 .game-chip { display: inline-flex; gap: 9px; align-items: center; height: 28px; padding: 0 8px;
@@ -621,10 +629,15 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink);
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* The run number, in the same squircle chip the rest of the app uses for counts. */
+/* The count chip, shared by job cards, tabs and set rows. --job-ink is only defined on the
+   status-coloured surfaces, and an unresolved var makes the whole color-mix invalid — which
+   is why set rows showed a bare number rather than a filled squircle. The fallback keeps the
+   status tint where there is one and gives everything else a neutral chip. */
 .job-num { flex: none; display: inline-flex; align-items: center; justify-content: center;
     min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
     corner-shape: superellipse(1.6); font: 500 12px/1 var(--font);
-    background: color-mix(in srgb, var(--job-ink) 30%, transparent); color: var(--ink); }
+    background: color-mix(in srgb, var(--job-ink, var(--dim)) 30%, transparent);
+    color: var(--ink); }
 .job-action { justify-self: end; align-self: center; }
 .job:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent); }
 
@@ -853,13 +866,17 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .item-cell .item-name.placeholder { color: var(--dim); font-style: italic; }
 .badge.frames { right: 2px; bottom: 20px; color: var(--overlay-text); }
 .item-props { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
-.item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
+/* Field labels take the Heading3 role, the same as the settings drawers. Without this they
+   fell through to Body and read as descriptions — which is why Animation, added later with
+   the role applied, looked like a different kind of label to Name and Category. */
+.item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+    font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
 .item-props label.toggle { flex-direction: row; align-items: center; }
 .frame-list { display: flex; flex-direction: column; gap: 4px; }
 .frame-row { display: flex; gap: 6px; align-items: flex-start; }
 .frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: 3px; flex: none; }
 .frame-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; }
-.frame-purpose { width: 100%; }
+.frame-label { width: 100%; }
 .frame-role { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
 .frame-role .role-source { flex: 1; }
 .frame-role .frame-alias { flex-basis: 100%; }
@@ -945,6 +962,63 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     corner-shape: superellipse(1.6); box-shadow: 0 12px 40px #0004; }
 .loading-card > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 .loading-card > .hint { font-variant-numeric: tabular-nums; }
+
+/* ---- Item: frame sets as rows ---- */
+/* One row per set, each strip scrolling on its own axis so a long cycle never pushes the
+   other sets out of view. The row is the unit; the strip is what overflows. */
+.set-rows { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; min-width: 0; }
+.set-row { display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border: 1.5px solid transparent; border-radius: 12px; corner-shape: superellipse(1.6);
+    background: color-mix(in srgb, var(--edge) 40%, var(--panel)); min-width: 0; }
+.set-row.active { border-color: var(--cta); }
+.set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* The set button is a toggle like Preview in the top bar: no fill at rest, filled on hover,
+   and held filled while its detail column is open. Only the type is overridden here — the
+   three states come from the base button rule, so it cannot drift from the others. */
+.set-name { font: 500 var(--h3-size)/1.3 var(--font); }
+/* The spare row's heading is a label, not a control, so it stays plain. */
+.set-name-static { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px;
+    font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink-body); }
+.frame-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden;
+    padding-bottom: 4px; scrollbar-width: thin; }
+.frame-cell { position: relative; flex: none; display: flex; flex-direction: column;
+    align-items: center; gap: 3px; }
+.frame-cell img { image-rendering: pixelated; border-radius: 8px;
+    corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; }
+.frame-cell-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-size: 12px; color: var(--ink-body); }
+.frame-cell-add { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px;
+    padding: 0; background: var(--panel); }
+/* A Join set is drawn the way it reads: cells butted with no gap, and only the outer
+   corners rounded, so the strip looks like the single image it represents. */
+.frame-strip.joined { gap: 0; }
+.frame-strip.joined .frame-cell img { border-radius: 0; }
+.frame-strip.joined .frame-cell:first-child img { border-radius: 8px 0 0 8px; }
+.frame-strip.joined .frame-cell:last-child img { border-radius: 0 8px 8px 0; }
+.joined-chip { padding: 0 8px; height: 20px; display: inline-flex; align-items: center;
+    border-radius: 999px; corner-shape: superellipse(1.6); font-size: 12px;
+    color: var(--ink-body); background: color-mix(in srgb, var(--edge) 70%, var(--panel)); }
+.spare-row { background: none; border-style: dashed; border-color: var(--edge); }
+.set-row-add { display: flex; }
+
+/* ---- Item: reference images ---- */
+/* The add tile sits in the reference row's strip, sized like the frames beside it. */
+.item-ref-add { width: 56px; height: 56px; padding: 0; flex: none; justify-content: center;
+    border: 1px dashed var(--edge); border-radius: 8px; corner-shape: superellipse(1.6); }
+.ref-placeholder { display: inline-block; border-radius: 8px;
+    corner-shape: superellipse(1.6); background: var(--panel2); }
+.frame-cell .item-ref-add { align-self: center; }
+/* Label left, control right — the same row shape the settings drawers use. */
+.field-row { display: flex; align-items: center; justify-content: space-between; gap: 9px;
+    min-height: 28px; }
+.field-row .row-label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
+
+/* ---- Set detail column ---- */
+.set-pane { display: flex; flex-direction: column; gap: 10px; }
+.set-frames { display: flex; flex-direction: column; gap: 8px; }
+.set-frame-row { display: flex; align-items: center; gap: 9px; min-width: 0; }
+.set-frame-row .frame-label { flex: 1; min-width: 0; }
+.set-pane-foot { margin-top: auto; padding-top: 10px; }
 /* Headings breathe against the card above them, and the drawer's own gap handles the rest. */
 .drawer-body > .wide:has(> .ref-heading) { margin-top: 34px; }
 .drawer-body > .wide:has(> .ref-heading):first-child { margin-top: 0; }
@@ -1038,6 +1112,19 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .item-head .item-hero { margin-bottom: 0; align-self: stretch; }
 .item-head-fields { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
 .item-head-fields .item-props { margin-bottom: 0; }
+/* Full pane width in both layouts — it is the one field that wants the room. */
+.item-description { display: flex; flex-direction: column; align-items: stretch; gap: 2px;
+    margin-bottom: 10px; }
+.item-description textarea { width: 100%; }
+.item-description .field-head { display: flex; align-items: center; justify-content: space-between;
+    gap: 9px; min-height: 28px; }
+.item-description .field-head .row-label { font: 500 var(--h3-size)/1.35 var(--font);
+    color: var(--ink); }
+/* Collapsed fields sit under Animation, side by side when the column is wide enough and
+   wrapping to their own lines when it is not — they are short affordances, so a row of them
+   costs nothing horizontally and a stack costs a line each. */
+.collapsed-fields { display: flex; flex-wrap: wrap; align-items: center;
+    justify-content: flex-start; gap: 4px 8px; }
 @container (min-width: 430px) {
     .item-head { flex-direction: row; align-items: flex-start; }
     .item-head .item-hero { flex: none; align-self: flex-start; }
@@ -1258,3 +1345,6 @@ fluent-progress-ring { flex: none; }
 .run-cell img { width: 100%; height: 100%; object-fit: contain;
     image-rendering: pixelated; display: block; }
 .run-cell.drop-target { box-shadow: inset 3px 0 0 0 var(--accent); }
+
+
+

@@ -41,15 +41,34 @@ public enum PairRole
 public sealed class TileMeta
 {
     public string Name { get; set; } = "";
-    public string Purpose { get; set; } = "";
+    /// <summary>What this frame is, in one phrase — "contact", "wind-up", "mossy". Shown as
+    /// the frame's label wherever it appears, and sent to the model as its description.
+    /// Was "Purpose" before frames could be grouped into sets, when it read as a justification
+    /// for the tile rather than a name for it.</summary>
+    public string Label { get; set; } = "";
+
+    /// <summary>Legacy name for <see cref="Label"/>. Set-only, so it is read from an older
+    /// project.json and never written back — one load migrates the workspace.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonPropertyName("Purpose")]
+    public string LegacyPurpose
+    {
+        set
+        {
+            if (Label.Length == 0 && value is { Length: > 0 })
+            {
+                Label = value;
+            }
+        }
+    }
     public string Category { get; set; } = Categories.Uncategorized;
     public PairRole Role { get; set; } = PairRole.Unclassified;
     /// <summary>For DerivedDark/AlternateDark: key of the light tile whose (redrawn) art is
     /// darkened to produce this tile. Defaults to the even sibling for odd wall chunks.</summary>
     public string? LightSourceKey { get; set; }
-    /// <summary>Optional stand-in for Purpose in generation prompts only — reword content
+    /// <summary>Optional stand-in for Label in generation prompts only — reword content
     /// that trips image-safety filters (gore, bodily fluids) without touching the curated
-    /// metadata. Empty/null means the real Purpose (or its placeholder) is sent.</summary>
+    /// metadata. Empty/null means the real Label (or its placeholder) is sent.</summary>
     public string? GenerationAlias { get; set; }
     /// <summary>Id of this tile's active redraw version (see Project.TileVersions).</summary>
     public string? ActiveVersionId { get; set; }
@@ -89,22 +108,105 @@ public sealed class GroupRevisionInfo
     public List<string> TileKeys { get; set; } = [];
 }
 
+/// <summary>What a frame set means. The kind is semantic — it says what the frames *are*
+/// to each other, which is what later prompt assembly needs to know. It says nothing about
+/// how they are laid out for generation.</summary>
+public enum FrameSetKind
+{
+    /// <summary>A motion or state sequence: Walk, Attack, Die.</summary>
+    Action,
+    /// <summary>Alternative art for the item rather than a moment in a sequence. Says nothing
+    /// about how many frames a set holds: a "Crate" item may carry a Plain, a Mossy and a
+    /// Broken set of one frame each, or one set holding all three. Both are the same
+    /// statement — these frames are alternatives, not steps.</summary>
+    Variant,
+    /// <summary>Panels that butt together into one continuous image — a three-panel mural,
+    /// a banner split across tiles.</summary>
+    Join,
+}
+
+/// <summary>A named set of an item's frames, plus what that set means
+/// (<see cref="FrameSetKind"/>). Frames belong to at most one set; anything unassigned shows
+/// in the item's spare row.
+///
+/// Not to be confused with <see cref="TileGroup"/>, which is a *sheet* group: a batch of
+/// tiles arranged onto one generated image. This is a statement about the art itself and
+/// survives however — or whether — its frames are ever batched for generation. In particular
+/// <see cref="FrameSetKind.Join"/> is independent of
+/// <see cref="TileGroup.SeamlessRuns"/>.</summary>
+public sealed class FrameSet
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
+    public string Name { get; set; } = "";
+    public FrameSetKind Kind { get; set; } = FrameSetKind.Action;
+    /// <summary>Author's description of what the set depicts — the motion it performs, what
+    /// distinguishes its variants, or what the joined panels show. For prompt assembly.</summary>
+    public string Description { get; set; } = "";
+    /// <summary>The set's frames, in author order — tile keys, like every other frame list
+    /// in the model. A tile belongs to at most one set, so membership needs no object of its
+    /// own: the key IS the placement, and everything else about the tile lives in
+    /// <see cref="TileMeta"/> keyed by the same string.</summary>
+    public List<string> TileKeys { get; set; } = [];
+}
+
+/// <summary>One reference image on an item: the file, and what the author calls it. The label
+/// earns the type here — a reference has no tile behind it, so unlike a frame there is nowhere
+/// else for its name to live.
+///
+/// <see cref="File"/> is always workspace-relative (<c>refs/item-&lt;id&gt;-&lt;n&gt;.png</c>).
+/// A picked image is copied into the workspace on attach and never referenced where the user
+/// found it: the workspace is the unit that moves between machines, and a path into someone's
+/// Downloads folder is a broken image on the next one.</summary>
+public sealed class ItemReference
+{
+    public required string File { get; set; }
+    public string Label { get; set; } = "";
+}
+
 /// <summary>The middle layer of the Category → Item → Frame model: a named thing whose
-/// tiles are its frames (animation frames, rotations, or state variants). Name and Category
-/// live here; per-frame Purpose/Role stay in TileMeta.</summary>
+/// tiles are its frames (animation frames, rotations, or state variants). Name, Category and
+/// Description live here; per-frame Label/Role stay in TileMeta.</summary>
 public sealed class TileItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
     /// <summary>Empty means "show the engine name as a grey placeholder".</summary>
     public string Name { get; set; } = "";
     public string Category { get; set; } = Categories.Uncategorized;
+    /// <summary>Author's description of the item as a whole.</summary>
+    public string Description { get; set; } = "";
     /// <summary>Frames form an animation — the item's grid tile cycles through them.</summary>
     public bool IsAnimation { get; set; }
     /// <summary>Optional stand-in for Name in generation prompts only — reword content that
     /// trips image-safety filters without touching the curated metadata.</summary>
     public string? GenerationAlias { get; set; }
-    /// <summary>Ordered frame tile keys.</summary>
+    /// <summary>Ordered frame tile keys — every frame of the item, action or not. Actions
+    /// index into this rather than owning it, so an item's frame set stays one list.</summary>
     public List<string> TileKeys { get; set; } = [];
+    /// <summary>Named sets over this item's frames — actions, variants, joined panels.
+    /// Empty is normal: an item with none shows all its frames in a single unnamed row.</summary>
+    public List<FrameSet> FrameSets { get; set; } = [];
+    /// <summary>Reference images for this item — anything showing what the subject looks like,
+    /// attached to its generations. Replaces the group-level single character reference; the
+    /// pipeline still reads the old field until that migration.
+    ///
+    /// Unlike a frame set's tile keys these carry their own label: a reference is a file, not
+    /// a tile, so there is no TileMeta to hang a name on.</summary>
+    public List<ItemReference> References { get; set; } = [];
+
+    /// <summary>Legacy plain-path list, from before references could be labelled. Set-only,
+    /// so one load migrates it and the next save drops it.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonPropertyName("ReferenceFiles")]
+    public List<string> LegacyReferenceFiles
+    {
+        set
+        {
+            if (References.Count == 0 && value is { Count: > 0 })
+            {
+                References = value.Select(f => new ItemReference { File = f }).ToList();
+            }
+        }
+    }
 }
 
 public sealed class TileGroup

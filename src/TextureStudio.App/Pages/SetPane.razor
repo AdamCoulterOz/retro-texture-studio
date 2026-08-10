@@ -1,0 +1,214 @@
+@implements IDisposable
+@inject StudioState State
+
+@* Third column: one frame set of the selected item in detail — what it is called, what kind
+   of set it is, what it depicts, and what each frame is called within it. The kind is
+   semantic (what the frames are to each other), never a layout instruction. *@
+<div class="pane set-pane">
+    @if (State.SelectedItem is { } refItem && State.ReferencesSelected)
+    {
+        @* References get the frame list and nothing else: no name, kind or description,
+           because a bag of reference images is not a thing that depicts something. *@
+        <div class="set-frames">
+            @if (refItem.References.Count == 0)
+            {
+                <p class="hint">No reference images yet. Use ＋ in the item column to attach
+                    one.</p>
+            }
+            @foreach (var (reference, index) in refItem.References.Select((r, i) => (r, i)))
+            {
+                var refRef = reference;
+                var refDrop = index;
+                <div class="set-frame-row @(_dropIndex == refDrop && _dragRef is not null ? "drop-indicator" : "")"
+                     @ondragover:preventDefault @ondragover="() => _dropIndex = refDrop"
+                     @ondrop="() => DropReference(refItem, refDrop)">
+                    @if (State.FrameEditMode)
+                    {
+                        <span class="drag-handle" title="drag to reorder" draggable="true"
+                              @ondragstart="() => _dragRef = refRef"
+                              @ondragend="ResetDrag">☰</span>
+                    }
+                    @if (State.ItemReferenceUrl(refRef.File) is { Length: > 0 } refUrl)
+                    {
+                        <img class="frame-thumb" src="@refUrl" alt="reference"
+                             style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px" />
+                    }
+                    <input class="frame-label" value="@refRef.Label"
+                           placeholder="@State.ReferenceLabel(refItem, refRef)"
+                           @onchange="e => { refRef.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                    @if (State.FrameEditMode)
+                    {
+                        <button class="icon-btn" title="remove this reference"
+                                @onclick="() => State.RemoveItemReference(refItem, refRef)"><IconDismiss /></button>
+                    }
+                </div>
+            }
+            @if (State.FrameEditMode && refItem.References.Count > 0)
+            {
+                <div class="frame-drop-tail @(_dropIndex == refItem.References.Count && _dragRef is not null ? "drop-indicator" : "")"
+                     @ondragover:preventDefault @ondragover="() => _dropIndex = refItem.References.Count"
+                     @ondrop="() => DropReference(refItem, refItem.References.Count)">drop here to move to end</div>
+            }
+        </div>
+    }
+    else if (State.SelectedItem is not { } item || State.SelectedSet is not { } frameSet ||
+             !item.FrameSets.Contains(frameSet))
+    {
+        <p class="hint">Select a set in the item to name it, say what kind it is, and label
+            its frames.</p>
+    }
+    else
+    {
+        <div class="item-props">
+            <label>Name
+                <input value="@frameSet.Name" placeholder="Walk, Mossy, Mural…"
+                       @onchange="e => { frameSet.Name = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+            </label>
+            <label>Kind
+                <select value="@frameSet.Kind.ToString()"
+                        @onchange="e => SetKind(frameSet, (string?)e.Value)">
+                    <option value="@nameof(FrameSetKind.Action)">Action — a motion or state sequence</option>
+                    <option value="@nameof(FrameSetKind.Variant)">Variant — alternative art, not a step in a motion</option>
+                    <option value="@nameof(FrameSetKind.Join)">Join — panels of one continuous image</option>
+                </select>
+            </label>
+            <label>Description
+                @* value=, not child content. A textarea's .value follows its text content only
+                   until the element is "dirty" — the moment the user types, the browser stops
+                   tracking it. Blazor reuses the same element when the open set changes, so
+                   after editing one description the next set's text landed in the text node
+                   and the box kept showing the old one. Blazor special-cases `value` on
+                   textarea and assigns the DOM property, which is honoured either way. *@
+                <textarea rows="3" placeholder="@KindPlaceholder(frameSet.Kind)"
+                          value="@frameSet.Description"
+                          @onchange="e => { frameSet.Description = (string?)e.Value ?? string.Empty; State.Notify(); }"></textarea>
+            </label>
+        </div>
+
+        <div class="set-frames">
+            @if (frameSet.TileKeys is not { Count: > 0 })
+            {
+                <p class="hint">No frames yet. Use a frame's ⊕ in the item column to move it
+                    into this set.</p>
+            }
+            @* Edit mode adds the handle and the ×; at rest the row is just the frame and its
+               label, so the common case stays uncluttered. *@
+            @foreach (var (frameKey, index) in frameSet.TileKeys.Select((k, i) => (k, i)))
+            {
+                var frameRefKey = frameKey;
+                var dropIndex = index;
+                <div class="set-frame-row @(_dropIndex == dropIndex && _dragKey is not null ? "drop-indicator" : "")"
+                     @ondragover:preventDefault @ondragover="() => _dropIndex = dropIndex"
+                     @ondrop="() => DropFrame(frameSet, dropIndex)">
+                    @if (State.FrameEditMode)
+                    {
+                        <span class="drag-handle" title="drag to reorder" draggable="true"
+                              @ondragstart="() => _dragKey = frameRefKey"
+                              @ondragend="ResetDrag">☰</span>
+                    }
+                    <img class="frame-thumb" src="@State.GetUrl(frameRefKey)" alt="@frameRefKey"
+                         style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                         title="@frameRefKey" />
+                    @* The frame's own label — the field that used to be called Purpose.
+                       Editing it here is the same edit as editing it on the frame itself. *@
+                    <input class="frame-label" value="@State.GetMeta(frameRefKey).Label"
+                           placeholder="@State.FrameLabelPlaceholder(frameRefKey)"
+                           @onchange="e => { State.GetMeta(frameRefKey).Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                    @if (State.FrameEditMode)
+                    {
+                        <button class="icon-btn" title="remove from this set"
+                                @onclick="() => State.AssignFrame(item, frameRefKey, null)"><IconDismiss /></button>
+                    }
+                </div>
+            }
+            @if (State.FrameEditMode && frameSet.TileKeys.Count > 0)
+            {
+                <div class="frame-drop-tail @(_dropIndex == frameSet.TileKeys.Count && _dragKey is not null ? "drop-indicator" : "")"
+                     @ondragover:preventDefault @ondragover="() => _dropIndex = frameSet.TileKeys.Count"
+                     @ondrop="() => DropFrame(frameSet, frameSet.TileKeys.Count)">drop here to move to end</div>
+            }
+        </div>
+
+        <div class="set-pane-foot">
+            <button class="danger-btn" title="delete this set; its frames return to the item"
+                    @onclick="() => State.RemoveSet(item, frameSet)">Delete set</button>
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => State.OnChange += StateHasChanged;
+
+    public void Dispose() => State.OnChange -= StateHasChanged;
+
+    private string? _dragKey;
+    private int _dropIndex = -1;
+    private ItemReference? _dragRef;
+
+    /// <summary>Reorder references. Same remove-then-insert as frames, including the
+    /// decrement when moving down the list.</summary>
+    private void DropReference(TileItem item, int index)
+    {
+        if (_dragRef is not { } reference)
+        {
+            return;
+        }
+        var from = item.References.IndexOf(reference);
+        if (from >= 0)
+        {
+            item.References.RemoveAt(from);
+            if (from < index)
+            {
+                index--;
+            }
+        }
+        item.References.Insert(Math.Clamp(index, 0, item.References.Count), reference);
+        ResetDrag();
+        State.Notify();
+    }
+
+    /// <summary>Reorder within the set. The key is removed before the insert, so the target
+    /// index is taken against the list the user is actually looking at.</summary>
+    private void DropFrame(FrameSet frameSet, int index)
+    {
+        if (_dragKey is not { } key)
+        {
+            return;
+        }
+        var from = frameSet.TileKeys.IndexOf(key);
+        if (from >= 0)
+        {
+            frameSet.TileKeys.RemoveAt(from);
+            if (from < index)
+            {
+                index--;
+            }
+        }
+        frameSet.TileKeys.Insert(Math.Clamp(index, 0, frameSet.TileKeys.Count), key);
+        ResetDrag();
+        State.Notify();
+    }
+
+    private void ResetDrag()
+    {
+        _dragKey = null;
+        _dragRef = null;
+        _dropIndex = -1;
+    }
+
+    private void SetKind(FrameSet frameSet, string? value)
+    {
+        if (Enum.TryParse<FrameSetKind>(value, out var kind))
+        {
+            frameSet.Kind = kind;
+            State.Notify();
+        }
+    }
+
+    private static string KindPlaceholder(FrameSetKind kind) => kind switch
+    {
+        FrameSetKind.Variant => "what sets this apart from the item's other art",
+        FrameSetKind.Join => "what the assembled image shows",
+        _ => "what the motion depicts",
+    };
+}

@@ -29,9 +29,11 @@
          CoreWebView2WindowControlsOverlay.BackgroundColor and UWP caption buttons, but those
          are native embedding APIs a PWA cannot reach. Do not try it again.
 
-         Must match .wco .topbar's background (--panel2), not --panel: in overlay mode the bar
-         is deliberately a shade off the content so the boundary reads without a hairline, and
-         the strips have to be the same shade or they show as blocks at either end. -->
+         Must match .topbar's background, not --panel: in overlay mode the bar is deliberately
+         a shade off the content so the boundary reads without a hairline, and the strips have
+         to be the same shade or they show as blocks at either end. The dark value is written
+         literally in app.css (search 262a31) rather than tracking --panel2, because --panel2
+         is the section fill and the two are no longer the same colour. Change both together. -->
     <meta name="theme-color" content="#e9ebef" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#262a31" media="(prefers-color-scheme: dark)" />
     <meta name="apple-mobile-web-app-capable" content="yes" />

@@ -462,3 +462,70 @@ It was not the detection code — that was wired correctly all along.
   alongside watch re-fingerprints the framework assets underneath the live server
   and the app stops booting. Separately, the Update button now refills the HTTP
   cache before reloading, because a plain reload re-serves stale CSS and JS.
+
+## 2026-08-10: Give an Item Semantic Structure (Model Enrichment, Step 1)
+
+Items were a flat, ordered bag of frames. Everything about *what the frames are
+to each other* lived either in the group/sheet layer, which is a packing concern,
+or in a single per-frame `Purpose` string. This step gives the item real
+structure. **The generation pipeline deliberately does not read any of it yet** —
+it still works from groups and `CharacterRefFile`. This is the model and the UI
+only, so the shape can be lived with before anything depends on it.
+
+- **`FrameSet` groups frames inside an item**, with a kind that says what they are
+  to each other: `Action` (a motion or state sequence), `Variant` (alternative
+  art, not a step in a motion), `Join` (panels of one continuous image). Naming
+  took a few passes: "Action" was too narrow once variants appeared, "Group" was
+  accurate but collides with `TileGroup` and is generic besides.
+- **Kind is per frame set, never per item.** An item is a thing — a crate; it is
+  not "a variant". The same crate can own a walk cycle and three mossy variants
+  at once, so hanging a kind off the item would force a false choice and lose
+  the distinction between the two rows.
+- **Sets are semantic and independent of layout.** A `Join` says three frames
+  form one picture. It does not say they will be packed butted together; that
+  stays `SeamlessRuns`, which is about sheets.
+- **A frame belongs to at most one set**, so membership is just the key's
+  presence in one `TileKeys` list. An earlier `SetFrame` join type was deleted
+  once that held — two places recording one fact is two places to disagree.
+- **`TileMeta.Purpose` became `TileMeta.Label`.** It was already the frame's
+  name in practice; "Purpose" invited prose about intent, and the field is
+  edited on the frame and in the set row as one value.
+- **Reference images moved to the item and became plural.** They are ordered and
+  individually labelled, and they behave as a fixed first set — same row, same
+  detail column, minus name/kind/description. `ItemReference.File` is always
+  workspace-relative: **references are imported into the workspace on attach,
+  never linked to a path elsewhere on disk**, so a workspace stays portable and
+  cannot rot when a folder moves.
+- **`NormaliseItems` exists because hot reload poisons data.** Adding a field to
+  a live object skips its initialiser, so it arrives `null` — and the auto-save
+  then persists that null into `project.json`, where it outlives the session and
+  crashes the next load. Every new field on the item model needs a line there.
+
+## 2026-08-10: Make the Dev Loop Actually Deliver CSS
+
+A session's worth of CSS edits never reached the running app, and nothing
+reported an error. Razor deltas arrive over watch's websocket, so markup kept
+updating and the loop looked healthy while every static asset — `app.css` and
+`interop.js` alike — came from a cache in the installed app's profile, keyed by
+exact URL.
+
+- **The diagnostic that separates it from every other cause**: a `fetch` with a
+  cache-busting query returns the new bytes while the `<link>` on the bare path
+  returns old ones. Same file, same server, two answers.
+- **The trap is that it hides its own fix.** The live-reload watcher added to
+  `interop.js` could not run, because `interop.js` was itself being served from
+  the cache it was written to defeat.
+- **CSS now hot-swaps without a reload** — the watcher polls a cache-busted URL,
+  hashes the body, and replaces the `<link>` on change. Reloading a Blazor app to
+  see a colour costs the open workspace, the selection and the scroll position;
+  now it costs nothing.
+- **Two override bugs, one lesson.** A `.topbar` test rule was invisible in the
+  installed window because `:root.wco .topbar` outranks it; naming the WCO
+  selector fixed the specificity but the rule still lost, because it sat above
+  the original and equal specificity is decided by source order. Both looked
+  exactly like "the CSS is not being delivered", during a genuine delivery
+  outage.
+- **The title bar and `theme-color` are one setting in two files.** The browser
+  paints the overlay strips in the theme colour and a page cannot read it back,
+  so the bar names the same literal. They had drifted when the palette went
+  neutral.

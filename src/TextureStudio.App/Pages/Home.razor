@@ -16,7 +16,7 @@
     {
         <span class="update-offer">
             <button class="update-btn" title="reload into the newly published version"
-                    @onclick="Updates.ApplyAsync">Update</button>
+                    @onclick="ApplyUpdateAsync">Update</button>
             <button class="update-dismiss nested-close" title="keep running this version"
                     @onclick="Updates.Dismiss"><IconDismiss /></button>
         </span>
@@ -585,7 +585,7 @@
     {
         <div class="sidebar-strip" title="expand the Items sidebar" @onclick="ToggleSidebar">
             <span class="chevron"><IconChevron Dir="right" /></span>
-            <span class="strip-label">Items</span>
+            <span class="strip-label">Category</span>
         </div>
     }
     else
@@ -595,7 +595,7 @@
                 <h5>
                     <span class="collapse-ctl" title="collapse the sidebar"
                           @onclick="ToggleSidebar"><span class="chevron"><IconChevron Dir="down" /></span></span>
-                    Items
+                    Category
                     <span class="size-controls" @onclick:stopPropagation>
                         @* Auto-pair temporarily removed at the user's request. PairableSelectedCount()
                            and State.AutoPairTiles are left in place to restore it. *@
@@ -640,14 +640,8 @@
     {
         <div class="side-section props-column" style="width:@(_propsWidth)px">
             <h5>
-                Properties
+                Item
                 <span class="size-controls" @onclick:stopPropagation>
-                    <button class="@(State.FrameEditMode ? "active" : "")"
-                            title="@(State.FrameEditMode ? "finish editing frames" : "reorder or remove frames")"
-                            disabled="@(State.SelectedItem is null)"
-                            @onclick="() => { State.FrameEditMode = !State.FrameEditMode; State.Notify(); }">
-                        @(State.FrameEditMode ? "Done" : "Edit")
-                    </button>
                     <div class="seg zoom-seg">
                         <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(1, -1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 8C3 7.72386 3.22386 7.5 3.5 7.5H12.5C12.7761 7.5 13 7.72386 13 8C13 8.27614 12.7761 8.5 12.5 8.5H3.5C3.22386 8.5 3 8.27614 3 8Z" fill="currentColor"/></svg></button>
                         <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(1, 1)"><IconAdd /></button>
@@ -658,6 +652,31 @@
             <InspectorPane />
         </div>
         <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Props, e)"></div>
+    }
+    @* Opens only with a set selected — a third column with nothing in it would just be
+       taking width from the grid. Its title is the set's kind, so the column says what it
+       is looking at rather than carrying a generic word. *@
+    @if (PropsVisible && State.SelectedItem is not null &&
+         (State.SelectedSet is not null || State.ReferencesSelected))
+    {
+        <div class="side-section set-column" style="width:@(_setWidth)px">
+            <h5>
+                @(State.ReferencesSelected
+                    ? "References"
+                    : StudioState.SetKindLabel(State.SelectedSet!.Kind))
+                <span class="size-controls" @onclick:stopPropagation>
+                    <button class="@(State.FrameEditMode ? "active" : "")"
+                            title="@(State.FrameEditMode ? "finish editing frames" : "reorder or remove frames")"
+                            @onclick="() => { State.FrameEditMode = !State.FrameEditMode; State.Notify(); }">
+                        @(State.FrameEditMode ? "Done" : "Edit")
+                    </button>
+                    <button class="close-btn" title="close this column"
+                            @onclick="() => { if (State.ReferencesSelected) State.SelectReferences(); else State.SelectSet(null); }"><IconDismiss /></button>
+                </span>
+            </h5>
+            <SetPane />
+        </div>
+        <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Set, e)"></div>
     }
     <div class="main-pane">
         <GroupPane />
@@ -1113,10 +1132,11 @@
 
     // ---- Resizable layout (persisted in localStorage) ----
 
-    private enum SplitterKind { None, Sidebar, Props }
+    private enum SplitterKind { None, Sidebar, Props, Set }
 
     private int _sidebarWidth = 360;
     private int _propsWidth = 340;
+    private int _setWidth = 300;
     private readonly bool[] _collapsed = new bool[2];
     private bool _jobsOpen;
     private SplitterKind _dragKind;
@@ -1128,7 +1148,12 @@
     {
         _dragKind = kind;
         _dragOrigin = (e.ClientX, e.ClientY);
-        _dragStartValue = kind == SplitterKind.Sidebar ? _sidebarWidth : _propsWidth;
+        _dragStartValue = kind switch
+        {
+            SplitterKind.Sidebar => _sidebarWidth,
+            SplitterKind.Set => _setWidth,
+            _ => _propsWidth,
+        };
     }
 
     private void OnSplitterMove(PointerEventArgs e)
@@ -1141,6 +1166,9 @@
             case SplitterKind.Props:
                 _propsWidth = Math.Clamp(_dragStartValue + (int)(e.ClientX - _dragOrigin.X), 240, 700);
                 break;
+            case SplitterKind.Set:
+                _setWidth = Math.Clamp(_dragStartValue + (int)(e.ClientX - _dragOrigin.X), 220, 600);
+                break;
         }
     }
 
@@ -1152,6 +1180,15 @@
         }
         _dragKind = SplitterKind.None;
         await PersistLayoutAsync();
+    }
+
+    /// <summary>Settle the workspace before handing over to the new service worker. The save
+    /// is debounced by 1.5s, and the reload does not wait for anything — so an edit made just
+    /// before clicking Update would otherwise never reach disk.</summary>
+    private async Task ApplyUpdateAsync()
+    {
+        await State.FlushAsync();
+        await Updates.ApplyAsync();
     }
 
     private async Task PersistLayoutAsync() =>
