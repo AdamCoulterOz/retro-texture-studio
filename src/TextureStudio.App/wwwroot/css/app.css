@@ -172,6 +172,25 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        saturated to read against the panel. */
     --block-1: #ff0000; --block-2: #005aff; --block-3: #00c800; --block-4: #ff8c00;
     --block-1-ink: #ff3b30; --block-2-ink: #2277ff; --block-3-ink: #24b53a; --block-4-ink: #f09000;
+    /* ---- Stacking ----
+       The whole ladder in one place. It used to be fourteen separate declarations with no
+       written order, which is how .lightbox-backdrop and the four popup menus ended up sharing
+       60 — at equal z-index the winner is decided by DOM order alone. Every existing
+       relationship is preserved; only the collision is broken, with the lightbox above the
+       menus, since it is the larger modal. Gaps are deliberate: they leave somewhere to insert.
+       Values below 40 stay as plain numbers — those are local stacking inside one pane
+       (a selected cell over its neighbours, a sticky header over its rows), not app layers. */
+    --z-drawer-back: 40; --z-drawer: 41; --z-titlebar: 45;
+    --z-menu-back: 50;   --z-menu: 51;
+    --z-overlay-back: 60; --z-overlay: 61;
+    --z-toast: 70; --z-blocking: 80; --z-gate-back: 90; --z-gate: 91;
+    /* ---- Elevation ----
+       Nine unrelated recipes became four, with alpha rising as the layer does — it did not
+       before, so the loading card sat above the lightbox in the stack while casting a lighter
+       shadow. The drawer keeps its own because it is the only one thrown sideways. */
+    --e-1: 0 2px 8px #0003;    --e-2: 0 6px 20px #0004;
+    --e-3: 0 10px 32px #0005;  --e-4: 0 16px 56px #0007;
+    --e-drawer: -6px 0 24px #0004;
     /* Mirrors, not sources. Each of these is baked as a literal somewhere a CSS variable
        cannot reach, so the token exists to make the pair findable rather than to feed it.
        Change the token and its twin in the same commit.
@@ -256,7 +275,7 @@ body { background: var(--bg); color: var(--ink-body);
     /* Above the drawer (41) and its backdrop (40), so a drawer slides *under* the bar rather
        than spilling its shadow across it. The bar is window chrome once the OS title bar is
        gone — it should stay put and stay undimmed while a panel comes and goes beneath it. */
-    z-index: 45; }
+    z-index: var(--z-titlebar); }
 /* Controls have to opt back out, or the drag region swallows the click. */
 :root.wco .topbar button, :root.wco .topbar .seg { -webkit-app-region: no-drag; }
 
@@ -435,7 +454,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: color-mix(in srgb, var(--job-ink) 14%, var(--panel)); }
 .main-tab.active { border-color: var(--job-ink); color: var(--ink);
     background: color-mix(in srgb, var(--job-ink) 24%, var(--panel));
-    box-shadow: 0 3px 12px #0003; }
+    box-shadow: var(--e-1); }
 .main-tab.active .tab-glyph { opacity: 1; }
 .main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; }
 .main-tab .tab-close { padding: 0; }
@@ -542,10 +561,10 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .cta-split .cta-arrow { padding: 0; width: 28px; justify-content: center;
     box-shadow: inset 1px 0 0 color-mix(in srgb, #000 18%, transparent); }
 /* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
-.cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
+.cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
     border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
-    overflow: hidden; padding: 6px; box-shadow: 0 8px 28px #0005; white-space: nowrap; }
+    overflow: hidden; padding: 6px; box-shadow: var(--e-3); white-space: nowrap; }
 .cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
     padding: 8px; border-radius: 8px; corner-shape: superellipse(1.6);
     cursor: pointer; font-size: 16px; color: var(--ink); }
@@ -663,7 +682,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .pill-failed { background: var(--st-failed); }
 .pill-cancelled { background: var(--st-cancelled); }
 /* No chrome of its own: the cards are the object, so they float straight on the page. */
-.jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: 60; width: 330px;
+.jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: var(--z-menu); width: 330px;
     max-height: 55vh; overflow-y: auto; padding: 0; background: none; border: none;
     box-shadow: none; }
 /* States come from the base button rule; this only pins the icon square. */
@@ -686,7 +705,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     border-radius: 12px; corner-shape: superellipse(1.6);
     --job-ink: var(--ink-body);
     background: color-mix(in srgb, var(--job-ink) 16%, var(--panel));
-    box-shadow: 0 4px 14px #0003; }
+    box-shadow: var(--e-2); }
 .job.active { border-color: var(--job-ink); }
 .job-icon { display: inline-flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; font-size: 20px; line-height: 1; color: var(--job-ink); }
@@ -730,14 +749,14 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .ref-add { width: 20px; padding: 0; line-height: 1; }
 .style-ref-thumb-wrap.clickable { cursor: pointer; }
 .settings-wrap { position: relative; }
-.menu-backdrop { position: fixed; inset: 0; z-index: 59; }
+.menu-backdrop { position: fixed; inset: 0; z-index: var(--z-menu-back); }
 /* Icon-and-label rows with a squircle highlight inset from the popup's own edge — the macOS
    app-picker look, not a flush-edge list. The popup keeps its own border/radius; each row's
    highlight is a second, smaller shape floating inside it. */
-.settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: 60;
+.settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
     border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
-    overflow: hidden; padding: 6px; box-shadow: 0 8px 28px #0005; }
+    overflow: hidden; padding: 6px; box-shadow: var(--e-3); }
 /* justify-content: flex-start overrides the base button rule's own :center — that rule centres
    a pill's text on itself, which is right there but wrong here: these rows stretch to the full
    width of the popup (flex column parent), and centering within that stretched width put each
@@ -748,9 +767,9 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .settings-menu button svg { flex: none; }
 .settings-menu button:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .new-group-wrap { position: relative; }
-.new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: 60;
+.new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px; box-shadow: 0 6px 20px #0004; }
+    border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px; box-shadow: var(--e-2); }
 .new-group-menu input { width: 190px; }
 /* Same outlined-pill language as .seg and select: one border/corner-shape around the whole
    group, the two halves inside borderless and unfilled until interacted with — not two
@@ -827,12 +846,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 
 /* Unsupported-browser gate. Above every other layer (toasts are the highest at 65) and
    pointer-blocking, because nothing behind it can actually be used. */
-.gate-backdrop { position: fixed; inset: 0; z-index: 200; background: var(--bg);
+.gate-backdrop { position: fixed; inset: 0; z-index: var(--z-gate-back); background: var(--bg);
     opacity: 0.82; backdrop-filter: saturate(0.25) blur(1.5px); }
-.gate { position: fixed; z-index: 201; top: 50%; left: 50%; translate: -50% -50%;
+.gate { position: fixed; z-index: var(--z-gate); top: 50%; left: 50%; translate: -50% -50%;
     width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
     background: var(--panel); color: var(--ink); border: 1px solid var(--edge);
-    border-radius: 10px; corner-shape: superellipse(1.6); padding: 22px 24px; box-shadow: 0 16px 56px #0007; }
+    border-radius: 10px; corner-shape: superellipse(1.6); padding: 22px 24px; box-shadow: var(--e-4); }
 .gate h2 { margin: 0 0 10px; font-size: 17px; }
 .gate p { margin: 0 0 12px; color: var(--ink-body); text-wrap: pretty; }
 .gate p strong { color: var(--ink); }
@@ -948,13 +967,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
 .side-section.collapsed { height: auto !important; min-height: 0; flex: none; }
 /* ---- Drawers + header size controls ---- */
-.drawer-backdrop { position: fixed; inset: 0; background: #0006; z-index: 40; }
+.drawer-backdrop { position: fixed; inset: 0; background: #0006; z-index: var(--z-drawer-back); }
 /* In overlay mode the title bar is the app's own chrome and the window's only drag handle, so
    a full-height panel swallows it — the window cannot be moved while a drawer is open, and the
    bar's controls disappear under a dimmed backdrop. Start both below the bar instead. */
 :root.wco .drawer, :root.wco .drawer-backdrop {
     top: env(titlebar-area-height, var(--titlebar-h, 0px)); }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge); z-index: 41; display: flex; flex-direction: column; box-shadow: -6px 0 24px #0004; overflow-y: auto; }
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge); z-index: var(--z-drawer); display: flex; flex-direction: column; box-shadow: var(--e-drawer); overflow-y: auto; }
 /* ---- Type roles ----
    H1 drawer titles, H2 the section headings inside them, H3 field labels, Body descriptions.
    Set on the elements that already carry those roles rather than on new classes. */
@@ -1015,12 +1034,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .progress-count { font-variant-numeric: tabular-nums; color: var(--ink-body); }
 /* Workspace load. Sits above the drawer layer so it covers whatever was open when a
    reconnect started, and blocks input for the same reason. */
-.loading-overlay { position: fixed; inset: 0; z-index: 70; display: flex;
+.loading-overlay { position: fixed; inset: 0; z-index: var(--z-blocking); display: flex;
     align-items: center; justify-content: center; background: var(--overlay); }
 .loading-card { display: flex; flex-direction: column; align-items: center; gap: 12px;
     min-width: 260px; max-width: 80vw; padding: 28px 32px; text-align: center;
     background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
-    corner-shape: superellipse(1.6); box-shadow: 0 12px 40px #0004; }
+    corner-shape: superellipse(1.6); box-shadow: var(--e-3); }
 .loading-card > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 .loading-card > .hint { font-variant-numeric: tabular-nums; }
 
@@ -1149,8 +1168,8 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: #e05252; }
 .frame-remove-confirm { color: #fff; background: var(--danger-hover-strong, #c74040); flex: none; }
-.lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: 60; }
-.lightbox { position: fixed; inset: 4vh 8vw; z-index: 61; background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: 0 12px 48px #0008; }
+.lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
+.lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .lightbox-image { flex: 1; min-height: 0; object-fit: contain; image-rendering: pixelated; width: 100%; }
 .lightbox.split .lightbox-body { display: flex; gap: 14px; flex: 1; min-height: 0; }
@@ -1250,7 +1269,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 
 /* Bottom-right job toasts, docked above the Jobs button; enter/exit animations move
    toward the button so cards read as flying in and out of it. */
-.job-toasts { position: fixed; right: 10px; bottom: 42px; z-index: 65; display: flex;
+.job-toasts { position: fixed; right: 10px; bottom: 42px; z-index: var(--z-toast); display: flex;
     flex-direction: column; gap: 8px; width: 330px; pointer-events: none; }
 /* A toast IS a job card — .job supplies the whole look. This adds only what makes it a
    toast: it floats, it animates in and out toward the Jobs button, and it takes pointer
@@ -1296,7 +1315,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .revset-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px;
     padding: 4px 6px; border-radius: 6px; }
 .revset-row.active { position: sticky; top: -10px; z-index: 6; background: var(--bg);
-    box-shadow: 0 2px 8px #0003; }
+    box-shadow: var(--e-1); }
 .revset-row:not(.active) { opacity: 0.55; cursor: pointer; }
 .revset-box { width: 26px; height: 26px; flex: none; display: inline-flex;
     align-items: center; justify-content: center; border-radius: 5px; color: #fff;
