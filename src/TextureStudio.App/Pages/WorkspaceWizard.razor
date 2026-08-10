@@ -57,11 +57,16 @@
                 <button class="wizard-choice" @onclick="OpenAsync">
                     <IconOpenFolder Size="32" />
                     <strong>Open existing project</strong>
-                    <span class="hint">
-                        @(HasStored
-                            ? "Picks up where you left off. The browser might ask you to confirm access again, but nothing has moved."
-                            : "A folder you have used as a project before.")
-                    </span>
+                    @if (HasStored)
+                    {
+                        <span class="wizard-folder"><IconOpenFolder Size="16" />@StoredName</span>
+                        <span class="hint">Picks up where you left off. The browser might ask you
+                            to confirm access again, but nothing has moved.</span>
+                    }
+                    else
+                    {
+                        <span class="hint">Choose a folder you have used as a project before.</span>
+                    }
                 </button>
                 <button class="wizard-choice" @onclick="() => _step = Step.Folder">
                     <IconFolderAdd Size="32" />
@@ -72,10 +77,10 @@
             </div>
             @if (HasStored)
             {
-                @* Not a third choice: a qualifier on the first, for when the folder the browser
-                   remembers is not the one meant. *@
+                @* Only reachable when a folder IS named above, which is the only time this is a
+                   different act rather than a second label for the same one. *@
                 <div class="wizard-alt">
-                    <button class="cta2-btn" @onclick="PickExistingAsync">Choose a different folder…</button>
+                    <button class="cta2-btn" @onclick="PickExistingAsync">Open a different folder…</button>
                 </div>
             }
             break;
@@ -217,9 +222,12 @@
 </div>
 
 @code {
-    /// <summary>Whether the browser has a folder handle stored from a previous session, which
-    /// is what makes "open the last workspace" worth offering.</summary>
-    [Parameter] public bool HasStored { get; set; }
+    /// <summary>The folder the browser still has a handle for, or null. Naming it is what
+    /// separates the two routes: without the name, "open the one you had" and "go and find one"
+    /// are the same sentence, and the second button reads as a duplicate of the first.</summary>
+    [Parameter] public string? StoredName { get; set; }
+
+    private bool HasStored => StoredName is { Length: > 0 };
 
     private enum Step { Choose = 0, Folder = 1, Game = 2, Data = 3 }
 

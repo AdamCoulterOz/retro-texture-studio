@@ -1076,6 +1076,14 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .wizard-choice:hover > svg { color: var(--accent); }
 .wizard-choice > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 .wizard-choice > .hint { white-space: normal; text-wrap: pretty; }
+/* The remembered folder, named on the card. Without it the two routes read as the same
+   sentence twice; with it one says "this one" and the other says "a different one". */
+.wizard-folder { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
+    min-width: 0; padding: 2px 8px 2px 6px; border-radius: var(--r-pill);
+    corner-shape: var(--corner); background: var(--panel); border: 1px solid var(--edge);
+    font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wizard-folder > svg { flex: none; color: var(--btn-fg); }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }

@@ -273,6 +273,13 @@ window.studioInterop = {
       try { return (await idbGet()) !== null; } catch { return false; }
     },
 
+    // The folder's name, without asking for permission to read it: a handle carries .name
+    // whether or not access has been granted, which is what lets the wizard say WHICH project
+    // it would reopen before the user commits to reopening it.
+    async wsStoredName() {
+      try { return (await idbGet())?.name ?? null; } catch { return null; }
+    },
+
     // interactive=false: only silent restore (already-granted permission).
     // interactive=true: may show the browser's permission prompt (needs a user gesture).
     async restoreWorkspace(interactive) {

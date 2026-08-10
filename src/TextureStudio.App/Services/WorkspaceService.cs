@@ -32,6 +32,11 @@ public sealed class WorkspaceService(IJSRuntime js)
     public async Task<bool> HasStoredHandleAsync() =>
         await js.InvokeAsync<bool>("studioInterop.wsHasStored");
 
+    /// <summary>Name of the folder the browser is still holding a handle for, without asking
+    /// for permission to open it. Null when there is none.</summary>
+    public async Task<string?> StoredNameAsync() =>
+        await js.InvokeAsync<string?>("studioInterop.wsStoredName");
+
     public async Task<bool> RestoreAsync(bool interactive)
     {
         Name = await js.InvokeAsync<string?>("studioInterop.restoreWorkspace", interactive);

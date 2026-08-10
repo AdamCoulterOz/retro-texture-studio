@@ -15,7 +15,7 @@
    front of a workspace that was about to open. *@
 @if (_startupSettled && Support.IsSupported && !State.Workspace.IsOpen)
 {
-    <WorkspaceWizard HasStored="_hasStoredWorkspace" />
+    <WorkspaceWizard StoredName="@_storedWorkspaceName" />
 }
 
 <PageTitle>Retro Texture Studio</PageTitle>
@@ -891,7 +891,10 @@
     }
 
     private Drawer _drawer = Drawer.None;
-    private bool _hasStoredWorkspace;
+    /// <summary>The folder the browser still holds a handle for, read without asking for
+    /// permission. The wizard names it, which is the only thing that makes "open the one you
+    /// had" different from "go and find one".</summary>
+    private string? _storedWorkspaceName;
 
     /// <summary>The startup reconnect has finished, one way or the other. The wizard waits for
     /// it so a workspace that is about to open is never asked about.</summary>
@@ -1180,7 +1183,7 @@
             await Updates.StartAsync();
             await Codec.RegisterPasteHandlerAsync(_selfRef);
             await RestoreLayoutAsync();
-            _hasStoredWorkspace = await State.Workspace.HasStoredHandleAsync();
+            _storedWorkspaceName = await State.Workspace.StoredNameAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
             _startupSettled = true;
             // Re-grant the search folder silently, but only scan when there is nothing to
