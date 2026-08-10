@@ -307,10 +307,18 @@ window.studioInterop = {
         // Interactive asks outright. requestPermission resolves "granted" without a prompt when
         // permission is already held, so there is nothing to gain from querying first, and
         // querying costs the activation the request needs.
+        const before = navigator.userActivation?.isActive;
         const perm = interactive
           ? await handle.requestPermission({ mode: "readwrite" })
           : await handle.queryPermission({ mode: "readwrite" });
-        if (perm !== "granted") return null;
+        if (perm !== "granted") {
+          // Says which of the two failures this was, because they need different answers: a
+          // refusal is the user's call, while "no activation" is this code spending the click
+          // before it asked, and would be ours to fix.
+          console.warn(`[workspace] reconnect to "${handle.name}" not granted:`,
+            { permission: perm, interactive, hadUserActivation: before });
+          return null;
+        }
         root = handle;
         storedHandle = handle;
         return handle.name;

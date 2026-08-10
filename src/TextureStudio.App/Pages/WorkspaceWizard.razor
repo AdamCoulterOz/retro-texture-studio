@@ -224,10 +224,17 @@
 @code {
     /// <summary>The folder the browser still has a handle for, or null. Naming it is what
     /// separates the two routes: without the name, "open the one you had" and "go and find one"
-    /// are the same sentence, and the second button reads as a duplicate of the first.</summary>
-    [Parameter] public string? StoredName { get; set; }
+    /// are the same sentence, and the second button reads as a duplicate of the first.
+    ///
+    /// Read here rather than passed in. The host reads it once at startup, but this window is
+    /// created fresh every time it appears — including after closing one project and picking
+    /// another — and a name captured at startup would by then be naming the wrong folder.</summary>
+    private string? StoredName;
 
     private bool HasStored => StoredName is { Length: > 0 };
+
+    protected override async Task OnInitializedAsync() =>
+        StoredName = await State.Workspace.StoredNameAsync();
 
     private enum Step { Choose = 0, Folder = 1, Game = 2, Data = 3 }
 
