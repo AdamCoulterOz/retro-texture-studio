@@ -12,6 +12,18 @@
 <PageTitle>Retro Texture Studio</PageTitle>
 
 <div class="topbar">
+    @* Library and Preview lead on the left because both are about WHAT YOU ARE LOOKING AT;
+       Update and Settings close on the right because both are about the app itself. *@
+    <button class="@(_libraryOpen ? "active" : "")"
+            title="@(_libraryOpen ? "hide the category, item and frame columns" : "show the category, item and frame columns")"
+            @onclick="ToggleLibrary">
+        <IconLibrary /><span class="btn-label">Library</span>
+    </button>
+    <button class="preview-btn @(State.ShowRedraw ? "active" : "")"
+            title="@(State.ShowRedraw ? "showing redrawn art, click for the original" : "showing the original art, click to preview redraws")"
+            @onclick="() => SetShowRedraw(!State.ShowRedraw)">
+        <IconEye /><span class="btn-label">Preview</span>
+    </button>
     @if (Updates.ShouldPrompt)
     {
         <span class="update-offer">
@@ -21,16 +33,10 @@
                     @onclick="Updates.Dismiss"><IconDismiss /></button>
         </span>
     }
-    <button class="preview-btn @(State.ShowRedraw ? "active" : "")"
-            title="@(State.ShowRedraw ? "showing redrawn art, click for the original" : "showing the original art, click to preview redraws")"
-            @onclick="() => SetShowRedraw(!State.ShowRedraw)">
-        <IconEye />
-        Preview
-    </button>
     <div class="settings-wrap">
-        <button class="icon-btn @(_settingsOpen || _drawer != Drawer.None ? "active" : "")"
+        <button class="@(_settingsOpen || _drawer != Drawer.None ? "active" : "")"
                 title="settings" @onclick="() => _settingsOpen = !_settingsOpen">
-            <IconSettings />
+            <IconSettings /><span class="btn-label">Settings</span>
         </button>
         @if (_settingsOpen)
         {
@@ -584,20 +590,11 @@
 
 <div class="studio-body"
      @onpointermove="OnSplitterMove" @onpointerup="EndSplitterDrag" @onpointerleave="EndSplitterDrag">
-    @if (_collapsed[0])
-    {
-        <div class="sidebar-strip" title="expand the Items sidebar" @onclick="ToggleSidebar">
-            <span class="chevron"><IconChevron Dir="right" /></span>
-            <span class="strip-label">Category</span>
-        </div>
-    }
-    else
+    @if (_libraryOpen)
     {
         <div class="sidebar" style="width:@(_sidebarWidth)px">
             <div class="side-section grow">
                 <h5>
-                    <span class="collapse-ctl" title="collapse the sidebar"
-                          @onclick="ToggleSidebar"><span class="chevron"><IconChevron Dir="down" /></span></span>
                     Category
                     <span class="size-controls" @onclick:stopPropagation>
                         @* Auto-pair temporarily removed at the user's request. PairableSelectedCount()
@@ -983,17 +980,25 @@
 
     /// <summary>The Properties column is hidden entirely without a selection; with one it
     /// follows the user's last open/closed choice.</summary>
-    private bool PropsVisible => HasSelection && !_collapsed[1];
+    /// <summary>The Properties column is hidden without a selection, and follows the user's
+    /// last open/closed choice with one — but the Library switch is above all of that: closed,
+    /// none of the three columns render at all.</summary>
+    private bool PropsVisible => _libraryOpen && HasSelection && !_propsClosed;
 
-    private async Task ToggleSidebar()
+    /// <summary>One switch for the whole left run — categories, the item and its frames. It
+    /// replaced a per-column collapse that turned the categories into a 26px vertical strip:
+    /// that gave back almost no width, still cost a column of chrome, and left the item and
+    /// frame columns behind, which are the wide ones. Hiding the run outright is the thing
+    /// that was actually wanted — the grid gets the whole window.</summary>
+    private async Task ToggleLibrary()
     {
-        _collapsed[0] = !_collapsed[0];
+        _libraryOpen = !_libraryOpen;
         await PersistLayoutAsync();
     }
 
     private async Task TogglePropsColumn()
     {
-        _collapsed[1] = !_collapsed[1];
+        _propsClosed = !_propsClosed;
         await PersistLayoutAsync();
     }
 
@@ -1161,7 +1166,8 @@
     private int _sidebarWidth = 360;
     private int _propsWidth = 340;
     private int _setWidth = 300;
-    private readonly bool[] _collapsed = new bool[2];
+    private bool _libraryOpen = true;
+    private bool _propsClosed;
     private bool _jobsOpen;
     private SplitterKind _dragKind;
 
@@ -1217,8 +1223,8 @@
 
     private async Task PersistLayoutAsync() =>
         await JS.InvokeVoidAsync("localStorage.setItem", "studio-layout",
-            $"v2,{_sidebarWidth},{_propsWidth}," +
-            $"{(_collapsed[0] ? 1 : 0)},{(_collapsed[1] ? 1 : 0)}," +
+            $"v3,{_sidebarWidth},{_propsWidth}," +
+            $"{(_libraryOpen ? 1 : 0)},{(_propsClosed ? 1 : 0)}," +
             $"{State.ItemColumns},{State.FrameThumbSize}");
 
     private async Task RestoreLayoutAsync()
@@ -1227,7 +1233,7 @@
         {
             var stored = await JS.InvokeAsync<string?>("localStorage.getItem", "studio-layout");
             var parts = stored?.Split(',');
-            if (parts is { Length: >= 7 } && parts[0] == "v2")
+            if (parts is { Length: >= 7 } && parts[0] is "v2" or "v3")
             {
                 if (int.TryParse(parts[1], out var w))
                 {
@@ -1237,8 +1243,11 @@
                 {
                     _propsWidth = Math.Clamp(pw, 240, 700);
                 }
-                _collapsed[0] = parts[3] == "1";
-                _collapsed[1] = parts[4] == "1";
+                // v2 stored "sidebar collapsed"; v3 stores "library open", which is its
+                // inverse. Reading both means an existing layout survives the rename rather
+                // than silently resetting to the default.
+                _libraryOpen = parts[0] == "v3" ? parts[3] == "1" : parts[3] != "1";
+                _propsClosed = parts[4] == "1";
                 if (int.TryParse(parts[5], out var itemSize) &&
                     int.TryParse(parts[6], out var thumbSize))
                 {

@@ -348,12 +348,13 @@ body { background: var(--bg); color: var(--ink-body);
     padding-left: calc(env(titlebar-area-x, var(--titlebar-l, 0px)) + 10px);
     padding-right: calc(100vw - env(titlebar-area-x, 0px)
                         - env(titlebar-area-width, 100vw) + 10px); }
-/* Pin the trailing controls right without a spacer element: an auto margin absorbs the free
-   space. It has to sit on whichever control comes first, so when the update pill is showing it
-   takes the margin and the view toggle gives its up — otherwise two auto margins would split
-   the space between them and separate the group instead of keeping it together. */
-.topbar > .preview-btn, .topbar > .update-offer { margin-left: auto; }
-.topbar > .update-offer ~ .preview-btn { margin-left: 0; }
+/* Pin the trailing group right without a spacer element: an auto margin absorbs the free space.
+   It has to sit on whichever of them comes first, so the update pill takes it when showing and
+   Settings takes it otherwise — two auto margins would split the space between them and pull
+   the group apart instead of keeping it together.
+   Library and Preview need no margin: they are first in the bar and sit where flex puts them. */
+.topbar > .update-offer, .topbar > .settings-wrap { margin-left: auto; }
+.topbar > .update-offer ~ .settings-wrap { margin-left: 0; }
 /* The Preview toggle: a labelled icon button, so it keeps the base rule's states — muted and
    unfilled while showing the original art, filled via .active once redraws are showing. */
 
@@ -793,14 +794,10 @@ select.mixed { font-style: italic; color: var(--ink-body); }
 .v-splitter { width: 5px; cursor: col-resize; background: var(--edge); flex: none; }
 .v-splitter:hover { background: var(--accent); }
 .main-pane { flex: 1; overflow: auto; min-width: 0; }
-.sidebar-strip { width: 26px; flex: none; background: var(--panel); border-right: 1px solid var(--edge);
-    display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 8px;
-    cursor: pointer; user-select: none; }
-.sidebar-strip:hover { background: var(--panel2); }
-.sidebar-strip .chevron { color: var(--ink-body); }
-.sidebar-strip .strip-label { writing-mode: vertical-rl; transform: rotate(180deg);
-    font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink-body); }
-.collapse-ctl { cursor: pointer; margin-right: 2px; }
+/* The 26px collapse strip and the chevron that opened it are gone: the Library switch in the
+   top bar hides the whole run of columns, which is what the strip was reaching for and never
+   quite did — it gave back 26px of a 360px column and left the item and frame columns, the wide
+   ones, standing. */
 /* Both side columns are sized by an inline width from the splitter, so both need flex:none —
    .side-section leaves flex-shrink at 1, which made the set column's width a suggestion the
    flex row could take back while the properties column's was a floor. */

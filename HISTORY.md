@@ -745,3 +745,15 @@ Three changes that each pick one job for one mark.
   `IconWarn` is gone — unused once `error_circle` took the warning role, a
   different icon from it, and with no filled face it could not have joined the
   hover swap anyway.
+- **One Library switch replaced the per-column collapse.** The categories column
+  could collapse to a 26px vertical strip: it gave back 26px of a 360px column,
+  still cost a column of chrome to say so, and left the item and frame columns —
+  the wide ones — standing. Library hides the whole left run instead, which is
+  what that control was reaching for. Measured on an 800px window, the main pane
+  goes 491px → 724px.
+  The top bar now reads left to right as *what you are looking at* (Library,
+  Preview) then *the app itself* (Update, Settings), and only the trailing group
+  takes an auto margin.
+  The stored layout went v2 → v3 because field 3 changed meaning — v2 held
+  "sidebar collapsed", v3 holds "library open", its inverse. The restore reads
+  both, so an existing layout survives the rename rather than resetting.
