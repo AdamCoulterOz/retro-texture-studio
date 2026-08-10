@@ -438,7 +438,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .item-description .field-head .row-label { font: var(--label-field); color: var(--label-field-ink); }
 .setting-row .row-label,
 .drawer-body label { font: var(--label-setting); color: var(--label-setting-ink); }
-.studio-grid { display: grid; grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.6fr) minmax(280px, 0.9fr); gap: 0; flex: 1; min-height: 0; }
 .pane { overflow-y: auto; padding: 10px; border-right: 1px solid var(--edge); min-height: 0; }
 .pane-header { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
 /* The items panel's category filter: docked under the panel title, full-bleed across the
@@ -448,10 +447,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .category-bar { position: sticky; top: 0; z-index: 2; margin: 0 -10px 8px; padding: 10px;
     background: var(--bg); border-bottom: 1px solid var(--edge); }
 .pane-header.category-bar select { flex: 1 1 auto; width: 100%; min-width: 0; }
-.tile-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-.tile-cell { position: relative; width: 68px; height: 68px; border: 2px solid transparent; border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; }
-.tile-cell img { width: 64px; height: 64px; image-rendering: pixelated; display: block; }
-.tile-cell.selected { border-color: var(--accent); }
 .tile-placeholder { width: 64px; height: 64px; background: var(--panel2); }
 /* An inline label chip — currently just the store a located game copy came from. It used to be
    an overlay that grid cells stacked on artwork, which is why it carried position:absolute and
@@ -519,11 +514,8 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     border-radius: 0; position: relative; }
 .seg-btn:hover { --seg-bg: var(--btn-hover); color: var(--btn-fg-strong); z-index: 1; }
 .seg-btn.active { --seg-bg: var(--btn-active); color: var(--btn-fg-strong); z-index: 1; }
-.seg-icon { position: relative; width: 16px; height: 16px; display: block; }
-.seg-icon svg { display: block; width: 16px; height: 16px; }
 /* Accent-tinted background rather than an accent border — .icon-btn has no border to colour
    any more, so these lean on the same tint button.active uses to signal state. */
-.icon-btn.gen-btn { width: 52px; background: var(--btn-active); color: var(--btn-fg-strong); }
 .charref-btn { position: relative; }
 .charref-btn.active { background: var(--btn-active); color: var(--btn-fg-strong); }
 .charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: var(--r-sm); }
@@ -632,8 +624,6 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .icon-btn:disabled, .icon-btn.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .icon-btn svg { display: block; }
 .icon-btn input[type=file] { display: none; }
-.drop-tail { border-style: dotted; color: var(--ink-body); }
-.group-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
 .prompt-box { width: 100%; margin-bottom: 6px; }
 .generate { width: 100%; margin-bottom: 10px; }
 .pending { border: none; border-radius: 0; padding: 0; background: transparent; }
@@ -644,27 +634,16 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     border: 2px solid var(--block, var(--block-1-ink));
     background: color-mix(in srgb, var(--block, var(--block-1-ink)) 13%, transparent); }
 .region.dragging { border-style: dashed; }
-.revision-row { display: flex; gap: 8px; margin-top: 6px; }
-.revision-row input { flex: 1; }
-.inspector-tile label, .dark-panel label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin-bottom: 6px; }
-.inspector-tile img { width: 128px; height: 128px; image-rendering: pixelated; }
-.ab-pair { display: flex; gap: 8px; margin-bottom: 8px; }
+.dark-panel label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; margin-bottom: 6px; }
 figure { margin: 0; }
 figcaption { color: var(--ink-body); font-size: 11px; }
-.bulk { border-top: 1px solid var(--edge); margin-top: 10px; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .dark-panel { margin-top: 0; padding-top: 0; }
 .dark-panel h4 { margin: 0 0 6px; }
-.dark-preview { display: flex; gap: 6px; }
-.dark-preview img { width: 84px; height: 84px; image-rendering: pixelated; }
 .spinner { width: 12px; height: 12px; border: 2px solid var(--ink-body); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: var(--r-sm); corner-shape: var(--corner); padding: 3px 9px; }
 ::placeholder { font-style: italic; color: var(--ink-body); opacity: 1; }
 select.mixed { font-style: italic; color: var(--ink-body); }
-.tile-grid { user-select: none; }
-.ws-chip.blocked { border-color: var(--warn-icon); color: var(--warn-icon); }
 .file-button.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
-.style-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); }
 /* ---- Resizable studio layout + jobs ---- */
 .studio-body { display: flex; flex: 1; min-height: 0; user-select: none; }
@@ -677,9 +656,8 @@ select.mixed { font-style: italic; color: var(--ink-body); }
     background: var(--panel); border-bottom: 1px solid var(--edge);
     position: sticky; top: 0; z-index: 1; }
 .side-section .pane { border-right: none; flex: 1; }
-.h-splitter { height: 5px; cursor: row-resize; background: var(--edge); flex: none; }
 .v-splitter { width: 5px; cursor: col-resize; background: var(--edge); flex: none; }
-.h-splitter:hover, .v-splitter:hover { background: var(--accent); }
+.v-splitter:hover { background: var(--accent); }
 .main-pane { flex: 1; overflow: auto; min-width: 0; }
 .sidebar-strip { width: 26px; flex: none; background: var(--panel); border-right: 1px solid var(--edge);
     display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 8px;
@@ -796,10 +774,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .placement-stage:focus { outline: none; }
 
 /* ---- Per-frame versions + character reference ---- */
-.frame-versions { display: flex; gap: 4px; align-items: center; font-size: 0.75rem; color: var(--ink-body); }
-.frame-versions button { padding: 0 7px; line-height: 1.35; }
-.character-ref { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-.character-ref-thumb { height: 44px; border-radius: var(--r-sm); corner-shape: var(--corner); border: 1px solid var(--edge); }
 .ref-header { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
 .ref-header strong { flex: 1; }
 .ref-header button, .ref-header .file-button {
@@ -922,7 +896,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .gate-missing span { color: var(--ink-body); font-size: 12px; }
 
 /* Game drawer: the folder being searched, and each located copy of the game. */
-.search-row { display: flex; align-items: center; gap: 6px; }
 .search-root { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--ink-body); }
 .found-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px;
@@ -930,8 +903,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .found-what { display: flex; align-items: center; gap: 6px; flex: none; }
 .found-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--ink-body); font-size: 12px; }
-/* .badge is an absolutely-positioned grid overlay; this one is inline text. */
-
 /* Sidebar stand-in for the items grid before there is anything to list. */
 .empty-pane { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .empty-pane p { margin: 0; }
@@ -963,12 +934,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .placement-rot input[type=range] { flex: 1; min-width: 0; padding: 0; }
 .placement-align { display: flex; gap: 3px; align-items: center; margin-top: 2px; }
 .placement-align .placement-reset { flex: 1; padding: 1px 2px; font-size: 0.8rem; white-space: nowrap; }
-.generate-row { display: flex; gap: 6px; align-items: stretch; }
-.generate-row .generate { flex: 1; }
-.thinking-override { max-width: 200px; }
 .placement-controls input[type=range] { flex: 1; min-width: 0; padding: 0; }
-.placement-label { font-size: 0.72rem; color: var(--ink-body); max-width: 76px; overflow: hidden;
-    text-overflow: ellipsis; white-space: nowrap; }
 .placement-scale { font-size: 0.72rem; color: var(--ink-body); width: 36px; text-align: right; }
 .placement-reset { padding: 1px 6px; }
 
@@ -990,11 +956,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .error-text { color: var(--danger-ink); }
 .pending-canvas { max-width: 100%; }
 .pending-canvas img { user-select: none; -webkit-user-drag: none; }
-.engine-meta { border-top: 1px solid var(--edge); margin-top: 10px; padding-top: 6px; }
-.engine-meta h6 { margin: 0 0 5px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-body); }
-.engine-row { display: flex; gap: 8px; font-size: 12px; margin-bottom: 3px; align-items: baseline; }
-.engine-row span { color: var(--ink-body); min-width: 82px; font-size: 11px; }
-.engine-row code { background: var(--panel2); padding: 0 5px; border-radius: var(--r-xs); }
 /* ---- Item layer ---- */
 .item-grid { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 6px; padding: 2px; }
 /* The cell is the artwork. The name and the frame counts both sit on top of it rather than
@@ -1032,16 +993,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    sits below the body scale and lets the value carry the weight. */
 .item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
-.frame-list { display: flex; flex-direction: column; gap: 4px; }
-.frame-row { display: flex; gap: 6px; align-items: flex-start; }
 .frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-xs); flex: none; }
-.frame-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .frame-label { width: 100%; }
-.frame-role { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
-.frame-role .role-source { flex: 1; }
-.frame-role .frame-alias { flex-basis: 100%; }
-.role-toggle { padding: 2px 6px; color: var(--ink-body); flex: none; }
-.role-toggle.has-role { color: var(--accent); }
 .side-section h5 { cursor: pointer; user-select: none; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
 .side-section.collapsed { height: auto !important; min-height: 0; flex: none; }
@@ -1246,7 +1199,6 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: var(--r-xs); }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: var(--danger-ink); }
-.frame-remove-confirm { color: #fff; background: var(--danger-solid); flex: none; }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
 .lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); corner-shape: var(--corner); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
@@ -1270,10 +1222,13 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .lightbox-nav { display: inline-flex; gap: 4px; }
 .lightbox-nav button { padding: 0 8px; }
 .lightbox-close { margin-left: auto; }
-.lightbox-swap { position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
+/* Floats over the artwork, so it keeps a resting fill for the same reason the platter's × does:
+   an unfilled label is unreadable against whatever pixels happen to sit behind it. Set as
+   --btn-rest rather than a background, so hover and toggled still come from the base button rule
+   and this only says what is different. */
+.lightbox-swap { --btn-rest: color-mix(in srgb, var(--panel) 82%, transparent);
+    position: absolute; bottom: 10px; left: 50%; transform: translateX(-50%);
     opacity: 0.92; }
-.side-section.disabled-section h5 { color: var(--ink-body); cursor: default; }
-.side-section.disabled-section h5:hover { color: var(--ink-body); }
 /* ---- Responsive properties panel (2-column when wide) ---- */
 .inspector-pane { container-type: inline-size; }
 .item-head { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
@@ -1300,19 +1255,21 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .drag-handle { cursor: grab; color: var(--ink-body); font-size: 13px; letter-spacing: -2px; padding: 2px 4px 2px 0; flex: none; user-select: none; }
 .drag-handle:active { cursor: grabbing; }
 .frame-drop-tail { border: 1px dashed var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); color: var(--ink-body); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
-.frame-list { user-select: none; }
 .drag-handle { letter-spacing: 0; font-size: 12px; }
 /* ---- Drop feedback ----
-   One token and one geometry for every reorder target in the app. There were eight rules
-   across three shapes and two tokens: rows drew an outset shadow above themselves, cells drew
-   an inset one 3px wide, the newest three drew inset at 2px in --cta, and .set-frame-row had
+,
+One token and one geometry for every reorder target in the app. There were eight rules
+   across three shapes and two tokens: rows drew an outset shadow above themselves,
+cells drew
+   an inset one 3px wide, the newest three drew inset at 2px in --cta,
+and .set-frame-row had
    no rule at all so the Set column's drop target simply never appeared.
 
-   Inset everywhere, because it is the version that cannot reflow the target by a pixel as the
-   cursor moves across it. --accent because this is selection feedback, not a call to action —
-   the same role .tile-cell.selected and .item-cell.selected already carry. --cta reads
-   identically in light and only diverges in dark, which is why the split went unnoticed. */
-.style-ref-row.drop-indicator, .frame-row.drop-indicator, .set-row.drop-indicator,
+   Inset everywhere,
+because it is the version that cannot reflow the target by a pixel as the
+   cursor moves across it. --accent because this is selection feedback,
+which is why the split went unnoticed. */
+.style-ref-row.drop-indicator, .set-row.drop-indicator,
 .set-frame-row.drop-indicator, .frame-drop-tail.drop-indicator {
     box-shadow: inset 0 2px 0 0 var(--accent); }
 /* A strip reorders horizontally, so its cells mark the leading edge instead of the top. */
@@ -1322,23 +1279,13 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .frame-drop-tail.drop-indicator { border-color: var(--accent); color: var(--accent); }
 .spare-row.drop-indicator { border-color: var(--accent); border-style: solid; }
 /* ---- Revision blocks + prompt viewer ---- */
-.block-picker { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
-/* Each region carries one colour, set once on whatever element represents it and read by the
-   chip, the overlay box, the swatch and the revision-set box alike. Every one of these used to
-   name its own literal, so a colour existed in six places per region.
-
-   The chip draws its ring as an inset shadow rather than a border. Buttons are borderless, so
-   the border-color these carried painted nothing at all: only the active chip showed a colour,
-   through `color`, and the set of four read as one undifferentiated row. */
-.block-chip.c0, .region.c0, .block-swatch.c0, .revset-box.c0 { --block: var(--block-1); --block-ink: var(--block-1-ink); }
-.block-chip.c1, .region.c1, .block-swatch.c1, .revset-box.c1 { --block: var(--block-2); --block-ink: var(--block-2-ink); }
-.block-chip.c2, .region.c2, .block-swatch.c2, .revset-box.c2 { --block: var(--block-3); --block-ink: var(--block-3-ink); }
-.block-chip.c3, .region.c3, .block-swatch.c3, .revset-box.c3 { --block: var(--block-4); --block-ink: var(--block-4-ink); }
-.block-chip { font-size: 16px; padding: 2px 10px;
-    box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--block) 67%, transparent); }
-.block-chip.active { box-shadow: inset 0 0 0 2px var(--block); color: var(--block-ink); }
-.block-swatch { width: 16px; height: 16px; border-radius: var(--r-sm); flex: none; align-self: center;
-    background: var(--block); }
+/* Each region carries one colour, set once on whatever element represents it and read by both
+   surfaces that show it: the overlay box drawn on the artwork, and the revision-set box in the
+   list beside it. Each used to name its own literal, so one colour lived in several places. */
+.region.c0, .revset-box.c0 { --block: var(--block-1); --block-ink: var(--block-1-ink); }
+.region.c1, .revset-box.c1 { --block: var(--block-2); --block-ink: var(--block-2-ink); }
+.region.c2, .revset-box.c2 { --block: var(--block-3); --block-ink: var(--block-3-ink); }
+.region.c3, .revset-box.c3 { --block: var(--block-4); --block-ink: var(--block-4-ink); }
 
 .prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
 .prompt-view h6 { margin: 6px 0 3px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-body); }
@@ -1404,11 +1351,8 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
     max-height: 68px; overflow-y: auto; }
 .revset-row:not(.active) .revset-prompt { max-height: 26px; overflow: hidden; }
 .revset-clear { flex: none; margin-top: 3px; }
-.placement-hint { display: block; margin-bottom: 8px; }
 
 /* Round-9 chrome: text/filled segments, icon labels, alias fields, jobs popup cap. */
-.seg-text .seg-btn { width: auto; padding: 0 8px; font-size: 16px; }
-.seg-fill .seg-btn.active { --seg-bg: var(--accent); background: var(--accent); color: #fff; }
 .zoom-seg .seg-btn { width: 28px; }
 .side-section h5 button { display: inline-flex; align-items: center; gap: 5px; }
 .sidebar { container-type: inline-size; }
@@ -1516,11 +1460,6 @@ fluent-progress-ring { flex: none; }
 
 /* Round-13: tighter Apply, notification filter menu. */
 .results-bar .cta-btn { padding: 0 8px; gap: 9px; }
-.notif-menu { display: flex; flex-direction: column; gap: 6px; padding: 10px; }
-
-.notif-filter { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
-.notif-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
-    border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); }
 
 /* Joined runs as single flex strips: exact internal partitioning, zero seams,
    zero stretching. */
