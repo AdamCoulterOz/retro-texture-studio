@@ -447,8 +447,17 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         <tr><td>.settings-card</td>
           <td class="ds-mono">--r-pill 32px<br>(the warn card)</td><td class="ds-mono">--nest-card 19px<br>(18 padding + 1 border)</td>
           <td class="ds-mono">calc(--r-pill + --nest-card) = 51px</td></tr>
+        <tr><td>.gate <span class="ds-mono">— derived the other way</span></td>
+          <td class="ds-mono">calc(--r-pill − --nest-gate)<br>= 7px, on .gate-missing li</td>
+          <td class="ds-mono">--nest-gate 25px<br>(24 padding + 1 border)</td>
+          <td class="ds-mono">--r-pill 32px, stated</td></tr>
       </tbody>
     </table>
+    <p class="ds-note"><b>Which side states its radius is a design call, not a rule.</b> Where the
+    inner shape is the point — a menu row is a pill and should stay one — the row states it and the
+    popup <em>adds</em> the gap. Where the container is the point — the browser gate is a modal and
+    takes the default — the gate states it and its list items <em>subtract</em> the gap. Same
+    equation, run in whichever direction leaves the radius you care about untouched.</p>
     <p class="ds-note"><code>--r-row</code> is <code>calc(--ctl-h / 2)</code> — a pill at control
     height, written down rather than left to clamp. That is also what forced the two menus' rows to
     agree: one was a <code>&lt;button&gt;</code> at 28px and the other a <code>&lt;label&gt;</code>

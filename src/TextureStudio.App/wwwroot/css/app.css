@@ -240,11 +240,18 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
 
        Both radii have to be known numbers for that sum to mean anything, and a radius that
        CLAMPS is not a known number — the same declaration draws 14 on a 28px row and 20 on a
-       40px one. So anything that nests states its radius outright, and its container derives
-       its own with calc rather than being told a second literal that can drift. */
+       40px one. So one side of every pair states its radius outright and the other derives with
+       calc, rather than both being told literals that can drift apart.
+
+       Which side states it is a design call, not a rule. Where the inner shape is the point —
+       a menu row is a pill and should stay one — the row states it and the popup adds the gap.
+       Where the container is the point — the browser gate is a modal and takes the default —
+       the gate states it and its list items SUBTRACT the gap. Both directions are the same
+       equation; pick whichever radius you would not want to see change. */
     --r-row: calc(var(--ctl-h) / 2);  /* a menu row: a pill at control height, stated not clamped */
     --nest-menu: 7px;                 /* a popup's 6px padding + its 1px border */
     --nest-card: 19px;                /* a settings card's 18px padding + its 1px border */
+    --nest-gate: 25px;                /* the browser gate's 24px padding + its 1px border */
     --r-pill: 32px;   /* everything else.
 
                          Not 999px, and the difference is only visible on big boxes. A radius
@@ -927,7 +934,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .gate-missing { margin: 0 0 14px; padding: 0; list-style: none; display: flex;
     flex-direction: column; gap: 8px; }
 .gate-missing li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner); }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: calc(var(--r-pill) - var(--nest-gate)); corner-shape: var(--corner); }
 .gate-missing strong { font-size: 13px; }
 .gate-missing span { color: var(--ink-body); font-size: 12px; }
 
