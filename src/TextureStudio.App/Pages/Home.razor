@@ -9,6 +9,15 @@
 
 <BrowserGate />
 
+@* The gate and the wizard share a shell but never a moment: the gate means the browser cannot
+   run the studio at all, so it wins. The wizard only asks once the startup reconnect has had
+   its turn and come back empty — showing it before that would flash a "no workspace" dialog in
+   front of a workspace that was about to open. *@
+@if (_startupSettled && Support.IsSupported && !State.Workspace.IsOpen && !_wizardDismissed)
+{
+    <WorkspaceWizard HasStored="_hasStoredWorkspace" OnDismiss="() => _wizardDismissed = true" />
+}
+
 <PageTitle>Retro Texture Studio</PageTitle>
 
 <div class="topbar">
@@ -740,14 +749,9 @@
                     @onclick="State.CloseWorkspaceAsync"><IconDismiss /></button>
         </span>
     }
-    else
-    {
-        <button @onclick="State.OpenWorkspaceAsync">Open workspace</button>
-        @if (_hasStoredWorkspace)
-        {
-            <button @onclick="() => State.ReconnectWorkspaceAsync(true)">Reconnect</button>
-        }
-    }
+    @* No Open/Reconnect buttons here any more: getting in is the wizard's job, and it comes
+       back on its own whenever there is no workspace. What stays is the chip for the workspace
+       you are in and the x that closes it — the state, not the entry point. *@
     @if (State.Busy)
     {
         <span class="spinner"></span>
@@ -892,6 +896,16 @@
 
     private Drawer _drawer = Drawer.None;
     private bool _hasStoredWorkspace;
+
+    /// <summary>The startup reconnect has finished, one way or the other. The wizard waits for
+    /// it so a workspace that is about to open is never asked about.</summary>
+    private bool _startupSettled;
+
+    /// <summary>Dismissed for now. Re-armed when a workspace closes, because the status bar no
+    /// longer carries a way back in — a dismissal that outlived the workspace would leave no
+    /// route to open another.</summary>
+    private bool _wizardDismissed;
+    private bool _workspaceWasOpen;
     private List<string> _models = [];
     private DotNetObjectReference<Home>? _selfRef;
 
@@ -1062,6 +1076,13 @@
 
     private void OnStateChanged()
     {
+        // Closing a workspace brings the wizard back: it is the only way in now.
+        if (_workspaceWasOpen && !State.Workspace.IsOpen)
+        {
+            _wizardDismissed = false;
+        }
+        _workspaceWasOpen = State.Workspace.IsOpen;
+
         // A new selection reopens the Item column: it was closed for the previous one.
         var selectionKey = SelectionKey();
         if (selectionKey != _lastSelectionKey)
@@ -1176,6 +1197,8 @@
             await RestoreLayoutAsync();
             _hasStoredWorkspace = await State.Workspace.HasStoredHandleAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
+            _startupSettled = true;
+            _workspaceWasOpen = State.Workspace.IsOpen;
             // Re-grant the search folder silently, but only scan when there is nothing to
             // work on yet — a scan is thousands of directory listings, not worth doing on a
             // session that already has its game data.

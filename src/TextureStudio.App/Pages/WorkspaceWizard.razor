@@ -1,0 +1,301 @@
+@using TextureStudio.App.Services
+@using Microsoft.AspNetCore.Components.Forms
+@inject StudioState State
+
+@* The way in, when the app has nothing to open. It is the browser gate's dialog — same shell,
+   same backdrop, same z-tier — because it is the same kind of moment: the studio is not usable
+   yet and this window says why and what to do. The gate is fatal and this one is not, so this
+   one has controls and can be dismissed.
+
+   Everything here already exists in the Game drawer. This is not a second implementation of it,
+   it is the same calls in the order a first-time user needs them, one decision per page: a
+   folder to keep work in, then which game, then that game's data. The drawer stays the place to
+   change any of it later. *@
+<div class="gate-backdrop"></div>
+<div class="gate wizard" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
+    <div class="wizard-head">
+        <h2 id="wizard-title">@Heading</h2>
+        @* Never trapped: the studio behind is usable without a workspace, and every step here
+           is reachable from the status bar and the Game drawer afterwards. *@
+        <button class="close-btn" title="close — you can do all of this from Settings later"
+                @onclick="() => OnDismiss.InvokeAsync()"><IconDismiss /></button>
+    </div>
+
+    @if (_step != Step.Choose)
+    {
+        <ol class="wizard-steps">
+            @foreach (var (step, label) in Steps)
+            {
+                <li class="@(step == _step ? "current" : step < _step ? "done" : "")">
+                    <span class="wizard-step-num">@(step < _step ? "✓" : ((int)step).ToString())</span>
+                    <span>@label</span>
+                </li>
+            }
+        </ol>
+    }
+
+    @switch (_step)
+    {
+        case Step.Choose:
+            <p>
+                The studio keeps everything in a folder you choose — your game data, every redraw,
+                the project file. Nothing is uploaded, so that folder <em>is</em> the project.
+            </p>
+            <div class="wizard-choices">
+                @if (HasStored)
+                {
+                    <button class="wizard-choice" @onclick="ReopenAsync">
+                        <IconArrowImport />
+                        <span class="wizard-choice-text">
+                            <strong>Open the last workspace</strong>
+                            <span class="hint">The browser needs you to confirm access again after a
+                                restart. Nothing has moved.</span>
+                        </span>
+                    </button>
+                }
+                <button class="wizard-choice" @onclick="PickExistingAsync">
+                    <IconLibrary />
+                    <span class="wizard-choice-text">
+                        <strong>Open a workspace folder</strong>
+                        <span class="hint">One you have used before, on this machine or another.</span>
+                    </span>
+                </button>
+                <button class="wizard-choice" @onclick="() => _step = Step.Folder">
+                    <IconAdd />
+                    <span class="wizard-choice-text">
+                        <strong>Start a new workspace</strong>
+                        <span class="hint">Pick an empty folder, choose the game, import its data.
+                            Three steps.</span>
+                    </span>
+                </button>
+            </div>
+            break;
+
+        case Step.Folder:
+            <p>
+                Choose a folder to keep this project in. An empty one is best — the studio writes
+                <code>project.json</code> and an <code>originals/</code> tree into it, and adds to
+                them as you work.
+            </p>
+            <div class="wizard-action">
+                @if (State.Workspace.IsOpen)
+                {
+                    <span class="loaded-source"><code>@State.Workspace.Name</code></span>
+                    <span class="hint">Ready.</span>
+                }
+                else
+                {
+                    <button class="cta-btn" @onclick="PickExistingAsync">Choose folder…</button>
+                }
+            </div>
+            @if (State.Workspace.WritesBlocked)
+            {
+                <div class="warn-card">
+                    <IconErrorCircle />
+                    <span>The browser refused a test write here, so nothing would be saved.
+                        Close it from the status bar and pick it again, granting edit access
+                        when asked.</span>
+                </div>
+            }
+            break;
+
+        case Step.Game:
+            <p>
+                Which game is this workspace for? The plugin decides how its art is read, which
+                tiles pair light and dark, and where a packed texture lands in the mod directory.
+            </p>
+            <div class="settings-card">
+                <label>Game
+                    <select value="@State.Project.GameId" disabled="@(!State.CanChangeGame)"
+                            @onchange="e => State.SetGame((string?)e.Value ?? State.Project.GameId)">
+                        @foreach (var game in State.Games)
+                        {
+                            <option value="@game.Id">@game.Name</option>
+                        }
+                    </select>
+                </label>
+                <label>Edition
+                    <select value="@(State.EditionIsAuto ? "" : State.Project.EditionId)"
+                            disabled="@(!State.CanChangeEdition)"
+                            @onchange="e => State.SetEdition((string?)e.Value)">
+                        <option value="">auto (@State.Edition.Name)</option>
+                        @foreach (var edition in State.Game.Editions)
+                        {
+                            <option value="@edition.Id">@edition.Name</option>
+                        }
+                    </select>
+                </label>
+                <span class="hint">@State.Game.Description</span>
+            </div>
+            break;
+
+        case Step.Data:
+            <p>
+                Last step. Supply your own legally owned copy of @State.Game.ImportHint — it is
+                copied into the workspace and decoded into <code>originals/</code>.
+            </p>
+            @if (State.Archive is { } loaded)
+            {
+                <div class="wizard-action">
+                    <span class="loaded-source"><code>@loaded.SourceName</code></span>
+                    <span class="hint">Imported.</span>
+                </div>
+            }
+            else
+            {
+                <div class="settings-card">
+                    @if (State.Game.Locator is { } locator)
+                    {
+                        <div class="setting-row">
+                            <span class="row-text">
+                                <span class="row-label">Search a folder</span>
+                                <span class="hint">@locator.SearchHint</span>
+                            </span>
+                            <span class="row-controls">
+                                @if (State.ContentSearch.IsOpen)
+                                {
+                                    <button disabled="@State.Searching"
+                                            @onclick="State.SearchForGameDataAsync">Rescan</button>
+                                }
+                                else
+                                {
+                                    <button disabled="@State.Searching"
+                                            @onclick="State.PickAndSearchAsync">Folder…</button>
+                                }
+                            </span>
+                        </div>
+                    }
+                    <div class="setting-row">
+                        <span class="row-text">
+                            <span class="row-label">Pick the file</span>
+                            <span class="hint">If you already know where it is.</span>
+                        </span>
+                        <span class="row-controls">
+                            <label class="file-button" title="import @State.Game.ImportHint">
+                                <span class="btn-label">File…</span>
+                                <InputFile OnChange="OnGameDataSelected"
+                                           accept="@State.Game.ImportAccept" />
+                            </label>
+                        </span>
+                    </div>
+                </div>
+            }
+            @if (State.Searching)
+            {
+                <div class="wizard-action"><span class="spinner"></span>
+                    <span class="hint">Searching…</span></div>
+            }
+            break;
+    }
+
+    @if (_step != Step.Choose)
+    {
+        <div class="wizard-nav">
+            <button @onclick="Back">Back</button>
+            <span class="wizard-nav-spacer"></span>
+            @if (_step == Step.Data)
+            {
+                <button class="cta-btn" disabled="@(State.Archive is null)"
+                        @onclick="() => OnDismiss.InvokeAsync()">Start working</button>
+            }
+            else
+            {
+                <button class="cta-btn" disabled="@(!CanAdvance)" @onclick="Next">Next</button>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>Closes the wizard. The host owns that, since it also owns "do not show again
+    /// this session" — the wizard reappearing after a dismiss would make it a trap.</summary>
+    [Parameter] public EventCallback OnDismiss { get; set; }
+
+    /// <summary>Whether the browser has a folder handle stored from a previous session, which
+    /// is what makes "open the last workspace" worth offering.</summary>
+    [Parameter] public bool HasStored { get; set; }
+
+    private enum Step { Choose = 0, Folder = 1, Game = 2, Data = 3 }
+
+    private Step _step = Step.Choose;
+
+    private static readonly (Step Step, string Label)[] Steps =
+    [
+        (Step.Folder, "Folder"),
+        (Step.Game, "Game"),
+        (Step.Data, "Game data"),
+    ];
+
+    private string Heading => _step switch
+    {
+        Step.Folder => "Choose a folder",
+        Step.Game => "Choose the game",
+        Step.Data => "Import the game data",
+        _ => "Open a workspace",
+    };
+
+    /// <summary>Each step gates the next on its own outcome, so Next is never a way to skip
+    /// past something the following step depends on.</summary>
+    private bool CanAdvance => _step switch
+    {
+        Step.Folder => State.Workspace.IsOpen,
+        Step.Game => true,
+        _ => false,
+    };
+
+    private void Next() => _step = _step == Step.Folder ? Step.Game : Step.Data;
+
+    private void Back() => _step = _step switch
+    {
+        Step.Data => Step.Game,
+        Step.Game => Step.Folder,
+        _ => Step.Choose,
+    };
+
+    /// <summary>Reconnecting is the same call the status bar used to make, interactive so the
+    /// browser prompts for permission — that prompt is the whole reason this cannot happen on
+    /// load without a click behind it.</summary>
+    private async Task ReopenAsync()
+    {
+        await State.ReconnectWorkspaceAsync(true);
+        await AfterOpenAsync();
+    }
+
+    private async Task PickExistingAsync()
+    {
+        await State.OpenWorkspaceAsync();
+        await AfterOpenAsync();
+    }
+
+    /// <summary>A folder that already holds a project is finished business — it comes back with
+    /// its game and its data, so dropping the user into "choose the game" would be asking about
+    /// something already answered. Only a folder with nothing in it walks the rest of the way.</summary>
+    private async Task AfterOpenAsync()
+    {
+        if (!State.Workspace.IsOpen)
+        {
+            return;
+        }
+        if (State.Archive is not null)
+        {
+            await OnDismiss.InvokeAsync();
+            return;
+        }
+        _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
+    }
+
+    private async Task OnGameDataSelected(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024 * 1024);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            State.LoadGameData(buffer.ToArray(), e.File.Name, StudioState.GameDataRoute.File);
+        }
+        catch (Exception ex)
+        {
+            State.Fail($"{State.Game.Name} game data load failed: {ex.Message}");
+        }
+    }
+}

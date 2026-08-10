@@ -1027,6 +1027,48 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     background: var(--panel2); border: 1px solid var(--edge); border-radius: calc(var(--r-pill) - var(--nest-gate)); corner-shape: var(--corner); }
 .gate-missing strong { font-size: 13px; }
 .gate-missing span { color: var(--ink-body); font-size: 12px; }
+/* ---- Workspace wizard ----
+   The gate's shell, widened, with controls. Everything structural — position, backdrop, radius,
+   shadow, z-tier — is inherited from .gate rather than restated, so the two windows are the same
+   window and cannot drift apart. Only what a wizard needs beyond an alert lives here. */
+.wizard { width: min(620px, calc(100vw - 32px)); }
+.wizard-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
+.wizard-head h2 { margin: 0; flex: 1; min-width: 0; }
+.wizard-head .close-btn { flex: none; margin-top: -2px; }
+/* Where you are, without a progress bar's false promise of a fixed length: three named steps,
+   the done ones ticked. Hidden on the first page, which is a fork rather than a step. */
+.wizard-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin: 0 0 16px; padding: 0; list-style: none; font-size: 12px; color: var(--ink-body); }
+.wizard-steps li { display: inline-flex; align-items: center; gap: 6px; }
+.wizard-steps li + li::before { content: ""; width: 14px; height: 1px;
+    background: var(--edge); margin-right: 2px; }
+.wizard-steps li.current { color: var(--ink); }
+.wizard-step-num { display: inline-flex; align-items: center; justify-content: center;
+    width: 18px; height: 18px; border-radius: var(--r-pill); corner-shape: var(--corner);
+    background: var(--panel2); border: 1px solid var(--edge); font-size: 11px; }
+.wizard-steps li.current .wizard-step-num { background: var(--accent); border-color: var(--accent); color: #fff; }
+.wizard-steps li.done .wizard-step-num { color: var(--ok); }
+/* The fork. Full-width rows rather than a row of equal buttons, because the options are not
+   equivalent — each needs a sentence saying what it costs, and a sentence does not fit in a
+   button that is sharing a row with two others. */
+.wizard-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
+.wizard-choice { display: flex; align-items: flex-start; gap: 12px; width: 100%;
+    height: auto; padding: 12px 14px; text-align: left; justify-content: flex-start;
+    background: var(--panel2); border: 1px solid var(--edge);
+    border-radius: calc(var(--r-row) + var(--nest-set)); corner-shape: var(--corner); }
+.wizard-choice:hover { background: var(--btn-hover); border-color: var(--btn-outline); }
+.wizard-choice > svg { flex: none; margin-top: 1px; color: var(--btn-fg); }
+.wizard-choice:hover > svg { color: var(--accent); }
+.wizard-choice-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.wizard-choice-text strong { font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink); }
+.wizard-choice-text .hint { white-space: normal; text-wrap: pretty; }
+/* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
+.wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
+    margin-bottom: 4px; flex-wrap: wrap; }
+.wizard-nav { display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+.wizard-nav-spacer { flex: 1; }
+.wizard .settings-card { margin-bottom: 4px; }
+.wizard .warn-card { margin-top: 12px; }
 
 /* Game drawer: the folder being searched, and each located copy of the game. */
 .search-root { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;

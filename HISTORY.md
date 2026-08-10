@@ -771,3 +771,22 @@ Three changes that each pick one job for one mark.
   imported, the column they used to live in is not on screen to carry them.
   `_libraryOpen` stays the user's own preference underneath, so a closed
   workspace does not silently reset a choice that had nothing to do with it.
+- **Getting in became a wizard, built on the browser gate's window.** The gate
+  stays exactly as it was for browsers that cannot run the studio at all — it is
+  fatal and wins over everything. The wizard borrows its shell (position,
+  backdrop, radius, shadow, z-tier all inherited from `.gate` rather than
+  restated) because it is the same kind of moment: the studio is not usable yet,
+  and this says why and what to do. The difference is that it has controls and
+  can be dismissed.
+  It appears only once the startup reconnect has had its turn and come back
+  empty, so a workspace that is about to open is never asked about. First page is
+  a fork — reopen the last one, open another, or start new — and only "new" walks
+  the three steps: folder, game, game data. Opening a folder that already holds a
+  project skips straight past the questions it has already answered.
+  The status bar lost Open and Reconnect: getting in is the wizard's job now.
+  What stays is the chip for the workspace you are in and the x that closes it —
+  the state, not the entry point. Closing a workspace re-arms the wizard, since
+  otherwise a dismissal would outlive the only route back in.
+  Nothing here reimplements the Game drawer; it is the same calls in the order a
+  first-time user needs them, and the drawer stays the place to change any of it
+  afterwards.
