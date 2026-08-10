@@ -730,3 +730,18 @@ Three changes that each pick one job for one mark.
   dismiss — has the reverse: the app draws it on the 12 grid and only a 16 filled
   exists, which is a different glyph weight rather than the same icon, so it
   cannot be paired by scaling. The gap is a list of files, not a design question.
+- **The icon set is complete: twenty components, both faces, every one wired.**
+  Each is Fluent on its native grid rather than scaled from a larger one, which
+  matters because Fluent redraws per size — a 16 shown at 12 is a heavier stroke,
+  not the same glyph smaller. That is why the close button stays on the 12 grid
+  while everything else is 16, and why `dismiss_16_filled` could not stand in for
+  `dismiss_12_filled`.
+  Two of the supplied files were large-grid artwork mislabelled as 16:
+  `info_16_regular` carried `viewBox="0 0 2048 2048"`, and `copy_16_regular`
+  declared a 16 viewBox around 1920-grid path data. Both rendered far outside
+  their box. The check that caught it is worth keeping: compare each path's
+  maximum coordinate against its own viewBox, which is cheap and catches a class
+  of error that looks fine in a file listing.
+  `IconWarn` is gone — unused once `error_circle` took the warning role, a
+  different icon from it, and with no filled face it could not have joined the
+  hover swap anyway.
