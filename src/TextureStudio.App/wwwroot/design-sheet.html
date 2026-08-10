@@ -54,6 +54,15 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     resize: both; margin-bottom: 8px; }
 .ds-mock .studio-main { height: 100%; }
 .ds-mock .pane { overflow: hidden; }
+/* The lightbox mock. .lightbox is position:fixed and would cover this whole page, so it is
+   re-homed into the box — absolute inside a relative container, inset the same way. Everything
+   else is untouched: the split body, the side column, the stage and the header are the app's. */
+.ds-overlay-mock { position: relative; height: 380px; min-height: 200px; resize: both;
+    overflow: hidden; border: 1px solid var(--edge); border-radius: var(--r-md);
+    corner-shape: var(--corner); margin-bottom: 8px;
+    background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 16px 16px; }
+.ds-overlay-mock .lightbox-backdrop { position: absolute; }
+.ds-overlay-mock .lightbox { position: absolute; inset: 14px; }
 </style>
 </head>
 <body>
@@ -514,6 +523,49 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     page adds is a height, because <code>.studio-main</code> is <code>100vh</code>. Narrow it and
     the Properties header collapses its labels to icons at 330px and the results bar stacks its
     title at 700px, because those are <em>container</em> queries reading the pane, not the window.</p>
+
+    <span class="ds-lbl">The lightbox — a split overlay: controls left, artwork right</span>
+    <div class="ds-overlay-mock">
+      <div class="lightbox-backdrop"></div>
+      <div class="lightbox split" tabindex="0">
+        <div class="lightbox-header">
+          <strong>Blue Metal</strong>
+          <span class="lightbox-nav"><button title="previous (←)">‹</button><button title="next (→)">›</button></span>
+          <span class="hint">frame 2/6</span>
+          <button class="lightbox-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button>
+        </div>
+        <div class="lightbox-body">
+          <div class="lightbox-side">
+            <label>Label
+              <span class="alias-row">
+                <input placeholder="w56" />
+                <button class="alias-toggle active" title="prompt alias: safer alternate terms for AI prompts only"><svg width="16" height="16" viewBox="0 0 16 16"><circle cx="4" cy="11" r="2.5" fill="none" stroke="currentColor"/><circle cx="12" cy="11" r="2.5" fill="none" stroke="currentColor"/><path d="M6.5 11h3M2 6.5h12" stroke="currentColor" fill="none"/></svg></button>
+              </span>
+            </label>
+            <input class="alias-input" placeholder="Prompt alias to provide safer alternate terms which might get blocked" />
+            <label>Role
+              <select><option>light (pair source)</option></select>
+            </label>
+            <label>Version
+              <select><option>3 of 3 — current</option></select>
+            </label>
+          </div>
+          <div class="lightbox-stage">
+            <div class="lightbox-image ds-art"></div>
+            <button class="lightbox-swap">Swap to redraw</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <p class="ds-note">Its own layout rules: the body is a row at full width and flips to
+    <code>column-reverse</code> under 900px so the artwork stays on top and the controls fall
+    beneath — the one <code>@media</code> query in the app, because a lightbox is sized by the
+    viewport rather than by a pane. Drag the corner past that width to see it flip. The side column
+    is a fixed 300px until then; the stage takes the rest and centres the image inside it.</p>
+    <p class="ds-note">The header is left controls, then the hint, then a close pinned right by an
+    auto margin. Arrow keys and <code>Esc</code> are handled on the panel itself, which takes focus
+    when it opens — though it has no focus trap yet, and its arrow handler competes with typing in
+    the side column's own fields.</p>
 
     <table class="ds-tbl">
       <thead><tr><th>Element</th><th>Structure</th></tr></thead>
