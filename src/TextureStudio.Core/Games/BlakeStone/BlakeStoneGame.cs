@@ -16,12 +16,12 @@ public sealed class BlakeStoneGame : IGame
     /// set, which is how the two are told apart — they share a file name.</summary>
     private const int SharewareSpriteCeiling = 560;
 
-    public static readonly GameEdition AliensOfGold = new("aog_full", "Aliens of Gold", "aog");
+    public static readonly GameEdition AliensOfGold = new("aog_full", "Aliens of Gold", "aog", "VSWAP.BS6");
 
     public static readonly GameEdition AliensOfGoldShareware =
-        new("aog_sw", "Aliens of Gold (shareware)", "aog");
+        new("aog_sw", "Aliens of Gold (shareware)", "aog", "VSWAP.BS1");
 
-    public static readonly GameEdition PlanetStrike = new("ps", "Planet Strike", "ps");
+    public static readonly GameEdition PlanetStrike = new("ps", "Planet Strike", "ps", "VSWAP.VSI");
 
     public string Id => GameId;
 
@@ -36,6 +36,10 @@ public sealed class BlakeStoneGame : IGame
 
     public string ImportAccept => ".BS6,.BS1,.VSI,.bs6,.bs1,.vsi";
 
+    /// <summary>Every edition's file, for when the edition is not yet known. Written out rather
+    /// than composed from Editions: generating it produced "VSWAP.BS1 (Aliens of Gold
+    /// (shareware))", and a sentence a reader has to parse twice is worse than one that has to
+    /// be kept in step by hand.</summary>
     public string ImportHint =>
         "VSWAP.BS6 (Aliens of Gold), VSWAP.BS1 (shareware) or VSWAP.VSI (Planet Strike)";
 

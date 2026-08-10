@@ -7,4 +7,7 @@ namespace TextureStudio.Core.Games;
 /// <param name="AssetDirectory">Folder the source port probes for external textures inside a
 /// mod directory. Several editions can share one (both Aliens of Gold releases use
 /// <c>aog</c>).</param>
-public sealed record GameEdition(string Id, string Name, string AssetDirectory);
+/// <param name="ImportFile">The data file this edition ships, named so the app can ask for the
+/// one file that applies rather than reciting every edition's. Empty when the edition has no
+/// single identifying file.</param>
+public sealed record GameEdition(string Id, string Name, string AssetDirectory, string ImportFile = "");

@@ -57,6 +57,14 @@ public sealed class StudioState(
     /// from the imported archive.</summary>
     public GameEdition Edition => GameCatalog.ResolveEdition(Game, Project.EditionId, Archive);
 
+    /// <summary>The file to ask the user for. Once an edition is chosen outright there is one
+    /// answer, and listing the other two is noise the reader has to filter. On auto the edition
+    /// is whatever the file turns out to be, so every option still applies.</summary>
+    public string ImportHint =>
+        !EditionIsAuto && Edition.ImportFile is { Length: > 0 } file
+            ? file
+            : Game.ImportHint;
+
     /// <summary>True while the edition is being inferred rather than pinned.</summary>
     public bool EditionIsAuto => Game.Editions.All(e => e.Id != Project.EditionId);
 

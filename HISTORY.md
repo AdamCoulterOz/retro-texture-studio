@@ -840,3 +840,12 @@ Three changes that each pick one job for one mark.
   Stepping back to the fork mid-setup used to strand an opened, half-configured
   folder among options that would all reopen something else, so the fork offers
   to continue when it finds one.
+- **The import step asks for the file the chosen edition actually ships.** It
+  recited all three regardless, so having just answered "Planet Strike" you were
+  still asked for VSWAP.BS6 and VSWAP.BS1 as well. `GameEdition` carries its
+  `ImportFile` now and `StudioState.ImportHint` picks: the one file once an
+  edition is chosen, the full list on auto, where the edition is whatever the
+  file turns out to be and every option genuinely still applies.
+  The full list stays hand-written. Composing it from the editions produced
+  "VSWAP.BS1 (Aliens of Gold (shareware))" — nested parentheses a reader has to
+  unpick — and a sentence that reads well is worth keeping in step by hand.

@@ -96,7 +96,7 @@
                         <span class="hint">Projects you open will be listed here.</span>
                     }
                     <button class="cta2-btn wizard-recents-pick" @onclick="PickExistingAsync">
-                        @(_recents.Count > 0 ? "Open another folder…" : "Open a folder…")
+                        @(_recents.Count > 0 ? "Open another folder" : "Open a folder")
                     </button>
                 </div>
                 <button class="wizard-choice" @onclick="() => _step = Step.Folder">
@@ -122,7 +122,7 @@
                 }
                 else
                 {
-                    <button class="cta-btn" @onclick="PickExistingAsync">Choose folder…</button>
+                    <button class="cta-btn" @onclick="PickExistingAsync">Choose folder</button>
                 }
             </div>
             @if (State.Workspace.WritesBlocked)
@@ -168,7 +168,7 @@
 
         case Step.Data:
             <p>
-                Last step. Supply your own legally owned copy of @State.Game.ImportHint. It is
+                Last step. Supply your own legally owned copy of @State.ImportHint. It is
                 copied into the workspace and decoded into <code>originals/</code>.
             </p>
             @if (State.Archive is { } loaded)
@@ -197,7 +197,7 @@
                                 else
                                 {
                                     <button disabled="@State.Searching"
-                                            @onclick="State.PickAndSearchAsync">Folder…</button>
+                                            @onclick="State.PickAndSearchAsync">Folder</button>
                                 }
                             </span>
                         </div>
@@ -208,8 +208,8 @@
                             <span class="hint">If you already know where it is.</span>
                         </span>
                         <span class="row-controls">
-                            <label class="file-button" title="import @State.Game.ImportHint">
-                                <span class="btn-label">File…</span>
+                            <label class="file-button" title="import @State.ImportHint">
+                                <span class="btn-label">File</span>
                                 <InputFile OnChange="OnGameDataSelected"
                                            accept="@State.Game.ImportAccept" />
                             </label>
