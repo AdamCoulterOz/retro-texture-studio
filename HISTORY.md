@@ -757,3 +757,17 @@ Three changes that each pick one job for one mark.
   The stored layout went v2 → v3 because field 3 changed meaning — v2 held
   "sidebar collapsed", v3 holds "library open", its inverse. The restore reads
   both, so an existing layout survives the rename rather than resetting.
+- **The Properties toggle went; the two column x's became one idea.** With
+  Library covering "get out of my way", a per-column show/hide button was a third
+  control for a job two already did. The Item column's x now closes the column
+  and clears itself on the next selection change — so "close" means "not for this
+  one" rather than a mode to remember and a second button to undo. First attempt
+  had it deselect the item, matching the Frames x exactly; that also cleared the
+  item in the category grid, which shut the column *and* the thing it described.
+  Symmetry was the wrong goal there.
+- **Empty states moved to the main pane, and Library and Preview turn off without
+  data.** Both messages describe the whole app's condition, not the category
+  list's — and with Library disabled until a workspace is open and its game data
+  imported, the column they used to live in is not on screen to carry them.
+  `_libraryOpen` stays the user's own preference underneath, so a closed
+  workspace does not silently reset a choice that had nothing to do with it.

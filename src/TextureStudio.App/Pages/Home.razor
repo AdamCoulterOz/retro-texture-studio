@@ -14,13 +14,23 @@
 <div class="topbar">
     @* Library and Preview lead on the left because both are about WHAT YOU ARE LOOKING AT;
        Update and Settings close on the right because both are about the app itself. *@
-    <button class="@(_libraryOpen ? "active" : "")"
-            title="@(_libraryOpen ? "hide the category, item and frame columns" : "show the category, item and frame columns")"
+    <button class="@(LibraryShowing ? "active" : "")"
+            disabled="@(!HasGameData)"
+            title="@(!HasGameData
+                     ? "open a workspace and import its game data first"
+                     : LibraryShowing
+                       ? "hide the category, item and frame columns"
+                       : "show the category, item and frame columns")"
             @onclick="ToggleLibrary">
         <IconLibrary /><span class="btn-label">Library</span>
     </button>
     <button class="preview-btn @(State.ShowRedraw ? "active" : "")"
-            title="@(State.ShowRedraw ? "showing redrawn art, click for the original" : "showing the original art, click to preview redraws")"
+            disabled="@(!HasGameData)"
+            title="@(!HasGameData
+                     ? "open a workspace and import its game data first"
+                     : State.ShowRedraw
+                       ? "showing redrawn art, click for the original"
+                       : "showing the original art, click to preview redraws")"
             @onclick="() => SetShowRedraw(!State.ShowRedraw)">
         <IconEye /><span class="btn-label">Preview</span>
     </button>
@@ -590,7 +600,7 @@
 
 <div class="studio-body"
      @onpointermove="OnSplitterMove" @onpointerup="EndSplitterDrag" @onpointerleave="EndSplitterDrag">
-    @if (_libraryOpen)
+    @if (LibraryShowing)
     {
         <div class="sidebar" style="width:@(_sidebarWidth)px">
             <div class="side-section grow">
@@ -603,35 +613,9 @@
                             <button class="seg-btn" title="smaller previews" @onclick="() => BumpSize(0, -1)"><IconSubtract /></button>
                             <button class="seg-btn" title="larger previews" @onclick="() => BumpSize(0, 1)"><IconAdd /></button>
                         </div>
-                        <button class="@(PropsVisible ? "active" : "")"
-                                title="@(HasSelection ? "toggle the properties column" : "select an item first")"
-                                disabled="@(!HasSelection)"
-                                @onclick="TogglePropsColumn"><IconInfo /><span class="btn-label">Properties</span></button>
                     </span>
                 </h5>
-                @if (State.Archive is not null)
-                {
-                    <TileGridPane />
-                }
-                else
-                {
-                    <div class="pane empty-pane">
-                        @if (State.Workspace.IsOpen)
-                        {
-                            <p>No game data imported yet.</p>
-                            <p class="hint">This workspace targets <strong>@State.Game.Name</strong>.
-                                Import @State.Game.ImportHint to fill this list.</p>
-                            <button @onclick="() => OpenDrawer(Drawer.Game)">Game settings…</button>
-                        }
-                        else
-                        {
-                            <p>No workspace open.</p>
-                            <p class="hint">Open a workspace folder from the status bar, everything
-                                you do is stored there. Then choose its game and import the game's
-                                data.</p>
-                        }
-                    </div>
-                }
+                <TileGridPane />
             </div>
         </div>
         <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Sidebar, e)"></div>
@@ -667,7 +651,11 @@
                             @(State.SetEditMode ? "Done" : "Edit")
                         </button>
                     }
-                    <button class="close-btn" title="close the properties column" @onclick="TogglePropsColumn"><IconDismiss /></button>
+                    @* Closes the column WITHOUT touching the selection — the item stays lit in
+                       the category grid. Reopening is the next selection change, which is why
+                       this needs no toggle button to undo it. *@
+                    <button class="close-btn" title="close this column"
+                            @onclick="() => _propsClosed = true"><IconDismiss /></button>
                 </span>
             </h5>
             <InspectorPane />
@@ -700,7 +688,32 @@
         <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Set, e)"></div>
     }
     <div class="main-pane">
-        <GroupPane />
+        @* The empty states sit here rather than in the category column, because they describe
+           the whole app's condition rather than that one list — and with Library disabled until
+           there is data, the column they used to live in is not on screen to carry them. *@
+        @if (State.Archive is not null)
+        {
+            <GroupPane />
+        }
+        else
+        {
+            <div class="pane empty-pane">
+                @if (State.Workspace.IsOpen)
+                {
+                    <p>No game data imported yet.</p>
+                    <p class="hint">This workspace targets <strong>@State.Game.Name</strong>.
+                        Import @State.Game.ImportHint to fill this list.</p>
+                    <button @onclick="() => OpenDrawer(Drawer.Game)">Game settings…</button>
+                }
+                else
+                {
+                    <p>No workspace open.</p>
+                    <p class="hint">Open a workspace folder from the status bar, everything
+                        you do is stored there. Then choose its game and import the game's
+                        data.</p>
+                }
+            </div>
+        }
     </div>
 </div>
 
@@ -983,7 +996,20 @@
     /// <summary>The Properties column is hidden without a selection, and follows the user's
     /// last open/closed choice with one — but the Library switch is above all of that: closed,
     /// none of the three columns render at all.</summary>
-    private bool PropsVisible => _libraryOpen && HasSelection && !_propsClosed;
+    /// <summary>A workspace is open and its game data is imported. Until both are true there is
+    /// nothing to browse and nothing to preview, so Library and Preview are both disabled rather
+    /// than opening onto empty panes or toggling a view of nothing.</summary>
+    private bool HasGameData => State.Workspace.IsOpen && State.Archive is not null;
+
+    /// <summary>What the columns actually follow. _libraryOpen stays the user's own preference
+    /// so it survives a closed workspace and comes back with the data, rather than being reset
+    /// by a condition that has nothing to do with what they chose.</summary>
+    private bool LibraryShowing => _libraryOpen && HasGameData;
+
+    private bool PropsVisible => LibraryShowing && HasSelection && !_propsClosed;
+
+    /// <summary>Identity of the current selection, used to notice when it moves.</summary>
+    private string SelectionKey() => string.Join(',', State.SelectedItems.Select(i => i.Id));
 
     /// <summary>One switch for the whole left run — categories, the item and its frames. It
     /// replaced a per-column collapse that turned the categories into a 26px vertical strip:
@@ -996,11 +1022,6 @@
         await PersistLayoutAsync();
     }
 
-    private async Task TogglePropsColumn()
-    {
-        _propsClosed = !_propsClosed;
-        await PersistLayoutAsync();
-    }
 
     private async Task BumpSize(int which, int direction)
     {
@@ -1041,6 +1062,13 @@
 
     private void OnStateChanged()
     {
+        // A new selection reopens the Item column: it was closed for the previous one.
+        var selectionKey = SelectionKey();
+        if (selectionKey != _lastSelectionKey)
+        {
+            _lastSelectionKey = selectionKey;
+            _propsClosed = false;
+        }
         if (_drawer == Drawer.Generation)
         {
             _ = RefreshPairPreviewsAsync();
@@ -1167,7 +1195,14 @@
     private int _propsWidth = 340;
     private int _setWidth = 300;
     private bool _libraryOpen = true;
+
+    /// <summary>The Item column, closed by its own x. Deliberately NOT persisted and not a
+    /// toggle: it clears the moment the selection changes, so "close" means "not for this one"
+    /// rather than a mode to remember and a second control to undo. Closing it used to deselect
+    /// instead, which also cleared the item in the category grid — the column was shut, but so
+    /// was the thing it described.</summary>
     private bool _propsClosed;
+    private string? _lastSelectionKey;
     private bool _jobsOpen;
     private SplitterKind _dragKind;
 
@@ -1223,8 +1258,7 @@
 
     private async Task PersistLayoutAsync() =>
         await JS.InvokeVoidAsync("localStorage.setItem", "studio-layout",
-            $"v3,{_sidebarWidth},{_propsWidth}," +
-            $"{(_libraryOpen ? 1 : 0)},{(_propsClosed ? 1 : 0)}," +
+            $"v4,{_sidebarWidth},{_propsWidth},{(_libraryOpen ? 1 : 0)}," +
             $"{State.ItemColumns},{State.FrameThumbSize}");
 
     private async Task RestoreLayoutAsync()
@@ -1233,7 +1267,7 @@
         {
             var stored = await JS.InvokeAsync<string?>("localStorage.getItem", "studio-layout");
             var parts = stored?.Split(',');
-            if (parts is { Length: >= 7 } && parts[0] is "v2" or "v3")
+            if (parts is { Length: >= 6 } && parts[0] is "v2" or "v3" or "v4")
             {
                 if (int.TryParse(parts[1], out var w))
                 {
@@ -1243,13 +1277,15 @@
                 {
                     _propsWidth = Math.Clamp(pw, 240, 700);
                 }
-                // v2 stored "sidebar collapsed"; v3 stores "library open", which is its
-                // inverse. Reading both means an existing layout survives the rename rather
-                // than silently resetting to the default.
-                _libraryOpen = parts[0] == "v3" ? parts[3] == "1" : parts[3] != "1";
-                _propsClosed = parts[4] == "1";
-                if (int.TryParse(parts[5], out var itemSize) &&
-                    int.TryParse(parts[6], out var thumbSize))
+                // Field 3 has meant three things. v2 stored "sidebar collapsed", v3 "library
+                // open" — its inverse — and v4 drops the props-closed flag that followed it, so
+                // the two size fields shift left by one. Reading all three means a stored layout
+                // survives both changes rather than silently resetting.
+                _libraryOpen = parts[0] == "v2" ? parts[3] != "1" : parts[3] == "1";
+                var sizeAt = parts[0] == "v4" ? 4 : 5;
+                if (parts.Length > sizeAt + 1 &&
+                    int.TryParse(parts[sizeAt], out var itemSize) &&
+                    int.TryParse(parts[sizeAt + 1], out var thumbSize))
                 {
                     State.ItemColumns = itemSize is >= 2 and <= 12 ? itemSize : 5;
                     State.FrameThumbSize = Math.Clamp(thumbSize, 24, 96);
