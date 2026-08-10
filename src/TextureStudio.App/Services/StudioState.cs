@@ -456,7 +456,7 @@ public sealed class StudioState(
         Notify();
         // Jobs restored from history reload their archived sheet on first open.
         if (job.RawPng is null && job.SheetFile is not null &&
-            job.State == JobState.AwaitingReview)
+            job.State == JobState.Ready)
         {
             if (await workspace.ReadAsync(job.SheetFile) is { Length: > 0 } png)
             {
@@ -653,7 +653,7 @@ public sealed class StudioState(
                 JobState.Placing when record.Placements.Count > 0 => JobState.Placing,
                 JobState.Placing => record.SheetFile is null
                     ? JobState.Interrupted
-                    : JobState.AwaitingReview,
+                    : JobState.Ready,
                 _ => state,
             };
             var job = new GenerationJob
@@ -1887,7 +1887,7 @@ public sealed class StudioState(
             Kind = "import",
             Group = group,
             Manifest = group.LastExport,
-            State = JobState.AwaitingReview,
+            State = JobState.Ready,
             SheetFile = archived,
             Number = NextJobNumber(group),
         };
@@ -1927,7 +1927,7 @@ public sealed class StudioState(
     /// at what auto-normalize would do; wall-only sheets skip straight to apply.</summary>
     public async Task PrepareSliceAsync(GenerationJob job)
     {
-        if (job.RawPng is null || job.State != JobState.AwaitingReview)
+        if (job.RawPng is null || job.State != JobState.Ready)
         {
             return;
         }
@@ -2003,7 +2003,7 @@ public sealed class StudioState(
     public async Task ApplySliceAsync(GenerationJob job)
     {
         if (job.Placements is null ||
-            job.State is not (JobState.Placing or JobState.AwaitingReview))
+            job.State is not (JobState.Placing or JobState.Ready))
         {
             return;
         }
@@ -2125,7 +2125,7 @@ public sealed class StudioState(
             return;
         }
         job.Placements = null;
-        job.State = JobState.AwaitingReview;
+        job.State = JobState.Ready;
         SetStatus("Placement cancelled, sheet back in review.");
         Notify();
     }
@@ -2956,7 +2956,7 @@ public sealed class StudioState(
             job.SheetFile = await ArchiveRawSheetAsync(
                 job.Kind == "revise" ? "rev" : "gen", resultPng, job.Group.Name) ?? job.SheetFile;
             await AttachSheetPngAsync(job, resultPng);
-            job.State = JobState.AwaitingReview;
+            job.State = JobState.Ready;
             SetStatus($"'{job.Group.Name}' {job.Kind} ready for review " +
                       $"({job.SheetWidth}x{job.SheetHeight}).");
         }
@@ -3103,7 +3103,7 @@ public sealed class StudioState(
             _runningJobs--;
         }
         job.CancelRequested = false;
-        job.State = JobState.AwaitingReview;
+        job.State = JobState.Ready;
         Notify();
     }
 

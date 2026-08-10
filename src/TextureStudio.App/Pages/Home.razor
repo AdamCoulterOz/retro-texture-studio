@@ -732,7 +732,7 @@
     @if (State.Jobs.Count > 0)
     {
         var inProgress = State.Jobs.Count(j => j.State is JobState.Queued or JobState.Running);
-        var attention = State.Jobs.Count(j => j.State is JobState.AwaitingReview or JobState.Placing);
+        var attention = State.Jobs.Count(j => j.State is JobState.Ready or JobState.Placing);
         var done = State.Jobs.Count(j => j.State == JobState.Done);
         var failed = State.Jobs.Count(j => j.State == JobState.Failed);
         var cancelled = State.Jobs.Count(j => j.State == JobState.Cancelled);
@@ -758,7 +758,7 @@
                 }
                 @if (attention > 0)
                 {
-                    <span class="pill pill-review" title="@attention awaiting you">@attention</span>
+                    <span class="pill pill-ready" title="@attention awaiting you">@attention</span>
                 }
                 @if (done > 0)
                 {

@@ -173,7 +173,7 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        to 3.1:1 in dark, while light IMPROVES from 2.87:1 to 3.9:1. The pill, which was failing
        outright at 2.1:1, reaches 4.84:1. If the status line ever needs AA the answer is to let
        the tint and border carry the status and set the text in --ink, not to re-split the hue. */
-    --st-running: var(--cta); --st-review: #b8860b; --st-done: #25823c;
+    --st-running: var(--cta); --st-ready: #b8860b; --st-done: #25823c;
     --st-failed: #d94f4f; --st-cancelled: #767676; --st-interrupted: var(--warn-icon);
     /* Revision-region colours. Identity, not theme: these label region 1-4 on the artwork, so
        they must stay stable across schemes and, above all, stay distinguishable from each other
@@ -736,7 +736,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .frame-pills .pill + .pill { margin-left: 0; }
 .pill-redrawn { background: var(--st-done); }
 .pill-original { background: var(--st-cancelled); }
-.pill-review { background: var(--st-review); }
+.pill-ready { background: var(--st-ready); }
 .pill-done { background: var(--st-done); }
 .pill-failed { background: var(--st-failed); }
 .pill-cancelled { background: var(--st-cancelled); }
@@ -976,8 +976,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* One status palette, shared by the job cards and the job tabs. */
 .job.state-queued, .job.state-running,
 .main-tab.state-queued, .main-tab.state-running { --job-ink: var(--st-running); }
-.job.state-awaitingreview, .job.state-placing,
-.main-tab.state-awaitingreview, .main-tab.state-placing { --job-ink: var(--st-review); }
+.job.state-ready, .job.state-placing,
+.main-tab.state-ready, .main-tab.state-placing { --job-ink: var(--st-ready); }
 .job.state-failed, .main-tab.state-failed { --job-ink: var(--st-failed); }
 .job.state-interrupted, .main-tab.state-interrupted { --job-ink: var(--st-interrupted); }
 .job.state-cancelled, .main-tab.state-cancelled { --job-ink: var(--st-cancelled); }

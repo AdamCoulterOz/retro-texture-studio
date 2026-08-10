@@ -32,7 +32,7 @@
                     {
                         case JobState.Queued:
                         case JobState.Running: <span class="spinner"></span> break;
-                        case JobState.AwaitingReview: <text>⏸</text> break;
+                        case JobState.Ready: <text>⏸</text> break;
                         case JobState.Placing: <text>⊞</text> break;
                         case JobState.Failed: <text>✕</text> break;
                         case JobState.Cancelled: <text>⊘</text> break;
@@ -353,7 +353,7 @@
                         <button @onclick="() => State.DismissJob(job)">Dismiss</button>
                     </div>
                 }
-                else if (job.State == JobState.AwaitingReview && job.RawPng is not null)
+                else if (job.State == JobState.Ready && job.RawPng is not null)
                 {
                     var revBlocks = job.Blocks.OrderBy(b => b.ColorIndex).ToList();
                     var activeSet = revBlocks.FirstOrDefault(b => b.ColorIndex == _activeBlock);
@@ -450,7 +450,7 @@
                         <span class="bar-spacer"></span>
                         <button class="cta-btn" disabled="@(includedCount == 0)"
                                 @onclick="() => State.ApplySliceAsync(job)">
-                            Apply <span class="pill pill-review">@includedCount</span></button>
+                            Apply <span class="pill pill-ready">@includedCount</span></button>
                         <button class="danger-btn" title="discard this result"
                                 @onclick="() => State.DismissJob(job)">Discard</button>
                     </div>

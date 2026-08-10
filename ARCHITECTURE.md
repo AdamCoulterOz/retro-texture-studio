@@ -420,12 +420,12 @@ stateDiagram-v2
     [*] --> Queued
     Queued --> Running: 5s arming elapsed
     Queued --> Cancelled: cancel (no API call, no cost)
-    Running --> AwaitingReview: image returned
+    Running --> Ready: image returned
     Running --> Cancelled: cancel (aborts HTTP)
     Running --> Failed: error after retries
-    AwaitingReview --> Running: revise marked regions
-    AwaitingReview --> Placing: Next (slice + key)
-    Placing --> AwaitingReview: Back
+    Ready --> Running: revise marked regions
+    Ready --> Placing: Next (slice + key)
+    Placing --> Ready: Back
     Placing --> Done: Apply
     Queued --> Interrupted: app closed
     Running --> Interrupted: app closed
@@ -449,7 +449,7 @@ stateDiagram-v2
 
 ## Slice and key pipeline
 
-`PrepareSliceAsync` (state `AwaitingReview` → `Placing`), per cell:
+`PrepareSliceAsync` (state `Ready` → `Placing`), per cell:
 
 1. **Locate** — map the manifest rect onto the returned sheet, then refine with
    `DetectContentBox` (luminance vs. estimated background). Disagreement beyond

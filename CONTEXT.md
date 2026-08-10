@@ -232,7 +232,7 @@ files for a few minutes after that.
 - **Groups** (`TileGroup`) are sheets: ordered `TileKeys` plus `SeamlessRuns`
   (each an ordered *contiguous* slice of TileKeys rendered butted together).
 - **Jobs** (`GenerationJob`) are generate/import/revise runs with states
-  `Queued → Running → AwaitingReview → Placing → Done`, plus `Failed`,
+  `Queued → Running → Ready → Placing → Done`, plus `Failed`,
   `Cancelled`, `Interrupted`. Persisted to `Project.JobHistory` (newest first,
   cap 50).
 - **Versions**: every applied slice records a `TileVersionInfo` per tile, so

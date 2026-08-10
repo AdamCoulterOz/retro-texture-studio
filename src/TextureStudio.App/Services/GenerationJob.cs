@@ -4,7 +4,7 @@ using TextureStudio.Core.Model;
 
 namespace TextureStudio.App.Services;
 
-public enum JobState { Queued, Running, AwaitingReview, Placing, Failed, Done, Cancelled, Interrupted }
+public enum JobState { Queued, Running, Ready, Placing, Failed, Done, Cancelled, Interrupted }
 
 /// <summary>A background generation/import/revision for one group. Session-scoped: results
 /// persist via the raw-sheet archive and, once sliced, via group revisions — the job object

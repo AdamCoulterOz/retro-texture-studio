@@ -222,8 +222,8 @@ than three, and every drop indicator in the app ends up on one token and one geo
 The cause is structural: the pill colours and the card colours are two independent lists.
 
 ```css
---st-running: var(--cta);  --st-review: #b8860b;  --st-done: var(--ok);
---st-failed: #d94f4f;  --st-cancelled: var(--dim);  --st-interrupted: var(--warn-icon);
+--st-running: var(--cta);  --st-ready: #b8860b;  --st-done: #25823c;
+--st-failed: #d94f4f;  --st-cancelled: #767676;  --st-interrupted: var(--warn-icon);
 ```
 
 Both `.job.state-*` / `.main-tab.state-*` and `.pill-*` read from this one list.

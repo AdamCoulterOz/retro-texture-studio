@@ -273,7 +273,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <span class="ds-lbl">Job cards — one per job, tinted by status</span>
     <div class="ds-row" style="align-items: stretch">
       <div class="job state-running" style="width:300px"><span class="job-icon"><span class="spinner"></span></span><span class="job-body"><span class="job-title">Security Office<span class="job-num">3</span></span><span class="job-state">Running</span></span><span class="job-action"><button class="icon-btn">×</button></span></div>
-      <div class="job state-awaitingreview" style="width:300px"><span class="job-icon">⏸</span><span class="job-body"><span class="job-title">Security Office<span class="job-num">4</span></span><span class="job-state">Ready</span></span></div>
+      <div class="job state-ready" style="width:300px"><span class="job-icon">⏸</span><span class="job-body"><span class="job-title">Security Office<span class="job-num">4</span></span><span class="job-state">Ready</span></span></div>
       <div class="job state-done" style="width:300px"><span class="job-icon">✓</span><span class="job-body"><span class="job-title">Blue Metal<span class="job-num">5</span></span><span class="job-state">Sliced</span></span></div>
       <div class="job state-failed" style="width:300px"><span class="job-icon">✕</span><span class="job-body"><span class="job-title">Red Brick<span class="job-num">6</span></span><span class="job-state">Failed</span></span></div>
     </div>
@@ -291,9 +291,9 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         <tr><td>Running / queued</td><td><span class="ds-box" style="background:var(--st-running)"></span></td>
           <td><span class="job state-running" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Running</span></span></span></td>
           <td>4.5</td><td><span class="pill pill-progress">7</span> 4.6</td><td class="ds-mono">--st-running → --cta</td></tr>
-        <tr><td>Ready (awaiting review)</td><td><span class="ds-box" style="background:var(--st-review)"></span></td>
-          <td><span class="job state-awaitingreview" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Ready</span></span></span></td>
-          <td>6.4</td><td><span class="pill pill-review">3</span> 3.25</td><td class="ds-mono">--st-review #b8860b</td></tr>
+        <tr><td>Ready (awaiting review)</td><td><span class="ds-box" style="background:var(--st-ready)"></span></td>
+          <td><span class="job state-ready" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Ready</span></span></span></td>
+          <td>6.4</td><td><span class="pill pill-ready">3</span> 3.25</td><td class="ds-mono">--st-ready #b8860b</td></tr>
         <tr><td>Done</td><td><span class="ds-box" style="background:var(--st-done)"></span></td>
           <td><span class="job state-done" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Sliced</span></span></span></td>
           <td>4.3</td><td><span class="pill pill-done">9</span> 4.84</td><td class="ds-mono">--st-done #25823c</td></tr>

@@ -10,7 +10,7 @@
     {
         <JobCard Job="card.Job"
                  ExtraClass="@("job-toast" + (card.Closing ? " closing" : ""))"
-                 Dismissable="@(card.Job.State is JobState.AwaitingReview or JobState.Failed)"
+                 Dismissable="@(card.Job.State is JobState.Ready or JobState.Failed)"
                  DismissTitle="dismiss"
                  OnDismiss="Dismiss"
                  OnSelect="() => OpenJob(card.Job)" />
@@ -34,7 +34,7 @@
     {
         JobState.Queued => true,
         JobState.Running => job.CancelRequested,
-        JobState.AwaitingReview or JobState.Failed or JobState.Cancelled =>
+        JobState.Ready or JobState.Failed or JobState.Cancelled =>
             !job.NotificationDismissed,
         _ => false,
     };
