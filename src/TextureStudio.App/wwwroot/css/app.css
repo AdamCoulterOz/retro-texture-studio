@@ -198,6 +198,30 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
     --e-1: 0 2px 8px #0003;    --e-2: 0 6px 20px #0004;
     --e-3: 0 10px 32px #0005;  --e-4: 0 16px 56px #0007;
     --e-drawer: -6px 0 24px #0004;
+    /* ---- Corners ----
+       Multiples of four, plus a badge step and the pill. Nine ad-hoc values collapsed to five:
+       small cells and thumbnails, inline cards and menu rows, the large surfaces, and the two
+       that are their own thing — a badge sitting on artwork, which needs to stay tight at 9px
+       text, and a pill, which is a height not a radius.
+
+       --corner goes with every one of them. border-radius sets the corner's size and
+       corner-shape reshapes the curve inside it, so a radius of 0 leaves nothing to reshape —
+       an override that drops the radius silently drops the squircle too. They are declared
+       together everywhere for that reason. */
+    --r-xs: 3px;   /* badges and labels overlaying artwork */
+    --r-sm: 4px;   /* tile and item cells, thumbnails, chips */
+    --r-md: 8px;   /* inline cards, menu rows, frame images, tabs */
+    --r-lg: 12px;  /* cards, popups, drawers, lightbox, gate */
+    --r-pill: 999px;
+    --corner: superellipse(1.6);
+    /* ---- Control geometry ----
+       28px is the standard height for anything you can click or type into, and it was restated
+       27 times; 20px is the secondary size, for a count pill or a × nested inside another
+       control. --ctl-pad and --ctl-gap are NOT the same number twice: the icon-leading rhythm
+       below depends on them differing — 8px from the edge to a leading icon, 9px from that icon
+       to its label — because one is padding on the box and the other is a flex gap, so the gap
+       stays correct when an icon is swapped or dropped. Do not collapse them into one step. */
+    --ctl-h: 28px; --ctl-h-sm: 20px; --ctl-pad: 8px; --ctl-gap: 9px;
     /* Mirrors, not sources. Each of these is baked as a literal somewhere a CSS variable
        cannot reach, so the token exists to make the pair findable rather than to feed it.
        Change the token and its twin in the same commit.
@@ -295,7 +319,7 @@ body { background: var(--bg); color: var(--ink-body);
 }
 /* The workspace's game, in the status bar beside the workspace it belongs to — click to open
    the Game drawer. Height matches .statusbar button so it sits on the same baseline. */
-.game-chip { display: inline-flex; gap: 9px; align-items: center; height: 28px; padding: 0 8px;
+.game-chip { display: inline-flex; gap: 9px; align-items: center; height: var(--ctl-h); padding: 0 8px;
     color: var(--btn-fg); font-size: 16px; flex: none; }
 .game-chip-edition { color: var(--ink-body); opacity: 0.75; }
 .game-chip-edition::before { content: "·"; margin-right: 6px; }
@@ -320,7 +344,7 @@ body { background: var(--bg); color: var(--ink-body);
    colour while looking identical in the markup. */
 button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn {
     background: var(--btn-rest, none); color: var(--btn-fg); border: none;
-    border-radius: 999px; corner-shape: superellipse(1.6); height: 28px; padding: 0 8px;
+    border-radius: var(--r-pill); corner-shape: var(--corner); height: var(--ctl-h); padding: 0 8px;
     font: 400 16px/1.2 var(--font); display: inline-flex; align-items: center;
     justify-content: center; gap: 9px; cursor: pointer; }
 button:hover, .file-button:hover, .icon-btn:hover, .close-btn:hover, .cta-btn:hover,
@@ -360,9 +384,9 @@ button:focus-visible, .file-button:focus-visible, .icon-btn:focus-visible,
    28px min-height so a single-line input lines up with the buttons beside it — textarea keeps
    growing past that. */
 input, textarea { background: var(--field); color: var(--ink); border: none;
-    border-radius: 999px; corner-shape: superellipse(1.6); padding: 0 8px; min-height: 28px;
+    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 0 8px; min-height: var(--ctl-h);
     font: 400 16px/1.45 var(--font); }
-textarea { border-radius: 12px; padding: 6px 8px; }
+textarea { border-radius: var(--r-lg); padding: 6px 8px; }
 /* Dropdowns keep their outline rather than going borderless like buttons — they read as a
    field, not a command — and stay unfilled until hovered, so a page of them doesn't turn into
    a wall of panel2 boxes. The browser's own arrow is replaced with the app's chevron: a native
@@ -379,8 +403,8 @@ textarea { border-radius: 12px; padding: 6px 8px; }
    not add to it, or a field would stand 2px taller than a same-height borderless button next
    to it in the same bar. */
 select { box-sizing: border-box; background: transparent; color: var(--ink);
-    border: 1px solid var(--btn-outline); border-radius: 999px; corner-shape: superellipse(1.6);
-    height: 28px; font: 400 16px/1.2 var(--font);
+    border: 1px solid var(--btn-outline); border-radius: var(--r-pill); corner-shape: var(--corner);
+    height: var(--ctl-h); font: 400 16px/1.2 var(--font);
     /* Same rhythm as a trailing-icon button: 8px edge, text, 9px, 16px chevron, 8px edge.
        The right padding is 8 + 16 + 9 = 33px, since the chevron is painted as a background
        image and takes no layout space of its own. */
@@ -415,7 +439,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: var(--bg); border-bottom: 1px solid var(--edge); }
 .pane-header.category-bar select { flex: 1 1 auto; width: 100%; min-width: 0; }
 .tile-grid { display: flex; flex-wrap: wrap; gap: 4px; }
-.tile-cell { position: relative; width: 68px; height: 68px; border: 2px solid transparent; border-radius: 4px; corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; }
+.tile-cell { position: relative; width: 68px; height: 68px; border: 2px solid transparent; border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; }
 .tile-cell img { width: 64px; height: 64px; image-rendering: pixelated; display: block; }
 .tile-cell.selected { border-color: var(--accent); }
 .tile-placeholder { width: 64px; height: 64px; background: var(--panel2); }
@@ -428,10 +452,10 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    20px up from the bottom as its rule asks. Dropping the reboot fixes that. */
 .badge { position: absolute; display: inline-block; font-size: 9px; font-weight: 700;
     line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline;
-    padding: 1px 3px; border-radius: 3px; background: var(--overlay); color: var(--overlay-text); }
+    padding: 1px 3px; border-radius: var(--r-xs); background: var(--overlay); color: var(--overlay-text); }
 .badge.redraw { right: 2px; top: 2px; width: 8px; height: 8px; background: var(--ok); border-radius: 50%; }
 .badge.role { left: 2px; bottom: 2px; color: var(--ink-body); }
-.join-btn { height: 28px; font-size: 16px; }
+.join-btn { height: var(--ctl-h); font-size: 16px; }
 .join-btn.ticked { color: var(--accent); }
 /* Main-area tabs: the grid is the permanent first tab; every opened job/import result
    gets its own closable tab, decoupled from the group selection. */
@@ -447,8 +471,8 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: var(--panel); border-bottom: 1px solid var(--edge); }
 .main-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .main-tab { display: inline-flex; align-items: center; gap: 9px; padding: 0 8px;
-    min-height: 28px; box-sizing: border-box; border: 1.5px solid transparent;
-    border-radius: 9px; corner-shape: superellipse(1.6);
+    min-height: var(--ctl-h); box-sizing: border-box; border: 1.5px solid transparent;
+    border-radius: var(--r-md); corner-shape: var(--corner);
     --job-ink: var(--ink-body);
     cursor: pointer; user-select: none; font: 500 var(--h3-size)/1.3 var(--font);
     /* Inactive tabs sit back: a fraction of the tint and body-weight ink. The open one takes
@@ -478,12 +502,12 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    so the 1px border comes out of the 28px rather than adding to it, overflow:hidden so the
    square segment buttons inside get clipped to the pill silhouette rather than poking past it
    at the two ends. */
-.seg { display: inline-flex; box-sizing: border-box; height: 28px; border: 1px solid var(--btn-outline);
-    border-radius: 999px; corner-shape: superellipse(1.6); overflow: hidden; }
+.seg { display: inline-flex; box-sizing: border-box; height: var(--ctl-h); border: 1px solid var(--btn-outline);
+    border-radius: var(--r-pill); corner-shape: var(--corner); overflow: hidden; }
 /* Individual segments are borderless and unfilled at rest, same as a plain select — only the
    outer .seg carries the border now, so there is nothing left to collapse with margin-left,
    and no per-segment radius since overflow:hidden on .seg already caps the two end segments. */
-.seg-btn { --seg-bg: transparent; width: 30px; height: 28px; padding: 0;
+.seg-btn { --seg-bg: transparent; width: 30px; height: var(--ctl-h); padding: 0;
     display: inline-flex; align-items: center; justify-content: center;
     background: var(--seg-bg); color: var(--btn-fg); border: none;
     border-radius: 0; position: relative; }
@@ -496,7 +520,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .icon-btn.gen-btn { width: 52px; background: var(--btn-active); color: var(--btn-fg-strong); }
 .charref-btn { position: relative; }
 .charref-btn.active { background: var(--btn-active); color: var(--btn-fg-strong); }
-.charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: 4px; }
+.charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: var(--r-sm); }
 .charref-remove { position: absolute; top: -7px; right: -7px; padding: 0 4px; font-size: 16px;
     background: color-mix(in srgb, var(--panel) 82%, transparent);
     opacity: 0; pointer-events: none; transition: opacity 0.1s; }
@@ -506,7 +530,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    positioned from the layout manifest, so seamless runs butt together and their
    end gap renders exactly as it will on the generated sheet. */
 .platter-abs { position: relative; aspect-ratio: 1; margin-bottom: 8px; }
-.platter-cell { position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); display: flex; align-items: center; justify-content: center; }
+.platter-cell { position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); display: flex; align-items: center; justify-content: center; }
 /* Must out-rank .platter-cell's position: relative — cells inside .platter-abs are
    placed by the layout manifest, not by flow. */
 .platter-cell.abs-cell { position: absolute; box-sizing: border-box; aspect-ratio: auto;
@@ -516,7 +540,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .abs-cell.sel { border-style: solid; border-color: var(--accent); z-index: 1; }
 
 .platter-cell img { width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
-.platter-cell .cell-label, .run-cell .cell-label { position: absolute; left: 3px; top: 2px; font-size: 10px; color: var(--overlay-text); background: var(--overlay); padding: 0 3px; border-radius: 3px; }
+.platter-cell .cell-label, .run-cell .cell-label { position: absolute; left: 3px; top: 2px; font-size: 10px; color: var(--overlay-text); background: var(--overlay); padding: 0 3px; border-radius: var(--r-xs); }
 .platter-abs .platter-cell .cell-label, .platter-abs .run-cell .cell-label { opacity: 0; transition: opacity 0.1s; }
 .platter-abs .platter-cell:hover .cell-label, .platter-abs .run-cell:hover .cell-label { opacity: 1; }
 /* The one button that keeps a resting fill: it floats over artwork, where an unfilled × would
@@ -531,7 +555,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    every browser (Edge renders selects shorter than the flex row's tallest item).
    The select is the only header item allowed to shrink — ＋ stays glued to it, and
    the whole actions cluster wraps to the next row as one unit before that. */
-.pane-header select { height: 28px; flex: 0 1 auto; min-width: 60px; }
+.pane-header select { height: var(--ctl-h); flex: 0 1 auto; min-width: 60px; }
 /* Select + ＋ live in one non-wrapping group: with wrap on the outer header, the browser
    would move ＋ to the next line instead of ever shrinking the select. */
 .group-select-wrap { display: flex; gap: 8px; align-items: center; flex: 0 1 auto; min-width: 0; }
@@ -546,13 +570,13 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    carries the outer shape and clips both halves to it (overflow: hidden), so neither child
    needs a matching radius, and a hairline divider keeps the boundary legible while both are
    at rest. */
-.cta-split { position: relative; display: inline-flex; align-items: center; height: 28px; }
+.cta-split { position: relative; display: inline-flex; align-items: center; height: var(--ctl-h); }
 /* Each half rounds its own outer corners rather than the wrapper clipping them. overflow:hidden
    on the wrapper would be simpler, but .cta-menu is a child of it — clipping the halves clipped
    the open dropdown too, so the chevron appeared to do nothing. */
 .cta-split .cta-btn { height: 100%; }
-.cta-split .cta-main { border-radius: 999px 0 0 999px; }
-.cta-split .cta-arrow { border-radius: 0 999px 999px 0; }
+.cta-split .cta-main { border-radius: var(--r-pill) 0 0 var(--r-pill); }
+.cta-split .cta-arrow { border-radius: 0 var(--r-pill) var(--r-pill) 0; }
 /* ---- Icon-leading button rhythm ----
    One pattern everywhere a button starts with a 16px icon and then has a label: 8px from the
    edge to the icon, 9px from the icon to the text. The 9px is a gap, not padding, so it stays
@@ -570,10 +594,10 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 /* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
 .cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
+    border: 1px solid var(--edge); border-radius: var(--r-lg); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); white-space: nowrap; }
 .cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
-    padding: 8px; border-radius: 8px; corner-shape: superellipse(1.6);
+    padding: 8px; border-radius: var(--r-md); corner-shape: var(--corner);
     cursor: pointer; font-size: 16px; color: var(--ink); }
 .cta-menu-item:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .cta-menu-item.disabled { opacity: 0.45; pointer-events: none; }
@@ -582,7 +606,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 /* Matches .pane-header select's height on purpose — see the comment above that rule.
    Transparent-until-hover like every other icon-only button; the shared rule below sets that,
    this only pins the square. */
-.new-group-wrap > button { width: 28px; height: 28px; padding: 0; display: inline-flex;
+.new-group-wrap > button { width: 28px; height: var(--ctl-h); padding: 0; display: inline-flex;
     align-items: center; justify-content: center; line-height: 1; }
 .sheet-actions { display: flex; gap: 6px; }
 .cta-actions { display: flex; gap: 6px; margin-left: auto; align-items: center; }
@@ -598,7 +622,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    Marked with an explicit class, NOT a :has() selector: `button:has(> svg):not(:has(> :not(svg)))`
    looks like it means "contains only an icon", but text nodes are not elements, so a button
    holding an icon AND a text label still matches it — that squashed Settings to 28px wide. */
-.icon-btn { width: 28px; height: 28px; padding: 0; }
+.icon-btn { width: 28px; height: var(--ctl-h); padding: 0; }
 .icon-btn:disabled, .icon-btn.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .icon-btn svg { display: block; }
 .icon-btn input[type=file] { display: none; }
@@ -628,14 +652,14 @@ figcaption { color: var(--ink-body); font-size: 11px; }
 .dark-preview img { width: 84px; height: 84px; image-rendering: pixelated; }
 .spinner { width: 12px; height: 12px; border: 2px solid var(--ink-body); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
-.ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: 5px; corner-shape: superellipse(1.6); padding: 3px 9px; }
+.ws-chip { background: var(--panel2); border: 1px solid var(--ok); color: var(--ok); border-radius: var(--r-sm); corner-shape: var(--corner); padding: 3px 9px; }
 ::placeholder { font-style: italic; color: var(--ink-body); opacity: 1; }
 select.mixed { font-style: italic; color: var(--ink-body); }
 .tile-grid { user-select: none; }
 .ws-chip.blocked { border-color: var(--warn-icon); color: var(--warn-icon); }
 .file-button.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .style-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); }
+.style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); }
 /* ---- Resizable studio layout + jobs ---- */
 .studio-body { display: flex; flex: 1; min-height: 0; user-select: none; }
 .sidebar { display: flex; flex-direction: column; min-width: 220px; overflow: hidden; border-right: 1px solid var(--edge); }
@@ -664,7 +688,7 @@ select.mixed { font-style: italic; color: var(--ink-body); }
    flex row could take back while the properties column's was a floor. */
 .props-column, .set-column { flex: none; background: var(--bg); border-right: 1px solid var(--edge); }
 .statusbar-spacer { flex: 1; }
-.jobs-btn { font-size: 16px; height: 28px; display: inline-flex; align-items: center; }
+.jobs-btn { font-size: 16px; height: var(--ctl-h); display: inline-flex; align-items: center; }
 /* A button ending in a pill closes at 4px, not the usual 8px: the pill carries its own visual
    padding, so a full gutter reads as a gap rather than a margin. The × buttons do not need this
    — .nested-close already insets its 20px halo 4px from its own right edge, so those already
@@ -677,7 +701,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Fixed 20px square, same squircle as everything else. inline-flex + centring rather than
    line-height, so a two-digit count stays centred in the same box a one-digit count uses. */
 .pill { width: 20px; height: 20px; flex: none; display: inline-flex; align-items: center;
-    justify-content: center; border-radius: 999px; corner-shape: superellipse(1.6);
+    justify-content: center; border-radius: var(--r-pill); corner-shape: var(--corner);
     padding: 0; font-size: 12px; font-weight: 600; color: #fff; }
 /* Same hue as the card for the same state, now that both read the one --st-* list rather than
    each keeping its own. They were two lists before, under a comment claiming they matched, and
@@ -709,13 +733,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
        corner-shape, a shadow's spread does not, so the ring came out a rounded rect sitting
        around a squircle. Transparent at rest keeps the geometry identical either way. */
     border: 1.5px solid transparent;
-    border-radius: 12px; corner-shape: superellipse(1.6);
+    border-radius: var(--r-lg); corner-shape: var(--corner);
     --job-ink: var(--ink-body);
     background: color-mix(in srgb, var(--job-ink) 16%, var(--panel));
     box-shadow: var(--e-2); }
 .job.active { border-color: var(--job-ink); }
 .job-icon { display: inline-flex; align-items: center; justify-content: center;
-    width: 28px; height: 28px; font-size: 20px; line-height: 1; color: var(--job-ink); }
+    width: 28px; height: var(--ctl-h); font-size: 20px; line-height: 1; color: var(--job-ink); }
 .job-icon .spinner { width: 16px; height: 16px; border-color: color-mix(in srgb,
     var(--job-ink) 35%, transparent); border-top-color: var(--job-ink); }
 .job-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
@@ -728,8 +752,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    is why set rows showed a bare number rather than a filled squircle. The fallback keeps the
    status tint where there is one and gives everything else a neutral chip. */
 .job-num { flex: none; display: inline-flex; align-items: center; justify-content: center;
-    min-width: 20px; height: 20px; padding: 0 5px; border-radius: 999px;
-    corner-shape: superellipse(1.6); font: 500 12px/1 var(--font);
+    min-width: 20px; height: 20px; padding: 0 5px; border-radius: var(--r-pill);
+    corner-shape: var(--corner); font: 500 12px/1 var(--font);
     background: color-mix(in srgb, var(--job-ink, var(--ink-body)) 30%, transparent);
     color: var(--ink); }
 .job-action { justify-self: end; align-self: center; }
@@ -737,7 +761,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 
 /* ---- Slice placement step ---- */
 .placement-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--stage, 240px) + 8px)); gap: 10px; margin-top: 8px; }
-.placement-cell { border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); padding: 3px; background: var(--panel); }
+.placement-cell { border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); padding: 3px; background: var(--panel); }
 .placement-cell.edited { border-color: var(--accent); }
 .placement-cell.skipped .placement-stage { opacity: 0.35; cursor: default; }
 .placement-cell.focused { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -747,7 +771,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .frame-versions { display: flex; gap: 4px; align-items: center; font-size: 0.75rem; color: var(--ink-body); }
 .frame-versions button { padding: 0 7px; line-height: 1.35; }
 .character-ref { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
-.character-ref-thumb { height: 44px; border-radius: 4px; corner-shape: superellipse(1.6); border: 1px solid var(--edge); }
+.character-ref-thumb { height: 44px; border-radius: var(--r-sm); corner-shape: var(--corner); border: 1px solid var(--edge); }
 .ref-header { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
 .ref-header strong { flex: 1; }
 .ref-header button, .ref-header .file-button {
@@ -762,27 +786,27 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    highlight is a second, smaller shape floating inside it. */
 .settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: 12px; corner-shape: superellipse(1.6);
+    border: 1px solid var(--edge); border-radius: var(--r-lg); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); }
 /* justify-content: flex-start overrides the base button rule's own :center — that rule centres
    a pill's text on itself, which is right there but wrong here: these rows stretch to the full
    width of the popup (flex column parent), and centering within that stretched width put each
    icon+label group wherever the row's own content happened to be wide, not flush left. */
 .settings-menu button { display: flex; align-items: center; justify-content: flex-start;
-    border: none; background: none; border-radius: 8px;
-    corner-shape: superellipse(1.6); text-align: left; padding: 8px; font-size: 16px; }
+    border: none; background: none; border-radius: var(--r-md);
+    corner-shape: var(--corner); text-align: left; padding: 8px; font-size: 16px; }
 .settings-menu button svg { flex: none; }
 .settings-menu button:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .new-group-wrap { position: relative; }
 .new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px; box-shadow: var(--e-2); }
+    border-radius: var(--r-md); corner-shape: var(--corner); padding: 8px; box-shadow: var(--e-2); }
 .new-group-menu input { width: 190px; }
 /* Same outlined-pill language as .seg and select: one border/corner-shape around the whole
    group, the two halves inside borderless and unfilled until interacted with — not two
    separately-bordered boxes glued together. */
-.ws-split { display: inline-flex; flex: none; box-sizing: border-box; height: 28px;
-    border: 1px solid var(--btn-outline); border-radius: 999px; corner-shape: superellipse(1.6);
+.ws-split { display: inline-flex; flex: none; box-sizing: border-box; height: var(--ctl-h);
+    border: 1px solid var(--btn-outline); border-radius: var(--r-pill); corner-shape: var(--corner);
     overflow: hidden; }
 .ws-name { background: transparent; border: none; padding: 0 8px; font-size: 16px;
     white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
@@ -808,7 +832,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    too means any future nested-close user is correct without needing that second class. */
 .nested-close { position: relative; width: 28px; padding: 0; }
 .nested-close::before { content: ""; position: absolute; top: 4px; bottom: 4px; right: 4px;
-    width: 20px; border-radius: 999px; corner-shape: superellipse(1.6); background: transparent; }
+    width: 20px; border-radius: var(--r-pill); corner-shape: var(--corner); background: transparent; }
 .nested-close:hover::before { background: var(--btn-hover); }
 .nested-close svg { position: relative; z-index: 1; }
 /* Update offer: pinned with the other trailing controls (see .topbar > .update-offer above),
@@ -817,8 +841,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    dismiss are one shape, not two separate boxes with a gap between them — so the fill, radius
    and corner-shape live on the wrapper; overflow:hidden clips both children to that one shape
    rather than each needing its own matching radius. */
-.update-offer { display: inline-flex; align-items: center; height: 28px;
-    background: var(--update-fill); border-radius: 999px; corner-shape: superellipse(1.6);
+.update-offer { display: inline-flex; align-items: center; height: var(--ctl-h);
+    background: var(--update-fill); border-radius: var(--r-pill); corner-shape: var(--corner);
     overflow: hidden;
     /* A superellipse rather than a plain arc: border-radius alone is a quarter-ellipse, which
        meets the straight edge at a visible tangent, where a superellipse eases into it. The
@@ -858,14 +882,14 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .gate { position: fixed; z-index: var(--z-gate); top: 50%; left: 50%; translate: -50% -50%;
     width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
     background: var(--panel); color: var(--ink); border: 1px solid var(--edge);
-    border-radius: 10px; corner-shape: superellipse(1.6); padding: 22px 24px; box-shadow: var(--e-4); }
+    border-radius: var(--r-lg); corner-shape: var(--corner); padding: 22px 24px; box-shadow: var(--e-4); }
 .gate h2 { margin: 0 0 10px; font-size: 17px; }
 .gate p { margin: 0 0 12px; color: var(--ink-body); text-wrap: pretty; }
 .gate p strong { color: var(--ink); }
 .gate-missing { margin: 0 0 14px; padding: 0; list-style: none; display: flex;
     flex-direction: column; gap: 8px; }
 .gate-missing li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); }
 .gate-missing strong { font-size: 13px; }
 .gate-missing span { color: var(--ink-body); font-size: 12px; }
 
@@ -874,13 +898,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .search-root { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--ink-body); }
 .found-row { display: flex; align-items: center; gap: 8px; padding: 6px 8px;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: 5px; corner-shape: superellipse(1.6); }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); }
 .found-what { display: flex; align-items: center; gap: 6px; flex: none; }
 .found-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--ink-body); font-size: 12px; }
 /* .badge is an absolutely-positioned grid overlay; this one is inline text. */
 .badge.store { position: static; padding: 0 5px; border: 1px solid var(--edge);
-    border-radius: 3px; background: none; color: var(--ink-body); font-size: 11px; }
+    border-radius: var(--r-xs); background: none; color: var(--ink-body); font-size: 11px; }
 
 /* Sidebar stand-in for the items grid before there is anything to list. */
 .empty-pane { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -896,9 +920,9 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .approved-ref { margin: 6px 0; }
 .approved-ref-thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .approved-thumb { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: 3px; cursor: pointer; }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-xs); cursor: pointer; }
 .approved-thumb.excluded { opacity: 0.3; filter: grayscale(1); border-style: dashed; }
-.placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: 4px; corner-shape: superellipse(1.6);
+.placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: var(--r-sm); corner-shape: var(--corner);
     background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 20px 20px;
     touch-action: none; user-select: none; cursor: grab; }
 .placement-stage:active { cursor: grabbing; }
@@ -944,10 +968,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .engine-meta h6 { margin: 0 0 5px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-body); }
 .engine-row { display: flex; gap: 8px; font-size: 12px; margin-bottom: 3px; align-items: baseline; }
 .engine-row span { color: var(--ink-body); min-width: 82px; font-size: 11px; }
-.engine-row code { background: var(--panel2); padding: 0 5px; border-radius: 3px; }
+.engine-row code { background: var(--panel2); padding: 0 5px; border-radius: var(--r-xs); }
 /* ---- Item layer ---- */
 .item-grid { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 6px; padding: 2px; }
-.item-cell { position: relative; border: 2px solid transparent; border-radius: 5px; corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; padding: 4px 4px 2px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.item-cell { position: relative; border: 2px solid transparent; border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 4px 4px 2px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .item-cell img, .item-cell .tile-placeholder { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; object-fit: contain; }
 .item-cell.selected { border-color: var(--accent); }
 .item-cell .item-name { font-size: 9px; line-height: 1.15; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
@@ -962,7 +986,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
 .frame-list { display: flex; flex-direction: column; gap: 4px; }
 .frame-row { display: flex; gap: 6px; align-items: flex-start; }
-.frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: 3px; flex: none; }
+.frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-xs); flex: none; }
 .frame-fields { flex: 1; display: flex; flex-direction: column; gap: 3px; }
 .frame-label { width: 100%; }
 .frame-role { display: flex; gap: 4px; flex-wrap: wrap; align-items: center; }
@@ -998,7 +1022,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
    "every row after the first", which is where the dividers go. */
 .settings-card { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: 12px; corner-shape: superellipse(1.6); padding: 0 18px;
+    border-radius: var(--r-lg); corner-shape: var(--corner); padding: 0 18px;
     display: flex; flex-direction: column; align-items: stretch; }
 .settings-card > * { padding: 16px 0; }
 .settings-card > .hint { padding-top: 0; }
@@ -1009,8 +1033,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    wrapped second line stays aligned under the first rather than under the icon. */
 .warn-card { display: grid; grid-template-columns: 16px 1fr; gap: 10px;
     align-items: start; background: var(--warn-bg);
-    border: 1px solid var(--warn-edge); border-radius: 12px;
-    corner-shape: superellipse(1.6); color: var(--ink);
+    border: 1px solid var(--warn-edge); border-radius: var(--r-lg);
+    corner-shape: var(--corner); color: var(--ink);
     font: 400 var(--body-size)/1.5 var(--font); }
 .warn-card > svg { color: var(--warn-icon); margin-top: 1px; flex: none; }
 .settings-card > .warn-card { padding: 14px 16px; margin: 16px 0; }
@@ -1029,13 +1053,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .setting-row .row-controls { display: inline-flex; align-items: center; gap: 8px;
     justify-content: flex-end; flex: none; }
 /* The route that actually loaded the data shows the file in place of its button. */
-.loaded-source { display: inline-flex; align-items: center; min-height: 28px; padding: 0 8px;
+.loaded-source { display: inline-flex; align-items: center; min-height: var(--ctl-h); padding: 0 8px;
     max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .loaded-source code { color: var(--ink); }
 /* Inline progress, sized to sit where the row's button was so the row does not reflow. */
-.row-progress { display: inline-flex; align-items: center; gap: 9px; min-height: 28px; }
-.progress-track { width: 96px; height: 4px; border-radius: 999px;
-    corner-shape: superellipse(1.6); background: var(--btn-outline); overflow: hidden; }
+.row-progress { display: inline-flex; align-items: center; gap: 9px; min-height: var(--ctl-h); }
+.progress-track { width: 96px; height: 4px; border-radius: var(--r-pill);
+    corner-shape: var(--corner); background: var(--btn-outline); overflow: hidden; }
 .progress-fill { display: block; height: 100%; border-radius: inherit;
     corner-shape: inherit; background: var(--accent); transition: width 120ms linear; }
 .progress-count { font-variant-numeric: tabular-nums; color: var(--ink-body); }
@@ -1045,8 +1069,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     align-items: center; justify-content: center; background: var(--overlay); }
 .loading-card { display: flex; flex-direction: column; align-items: center; gap: 12px;
     min-width: 260px; max-width: 80vw; padding: 28px 32px; text-align: center;
-    background: var(--panel); border: 1px solid var(--edge); border-radius: 12px;
-    corner-shape: superellipse(1.6); box-shadow: var(--e-3); }
+    background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg);
+    corner-shape: var(--corner); box-shadow: var(--e-3); }
 .loading-card > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 .loading-card > .hint { font-variant-numeric: tabular-nums; }
 
@@ -1055,7 +1079,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    other sets out of view. The row is the unit; the strip is what overflows. */
 .set-rows { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; min-width: 0; }
 .set-row { display: flex; flex-direction: column; gap: 6px; padding: 8px;
-    border: 1.5px solid transparent; border-radius: 12px; corner-shape: superellipse(1.6);
+    border: 1.5px solid transparent; border-radius: var(--r-lg); corner-shape: var(--corner);
     background: color-mix(in srgb, var(--edge) 40%, var(--panel)); min-width: 0; }
 .set-row.active { border-color: var(--cta); }
 .set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1070,8 +1094,8 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     padding-bottom: 4px; scrollbar-width: thin; }
 .frame-cell { position: relative; flex: none; display: flex; flex-direction: column;
     align-items: center; gap: 3px; }
-.frame-cell img { image-rendering: pixelated; border-radius: 8px;
-    corner-shape: superellipse(1.6); background: var(--panel2); cursor: pointer; }
+.frame-cell img { image-rendering: pixelated; border-radius: var(--r-md);
+    corner-shape: var(--corner); background: var(--panel2); cursor: pointer; }
 .frame-cell-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; font-size: 12px; color: var(--ink-body); }
 .frame-cell-add { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px;
@@ -1080,10 +1104,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    corners rounded, so the strip looks like the single image it represents. */
 .frame-strip.joined { gap: 0; }
 .frame-strip.joined .frame-cell img { border-radius: 0; }
-.frame-strip.joined .frame-cell:first-child img { border-radius: 8px 0 0 8px; }
-.frame-strip.joined .frame-cell:last-child img { border-radius: 0 8px 8px 0; }
+.frame-strip.joined .frame-cell:first-child img { border-radius: var(--r-md) 0 0 var(--r-md); }
+.frame-strip.joined .frame-cell:last-child img { border-radius: 0 var(--r-md) var(--r-md) 0; }
 .joined-chip { padding: 0 8px; height: 20px; display: inline-flex; align-items: center;
-    border-radius: 999px; corner-shape: superellipse(1.6); font-size: 12px;
+    border-radius: var(--r-pill); corner-shape: var(--corner); font-size: 12px;
     color: var(--ink-body); background: color-mix(in srgb, var(--edge) 70%, var(--panel)); }
 .spare-row { background: none; border-style: dashed; border-color: var(--edge); }
 .set-row-add { display: flex; }
@@ -1098,13 +1122,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* ---- Item: reference images ---- */
 /* The add tile sits in the reference row's strip, sized like the frames beside it. */
 .item-ref-add { width: 56px; height: 56px; padding: 0; flex: none; justify-content: center;
-    border: 1px dashed var(--edge); border-radius: 8px; corner-shape: superellipse(1.6); }
-.ref-placeholder { display: inline-block; border-radius: 8px;
-    corner-shape: superellipse(1.6); background: var(--panel2); }
+    border: 1px dashed var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); }
+.ref-placeholder { display: inline-block; border-radius: var(--r-md);
+    corner-shape: var(--corner); background: var(--panel2); }
 .frame-cell .item-ref-add { align-self: center; }
 /* Label left, control right — the same row shape the settings drawers use. */
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 9px;
-    min-height: 28px; }
+    min-height: var(--ctl-h); }
 
 /* ---- Set detail column ---- */
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
@@ -1147,11 +1171,11 @@ input[type="range"] { accent-color: var(--cta); }
 input[type="checkbox"] { appearance: none; -webkit-appearance: none; position: relative;
     /* min-height: 0 undoes the 28px the shared input rule sets for text fields. */
     flex: none; width: 36px; height: 20px; min-height: 0; margin: 0; padding: 0; border: none;
-    border-radius: 999px; corner-shape: superellipse(1.6);
+    border-radius: var(--r-pill); corner-shape: var(--corner);
     background: var(--btn-outline); cursor: pointer;
     transition: background 120ms ease; }
 input[type="checkbox"]::after { content: ""; position: absolute; top: 2px; left: 2px;
-    width: 16px; height: 16px; border-radius: 999px; corner-shape: superellipse(1.6);
+    width: 16px; height: 16px; border-radius: var(--r-pill); corner-shape: var(--corner);
     background: #fff; box-shadow: 0 1px 3px #0004;
     transition: translate 120ms ease; }
 input[type="checkbox"]:checked { background: var(--cta); }
@@ -1162,21 +1186,21 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 }
 /* File-picker labels are buttons, not fields — size them to their text. */
 .drawer-body label.file-button { display: inline-flex; flex-direction: row; align-items: center;
-    justify-content: center; height: 28px; padding: 0 8px; }
+    justify-content: center; height: var(--ctl-h); padding: 0 8px; }
 .side-section h5 { display: flex; align-items: center; gap: 4px; }
 .size-controls { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
-.size-controls button { font-size: 16px; height: 28px; }
-.size-controls .file-button { font-size: 16px; height: 28px;
+.size-controls button { font-size: 16px; height: var(--ctl-h); }
+.size-controls .file-button { font-size: 16px; height: var(--ctl-h);
     text-transform: none; letter-spacing: normal; display: inline-flex; align-items: center; }
 /* ---- Item hero preview, frame removal, lightbox ---- */
-.item-hero { position: relative; display: flex; justify-content: center; padding: 8px; background: var(--panel2); border-radius: 6px; corner-shape: superellipse(1.6); margin-bottom: 10px; cursor: zoom-in; }
+.item-hero { position: relative; display: flex; justify-content: center; padding: 8px; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); margin-bottom: 10px; cursor: zoom-in; }
 .item-hero img { width: 176px; height: 176px; image-rendering: pixelated; }
-.hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: 3px; }
+.hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: var(--r-xs); }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: var(--danger-ink); }
 .frame-remove-confirm { color: #fff; background: var(--danger-solid); flex: none; }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
-.lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
+.lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-lg); corner-shape: var(--corner); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .lightbox-image { flex: 1; min-height: 0; object-fit: contain; image-rendering: pixelated; width: 100%; }
 .lightbox.split .lightbox-body { display: flex; gap: 14px; flex: 1; min-height: 0; }
@@ -1213,7 +1237,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
     margin-bottom: 10px; }
 .item-description textarea { width: 100%; }
 .item-description .field-head { display: flex; align-items: center; justify-content: space-between;
-    gap: 9px; min-height: 28px; }
+    gap: 9px; min-height: var(--ctl-h); }
 /* Collapsed fields sit under Animation, side by side when the column is wide enough and
    wrapping to their own lines when it is not — they are short affordances, so a row of them
    costs nothing horizontally and a stack costs a line each. */
@@ -1227,7 +1251,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .item-grid { user-select: none; }
 .drag-handle { cursor: grab; color: var(--ink-body); font-size: 13px; letter-spacing: -2px; padding: 2px 4px 2px 0; flex: none; user-select: none; }
 .drag-handle:active { cursor: grabbing; }
-.frame-drop-tail { border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); color: var(--ink-body); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
+.frame-drop-tail { border: 1px dashed var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner); color: var(--ink-body); font-size: 11px; text-align: center; padding: 6px; margin-top: 2px; }
 .frame-list { user-select: none; }
 .drag-handle { letter-spacing: 0; font-size: 12px; }
 /* ---- Drop feedback ----
@@ -1265,10 +1289,10 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .block-chip { font-size: 16px; padding: 2px 10px;
     box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--block) 67%, transparent); }
 .block-chip.active { box-shadow: inset 0 0 0 2px var(--block); color: var(--block-ink); }
-.block-swatch { width: 16px; height: 16px; border-radius: 4px; flex: none; align-self: center;
+.block-swatch { width: 16px; height: 16px; border-radius: var(--r-sm); flex: none; align-self: center;
     background: var(--block); }
 
-.prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
+.prompt-view { background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); padding: 8px 10px; margin-bottom: 8px; max-height: 300px; overflow-y: auto; }
 .prompt-view h6 { margin: 6px 0 3px; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-body); }
 .prompt-view pre { margin: 0; white-space: pre-wrap; word-break: break-word; font-size: 11.5px; line-height: 1.45;
     user-select: text; -webkit-user-select: text; cursor: text; }
@@ -1320,12 +1344,12 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 /* Revision sets: one row each — colour box (count) + prompt + clear. The active row
    sticks to the top of the scrolling pane while marking areas further down. */
 .revset-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px;
-    padding: 4px 6px; border-radius: 6px; }
+    padding: 4px 6px; border-radius: var(--r-md); }
 .revset-row.active { position: sticky; top: -10px; z-index: 6; background: var(--bg);
     box-shadow: var(--e-1); }
 .revset-row:not(.active) { opacity: 0.55; cursor: pointer; }
 .revset-box { width: 26px; height: 26px; flex: none; display: inline-flex;
-    align-items: center; justify-content: center; border-radius: 5px; color: #fff;
+    align-items: center; justify-content: center; border-radius: var(--r-sm); color: #fff;
     font-weight: 700; font-size: 12px; background: var(--block); }
 
 .revset-prompt { flex: 1; resize: none; field-sizing: content; min-height: 26px;
@@ -1370,13 +1394,13 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 
 .pair-strip { display: flex; gap: 10px; flex-wrap: wrap; }
 .pair-strip .pair { display: inline-flex; gap: 2px; border: 1px solid var(--edge);
-    border-radius: 4px; corner-shape: superellipse(1.6); padding: 2px; }
+    border-radius: var(--r-sm); corner-shape: var(--corner); padding: 2px; }
 .pair-strip img { width: 56px; height: 56px; image-rendering: pixelated; }
 
 /* Round-11: banner, job hero, join icons, help panel, numbering chips. */
 .pane-banner { display: flex; gap: 8px; align-items: flex-start; padding: 6px 8px;
     margin-bottom: 8px; border: 1px solid var(--edge); border-left: 3px solid var(--accent);
-    border-radius: 5px; corner-shape: superellipse(1.6); background: var(--panel); }
+    border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel); }
 .pane-banner .banner-text { flex: 1; min-width: 0; }
 .job-hero { min-height: 46vh; display: flex; flex-direction: column; align-items: center;
     justify-content: center; gap: 8px; text-align: center; }
@@ -1388,24 +1412,24 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .join-btn svg { display: block; }
 .cta2-btn.square { width: 28px; padding: 0; display: inline-flex; align-items: center;
     justify-content: center; }
-.placement-help { border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); background: var(--panel);
+.placement-help { border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel);
     padding: 8px 10px; margin: 0 0 8px; display: flex; flex-direction: column; gap: 5px; }
 .help-row { display: flex; gap: 8px; align-items: center; color: var(--ink-body); font-size: 12px; }
 .help-row .help-what { display: inline-flex; gap: 3px; align-items: center; min-width: 130px;
     color: var(--ink); font-weight: 600; }
 .help-row svg { display: block; }
-.help-row kbd { background: var(--panel2); border: 1px solid var(--edge); border-radius: 3px;
+.help-row kbd { background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-xs);
     padding: 0 4px; font-size: 11px; font-family: inherit; }
 .placement-id { z-index: 2; }
 .placement-align .placement-reset svg, .placement-controls .placement-reset svg { display: block; margin: 0 auto; }
 
 /* Round-12 sizing sweep: consistent 28px control heights, square dismiss buttons. */
-.close-btn { width: 28px; height: 28px; padding: 0; corner-shape: superellipse(1.6); }
+.close-btn { width: 28px; height: var(--ctl-h); padding: 0; corner-shape: var(--corner); }
 .main-tab .tab-close, .platter-cell .cell-remove, .charref-remove,
 .revset-clear, .frame-remove { width: 20px; height: 20px; }
-.results-bar button, .results-bar .file-button { height: 28px; padding-top: 0; padding-bottom: 0; }
+.results-bar button, .results-bar .file-button { height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
 .props-column h5 { padding-right: 4px; }
-.side-section h5 .size-controls .seg-btn { height: 28px; }
+.side-section h5 .size-controls .seg-btn { height: var(--ctl-h); }
 /* Narrow results bars: the centered title becomes its own first row and every button
    wraps below it. */
 /* The container is the bar, not the pane. inline-size containment makes an element the
@@ -1422,7 +1446,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
     color: var(--ink-body); }
 .effort-slider input[type=range] { width: 90px; padding: 0; }
 .effort-slider .effort-name { min-width: 52px; color: var(--ink); }
-.statusbar button { height: 28px; padding-top: 0; padding-bottom: 0; }
+.statusbar button { height: var(--ctl-h); padding-top: 0; padding-bottom: 0; }
 
 /* Icon-only buttons stay square with full-size icons: the 26px control-height sweep
    must not pad seg buttons (padding crushed the flex-shrinking svgs to ~6px). */
@@ -1448,12 +1472,12 @@ fluent-progress-ring { flex: none; }
 
 .notif-filter { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
 .notif-list { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px;
-    border: 1px solid var(--edge); border-radius: 6px; corner-shape: superellipse(1.6); background: var(--panel2); }
+    border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); }
 
 /* Joined runs as single flex strips: exact internal partitioning, zero seams,
    zero stretching. */
 .run-strip { position: absolute; box-sizing: border-box; margin: 0; display: flex;
-    background: var(--panel2); border: 1px dashed var(--edge); border-radius: 4px; corner-shape: superellipse(1.6);
+    background: var(--panel2); border: 1px dashed var(--edge); border-radius: var(--r-sm); corner-shape: var(--corner);
     transition: left 0.18s ease, top 0.18s ease; }
 .run-strip.sel { border-style: solid; border-color: var(--accent); z-index: 1; }
 /* aspect-ratio makes every member box exactly square (the strip's height derives

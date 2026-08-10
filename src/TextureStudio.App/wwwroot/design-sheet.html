@@ -325,12 +325,25 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
   <section class="ds-sec">
     <h2>7 · Geometry</h2>
 
-    <span class="ds-lbl">Control height — 28px standard, 20px for pills and nested closes</span>
+    <span class="ds-lbl">Control geometry</span>
     <div class="ds-row">
-      <button>28px</button><select style="width:110px"><option>28px</option></select>
+      <button>--ctl-h</button><select style="width:110px"><option>--ctl-h</option></select>
       <span class="seg"><button class="seg-btn active">28</button></span>
       <input value="28px" style="width:90px" /><span class="pill pill-done">20</span>
     </div>
+    <table class="ds-tbl">
+      <thead><tr><th>Token</th><th>Value</th><th>Role</th></tr></thead>
+      <tbody>
+        <tr><td>--ctl-h</td><td>28px</td><td>anything you can click or type into</td></tr>
+        <tr><td>--ctl-h-sm</td><td>20px</td><td>count pills, a × nested inside another control</td></tr>
+        <tr><td>--ctl-pad</td><td>8px</td><td>box padding — edge to a leading icon</td></tr>
+        <tr><td>--ctl-gap</td><td>9px</td><td>flex gap — that icon to its label</td></tr>
+      </tbody>
+    </table>
+    <p class="ds-note"><code>--ctl-pad</code> and <code>--ctl-gap</code> are deliberately one pixel
+    apart and must stay that way. One is padding on the box and the other is a flex gap, so the
+    gap keeps the rhythm correct when an icon is swapped or dropped — collapsing them onto a single
+    spacing step would break that.</p>
 
     <span class="ds-lbl">Elevation — four steps, alpha rising with the layer</span>
     <div class="ds-grid">
@@ -341,17 +354,19 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-card" style="box-shadow:var(--e-drawer)"><span class="ds-mono">--e-drawer<br>the one sideways shadow</span></div>
     </div>
 
-    <span class="ds-lbl">Corners — <code>border-radius</code> plus <code>corner-shape: superellipse(1.6)</code></span>
+    <span class="ds-lbl">Corners — multiples of four, plus a badge step and the pill</span>
     <div class="ds-row">
-      <span class="ds-mono">4px</span><span class="ds-box" style="border-radius:4px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">6px</span><span class="ds-box" style="border-radius:6px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">8px</span><span class="ds-box" style="border-radius:8px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">12px</span><span class="ds-box" style="border-radius:12px; corner-shape:superellipse(1.6)"></span>
-      <span class="ds-mono">999px</span><span class="ds-box" style="border-radius:999px; corner-shape:superellipse(1.6)"></span>
+      <span class="ds-box" style="border-radius:var(--r-xs); corner-shape:var(--corner)"></span><span class="ds-mono">--r-xs 3px<br>badges over artwork</span>
+      <span class="ds-box" style="border-radius:var(--r-sm); corner-shape:var(--corner)"></span><span class="ds-mono">--r-sm 4px<br>cells, thumbs, chips</span>
+      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>inline cards, menu rows, tabs</span>
+      <span class="ds-box" style="border-radius:var(--r-lg); corner-shape:var(--corner)"></span><span class="ds-mono">--r-lg 12px<br>cards, popups, drawers</span>
+      <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill<br>buttons, fields, pills</span>
     </div>
-    <p class="ds-note">A radius of 0 leaves nothing to reshape, so an override that drops the radius
-    silently drops the squircle with it. And a border follows <code>corner-shape</code> where a
-    box-shadow's <em>spread</em> does not — rings drawn with <code>box-shadow: 0 0 0 Npx</code> come
+    <p class="ds-note"><code>--corner</code> goes with every one of them.
+    <code>border-radius</code> sets the corner's size and <code>corner-shape</code> reshapes the
+    curve inside it, so a radius of 0 leaves nothing to reshape — an override that drops the radius
+    silently drops the squircle too. And a border follows <code>corner-shape</code> where a
+    box-shadow's <em>spread</em> does not: rings drawn with <code>box-shadow: 0 0 0 Npx</code> come
     out as rounded rects around a squircle fill, which is why active states use a transparent border
     at rest and colour it, or an <em>inset</em> shadow.</p>
 

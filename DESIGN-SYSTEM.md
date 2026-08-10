@@ -30,7 +30,8 @@ moved — and the design sheet renders through the real stylesheet, so it tracks
 | 3 | One drop-indicator rule | **done** |
 | 4 | One status palette | **done** |
 | 5 | Token gaps — stacking + elevation | **done** |
-| 5 | Token gaps — radius + spacing | *open* |
+| 5 | Token gaps — radius + control geometry | **done** |
+| 5 | Token gaps — a uniform spacing scale | *withdrawn, see below* |
 | 6 | Keyboard focus | **done** |
 | 7 | Colour roles onto the fixed points | **done** — this table claimed it once before it was true; see below |
 | 8 | Layer the ink tokens | **done** |
@@ -39,11 +40,22 @@ moved — and the design sheet renders through the real stylesheet, so it tracks
 | 11 | Reorganise the file | *open* |
 | — | Control text at 16px | *question, see Open questions* |
 
-**Why the two open items are open.** Radius and spacing are mechanical but touch ~100 call sites
-and shift some corners by 1–3px, so they want their own pass with the sheet open alongside. The
-file reorganisation is the highest-churn change of the set and the one where equal-specificity
-source order can silently change which rule wins — a probe over 87 families is good evidence but
-not proof across 1400 lines, so it deserves to land alone rather than buried under everything else.
+**The uniform spacing scale is withdrawn, because the premise was wrong.** This document said
+eleven gap values had "no scale", and cited 8 and 9 as two spellings of "gap inside a control".
+They are not: 8px is padding on the box, from its edge to a leading icon, and 9px is a *flex gap*
+from that icon to its label. The distinction is deliberate, documented in app.css, and load-bearing
+— the gap keeps the rhythm correct when an icon is swapped or dropped, which padding could not.
+Collapsing them onto one step would have undone a decision, not removed drift.
+
+What was actually worth doing there is done: the roles are tokenised (`--ctl-h` at 27 call sites,
+`--ctl-h-sm`, `--ctl-pad`, `--ctl-gap`) so the values stop being restated, without flattening what
+they mean. A general spacing scale can wait until there is evidence that the remaining gap values
+are accidental rather than tuned — reading the comments first, since several are.
+
+**Why the file reorganisation is still open.** It is the highest-churn change of the set and the
+one where equal-specificity source order can silently change which rule wins — a probe over 87
+families is good evidence but not proof across 1400 lines, so it deserves to land alone rather
+than buried under everything else.
 
 **§7 was marked done before it was.** Only the region identity colours had been tokenised; eleven
 literals were still sitting in rules, three of which ignored the scheme entirely — which is the
