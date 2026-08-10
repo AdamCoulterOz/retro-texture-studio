@@ -830,3 +830,13 @@ Three changes that each pick one job for one mark.
   Seeding the list from the legacy handle is flagged as done rather than inferred
   from the list being empty. Inferred, forgetting the last project put it
   straight back, which reads as a broken button.
+- **The wizard owns when it closes.** It was rendered on `!Workspace.IsOpen`,
+  which is fine for a window that only ever waits for a workspace and wrong for
+  one that CREATES one: picking a folder at step one opened a workspace, the
+  condition went false, and the window vanished two steps before the project was
+  usable. It has its own flag now and raises OnFinished when there is nothing
+  left to set up, which is either the last step's button or a folder that
+  arrived already carrying its game data.
+  Stepping back to the fork mid-setup used to strand an opened, half-configured
+  folder among options that would all reopen something else, so the fork offers
+  to continue when it finds one.

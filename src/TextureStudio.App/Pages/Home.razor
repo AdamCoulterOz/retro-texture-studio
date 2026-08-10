@@ -12,10 +12,14 @@
 @* The gate and the wizard share a shell but never a moment: the gate means the browser cannot
    run the studio at all, so it wins. The wizard only asks once the startup reconnect has had
    its turn and come back empty — showing it before that would flash a "no workspace" dialog in
-   front of a workspace that was about to open. *@
-@if (_startupSettled && Support.IsSupported && !State.Workspace.IsOpen)
+   front of a workspace that was about to open.
+
+   Its own flag, not "is there a workspace". Setting up a new project OPENS a workspace at step
+   one, and keying the window on that made it vanish the moment a folder was picked, dropping
+   the user into the app three steps early. The wizard says when it is finished. *@
+@if (_startupSettled && Support.IsSupported && _wizardOpen)
 {
-    <WorkspaceWizard />
+    <WorkspaceWizard OnFinished="() => _wizardOpen = false" />
 }
 
 <PageTitle>Retro Texture Studio</PageTitle>
@@ -896,6 +900,11 @@
     /// it so a workspace that is about to open is never asked about.</summary>
     private bool _startupSettled;
 
+    /// <summary>The wizard is on screen. Owned here rather than derived from the workspace,
+    /// because the new-project route opens a workspace at its first step and would otherwise
+    /// close the window it is still walking through.</summary>
+    private bool _wizardOpen;
+
     private bool _workspaceWasOpen;
     private List<string> _models = [];
     private DotNetObjectReference<Home>? _selfRef;
@@ -1067,6 +1076,14 @@
 
     private void OnStateChanged()
     {
+        // Closing a workspace brings the wizard back: it is the only way in.
+        if (_workspaceWasOpen && !State.Workspace.IsOpen)
+        {
+            _wizardOpen = true;
+        }
+        _workspaceWasOpen = State.Workspace.IsOpen;
+
+
         // A new selection reopens the Item column: it was closed for the previous one.
         var selectionKey = SelectionKey();
         if (selectionKey != _lastSelectionKey)
@@ -1181,6 +1198,8 @@
             await RestoreLayoutAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
             _startupSettled = true;
+            _wizardOpen = !State.Workspace.IsOpen;
+            _workspaceWasOpen = State.Workspace.IsOpen;
             // Re-grant the search folder silently, but only scan when there is nothing to
             // work on yet — a scan is thousands of directory listings, not worth doing on a
             // session that already has its game data.

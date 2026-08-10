@@ -1096,6 +1096,15 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Room for the x to sit over, so it never lands on top of the last letters of a name. */
 .recent-row:hover .recent-open { padding-right: 32px; }
 .wizard-recents-pick { margin-top: 6px; align-self: flex-start; }
+/* Shown only when the fork is reached with a setup already part-done, so it sits above the two
+   routes rather than competing with them: finishing what is started comes before choosing
+   again. */
+.wizard-resume { display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    margin-bottom: 14px; padding: 10px 14px; background: var(--panel2);
+    border: 1px solid var(--edge); border-radius: calc(var(--r-row) + var(--nest-set));
+    corner-shape: var(--corner); }
+.wizard-resume .hint { flex: 1; min-width: 0; }
+.wizard-resume strong { color: var(--ink); }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }

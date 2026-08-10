@@ -50,6 +50,18 @@
                 The studio keeps everything in a folder you choose: your game data, every redraw,
                 the project file. Nothing is uploaded, so that folder <em>is</em> the project.
             </p>
+            @if (State.Workspace.IsOpen)
+            {
+                @* Reachable by stepping back from a setup already under way. Without this the
+                   only moves left would reopen something, stranding a folder that is already
+                   open and half configured. *@
+                <div class="wizard-resume">
+                    <span class="hint">Setting up <strong>@State.Workspace.Name</strong>.</span>
+                    <button class="cta-btn" @onclick="() => _step = State.Archive is null ? Step.Game : Step.Data">
+                        Continue
+                    </button>
+                </div>
+            }
             <div class="wizard-choices">
                 @* The left side is a panel rather than a button: it holds a list of controls, and
                    a button cannot contain buttons. The right side stays one big target, which is
@@ -220,9 +232,8 @@
             <span class="wizard-nav-spacer"></span>
             @if (_step == Step.Data)
             {
-                @* No handler: once the archive is in, the host stops rendering this window on
-                   its own. The button is here to say the setup is finished, not to close it. *@
-                <button class="cta-btn" disabled="@(State.Archive is null)">Start working</button>
+                <button class="cta-btn" disabled="@(State.Archive is null)"
+                        @onclick="() => OnFinished.InvokeAsync()">Start working</button>
             }
             else
             {
@@ -240,6 +251,10 @@
     /// Read here rather than passed in. The host reads it once at startup, but this window is
     /// created fresh every time it appears — including after closing one project and picking
     /// another — and a name captured at startup would by then be naming the wrong folder.</summary>
+    /// <summary>Raised when there is nothing left to set up. The host closes the window on
+    /// this rather than on the workspace opening, because opening one is step one of three.</summary>
+    [Parameter] public EventCallback OnFinished { get; set; }
+
     private IReadOnlyList<RecentProject> _recents = [];
 
     protected override async Task OnInitializedAsync() =>
@@ -322,6 +337,7 @@
         }
         if (State.Archive is not null)
         {
+            await OnFinished.InvokeAsync();
             return;
         }
         _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
