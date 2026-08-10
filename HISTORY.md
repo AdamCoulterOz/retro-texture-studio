@@ -711,3 +711,15 @@ Three changes that each pick one job for one mark.
   was already the genuine Fluent regular in the app — it was the *design sheet*
   that had a hand-drawn stroke arrow), settings, and add. Chevron gained filled
   faces in all four directions.
+- **Toggled-on became `--accent` rather than the yellow.** That token is already
+  themed, so it needs no second value and no dark override — the one place the
+  accent is stated stays the one place it is decided. Measured 3.73:1 in dark and
+  4.13:1 in light on `--btn-active`; both are under AA for normal text, and both
+  are the accent's own numbers rather than anything this change introduced.
+- **The prompt-alias toggle stopped being its own control.** It carried a private
+  ruleset — padding, background, border, cursor, rest ink, hover ink — that added
+  up to a button 4px shorter than its neighbours, unfilled on hover where they
+  fill, lighting `--ink` where they light `--btn-fg-strong`. None of it was a
+  decision; it predated the base rule. It is a plain `.icon-btn` now, its
+  `.alias-toggle.active { color: var(--accent) }` is gone because the base rule
+  says that already, and the class no longer exists.

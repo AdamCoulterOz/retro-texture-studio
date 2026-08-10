@@ -138,12 +138,11 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        re-points it the same way it re-points the rest of the triad, so only the plain family is
        yellow and Generate, Secondary, destructive and Update are untouched.
 
-       Dark takes the Update pill's hover yellow by alias, so those two cannot drift. Light
-       cannot: --update-fill-hover is a BACKGROUND there, sitting under near-black ink, and the
-       same value as a foreground on --btn-active #f3f3f3 measures 1.67:1. #8a6400 is that hue
-       carried down to where it reads on a near-white fill. So the alias lives in the dark block
-       and the light value is stated. */
-    --btn-fg-on: #8a6400;
+       --accent, which is already themed per scheme, so this needs no second value and no dark
+       override — the one place the accent is stated stays the one place it is decided. It also
+       collapses a case that used to be special: the prompt-alias toggle had its own rule saying
+       "toggled means accent", written before the base rule could say it. */
+    --btn-fg-on: var(--accent);
     /* Type scale. Helvetica Neue with the system stack behind it — Segoe/system-ui carry
        Windows and Linux, where Neue does not ship. "Medium" is weight 500; Neue exposes it as
        a real cut, and the fallbacks synthesise it rather than jumping to bold. */
@@ -312,7 +311,6 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
            Hover and toggled lift off the section background rather than dropping onto it. */
         --btn-fg: #878787; --btn-fg-strong: #ffffff;
         --btn-hover: #313131; --btn-active: #3d3d3d; --btn-outline: #313131;
-        --btn-fg-on: var(--update-fill-hover);
         --warn-bg: #2a1c13; --warn-edge: #3d2a1c; --warn-icon: #e8863c;
         --danger-fill: #362a29; --danger-hover: #4b3230; --danger-ink: #ed716a;
         --field: #282828;
@@ -750,10 +748,8 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    An icon with no filled path simply has no .ic-filled, and these rules find nothing to swap —
    so an icon can gain its second face later without anything here changing. */
 .ic-filled { display: none; }
-:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn,
-    .seg-btn, .alias-toggle):is(:hover, .active) .ic-regular { display: none; }
-:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn,
-    .seg-btn, .alias-toggle):is(:hover, .active) .ic-filled { display: inline; }
+:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn, .seg-btn):is(:hover, .active) .ic-regular { display: none; }
+:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn, .seg-btn):is(:hover, .active) .ic-filled { display: inline; }
 /* A disabled button is not being pointed at in any sense that matters — it cannot respond — so
    it keeps the resting face even under the cursor. */
 :is(button, .cta-btn, .cta2-btn, .danger-btn):disabled:hover .ic-regular { display: inline; }
@@ -1555,10 +1551,11 @@ which is why the split went unnoticed. */
 .chevron svg { display: block; }
 .alias-row { display: flex; gap: 4px; align-items: center; }
 .alias-row input { flex: 1; min-width: 0; }
-.alias-toggle { padding: 2px 4px; background: none; border: none; color: var(--ink-body);
-    display: inline-flex; align-items: center; cursor: pointer; }
-.alias-toggle:hover { color: var(--ink); border: none; }
-.alias-toggle.active { color: var(--accent); }
+/* The alias toggle is a plain .icon-btn. It used to restate the base button from scratch —
+   its own padding, background, border, cursor, rest ink and hover ink — arriving at a control
+   28px wide buttons sat beside but that was 4px shorter, unfilled on hover where they fill, and
+   lit --ink where they light --btn-fg-strong. Nothing about it was ever a design decision; it
+   was a rule written before there was a base rule to lean on. */
 .alias-input { width: 100%; }
 /* Jobs popup shows ~10 rows before scrolling. */
 .jobs-popup { max-height: min(560px, 72vh); overflow-y: auto; }
