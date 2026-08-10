@@ -1184,6 +1184,19 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* The spare row's heading is a label, not a control, so it stays plain. */
 .set-name-static { display: inline-flex; align-items: center; gap: 8px; padding: 0 8px;
     font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink-body); }
+/* A long set name truncates rather than wrapping. The button is one control height, so a
+   second line has nowhere to go: it spills past the fill that is supposed to contain it.
+   min-width: 0 on the button is what lets it shrink at all — a flex item's automatic minimum
+   is its content, so without it the button refuses to go below the name's full width and
+   pushes the head out instead.
+   The name is the part that gives way and the pills keep their size, the same order of
+   precedence a tab's label and the lightbox's title use: the count is short, fixed and the
+   thing being counted, so shortening it to make room for a name is the wrong trade. */
+.set-name, .set-name-static { min-width: 0; }
+.set-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Everything else in the head holds its width, or the row would shrink the × and the chip
+   before it shrank the name they sit beside. */
+.joined-chip, .set-row-remove { flex: none; }
 .frame-strip { display: flex; gap: 8px; overflow-x: auto; overflow-y: hidden;
     padding-bottom: 4px; scrollbar-width: thin; }
 .frame-cell { position: relative; flex: none; display: flex; flex-direction: column;

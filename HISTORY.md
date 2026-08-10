@@ -640,3 +640,13 @@ Three changes that each pick one job for one mark.
   are `<IconChevron Dir="…" />` in a 28×28 `.icon-btn` — and the
   `.lightbox-nav button { padding: 0 8px }` that would have made them 44px wide
   is gone. Checking before adding a file cost one script and saved two.
+- **A set's name truncates rather than wrapping.** The button is one control
+  height, so the second line had nowhere to go — it rendered straight past the
+  fill meant to contain it. The name went into a `.set-name-text` span, because
+  `text-overflow` needs an element to clip and the label had been a bare text
+  node sharing the button with its pills. The unlock is `min-width: 0` on the
+  button itself: a flex item's automatic minimum is its content, so without it
+  the button will not shrink at all and pushes its row's head out instead of
+  ellipsising. The pills hold their width and the name gives way — a count is
+  short, fixed, and the thing being counted, which is the same precedence a
+  tab's label and the lightbox's title already use.

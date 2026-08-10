@@ -188,7 +188,8 @@
                     <button class="set-name @(State.ReferencesSelected ? "active" : "")"
                             title="label and reorder the reference images"
                             @onclick="() => State.SelectReferences()">
-                        Reference images <span class="job-num">@item.References.Count</span>
+                        <span class="set-name-text">Reference images</span>
+                        <span class="job-num">@item.References.Count</span>
                     </button>
                     @if (item.References is not { Count: > 0 })
                     {
@@ -240,7 +241,7 @@
                         <button class="set-name @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
                                 title="open this set"
                                 @onclick="() => State.SelectSet(rowSet)">
-                            @(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")
+                            <span class="set-name-text">@(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")</span>
                             <FramePills Keys="rowSet.TileKeys" />
                         </button>
                         @if (rowSet.Kind == FrameSetKind.Join)
@@ -294,7 +295,7 @@
                      @ondrop="() => DropOnRow(item, null, -1)">
                     <div class="set-row-head">
                         <span class="set-name-static">
-                            @(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")
+                            <span class="set-name-text">@(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")</span>
                             <FramePills Keys="spare" />
                         </span>
                     </div>

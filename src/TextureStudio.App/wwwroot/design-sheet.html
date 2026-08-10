@@ -301,10 +301,10 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     </div>
 
     <span class="ds-lbl">Frame-set rows — one per set, the strip scrolling on its own axis</span>
-    <div class="set-rows" style="max-width:520px">
+    <div class="set-rows" style="max-width:300px">
       <div class="set-row active">
         <div class="set-row-head">
-          <button class="set-name active">Red / Light <span class="frame-pills"><span class="pill pill-redrawn">3</span></span></button>
+          <button class="set-name active"><span class="set-name-text">Shuttle Hangar &mdash; Red / Light</span><span class="frame-pills"><span class="pill pill-redrawn">3</span></span></button>
           <button class="close-btn set-row-remove" title="delete this set"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.08859 2.21569L2.14645 2.14645C2.32001 1.97288 2.58944 1.9536 2.78431 2.08859L2.85355 2.14645L6 5.293L9.14645 2.14645C9.34171 1.95118 9.65829 1.95118 9.85355 2.14645C10.0488 2.34171 10.0488 2.65829 9.85355 2.85355L6.707 6L9.85355 9.14645C10.0271 9.32001 10.0464 9.58944 9.91141 9.78431L9.85355 9.85355C9.67999 10.0271 9.41056 10.0464 9.21569 9.91141L9.14645 9.85355L6 6.707L2.85355 9.85355C2.65829 10.0488 2.34171 10.0488 2.14645 9.85355C1.95118 9.65829 1.95118 9.34171 2.14645 9.14645L5.293 6L2.14645 2.85355C1.97288 2.67999 1.9536 2.41056 2.08859 2.21569L2.14645 2.14645L2.08859 2.21569Z" fill="currentColor"/></svg></button>
         </div>
         <div class="frame-strip">
@@ -315,7 +315,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       </div>
       <div class="set-row">
         <div class="set-row-head">
-          <button class="set-name">Sign <span class="frame-pills"><span class="pill pill-redrawn">1</span><span class="pill pill-original">1</span></span></button>
+          <button class="set-name"><span class="set-name-text">Sign</span><span class="frame-pills"><span class="pill pill-redrawn">1</span><span class="pill pill-original">1</span></span></button>
           <span class="joined-chip" title="these frames butt together into one image">joined</span>
         </div>
         <div class="frame-strip joined">
@@ -324,7 +324,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         </div>
       </div>
       <div class="set-row spare-row">
-        <div class="set-row-head"><span class="set-name-static">Unassigned <span class="frame-pills"><span class="pill pill-original">2</span></span></span></div>
+        <div class="set-row-head"><span class="set-name-static"><span class="set-name-text">Unassigned</span><span class="frame-pills"><span class="pill pill-original">2</span></span></span></div>
         <div class="frame-strip">
           <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">w58</span></div>
           <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">w59</span></div>
@@ -337,6 +337,13 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     to reach 23px. At 32px the row's corner curved away from the shape sitting 9px inside it — the
     same mismatch the settings card had. The spare row is the same shape with a dashed edge and no
     fill, and its heading is a label rather than a button because there is no set to open.</p>
+    <p class="ds-note"><b>A long set name truncates; it does not wrap.</b> The button is one control
+    height, so a second line has nowhere to go &mdash; it spills straight past the fill meant to
+    contain it. The name is the part that gives way and the count keeps its width, the same order of
+    precedence a tab&rsquo;s label and the lightbox&rsquo;s title use: a pill is short, fixed, and the
+    thing being counted. What makes it possible is <code>min-width: 0</code> on the button, since a
+    flex item&rsquo;s automatic minimum is its own content &mdash; without it the button simply refuses
+    to shrink and pushes the head out instead of ellipsising.</p>
 
     <span class="ds-lbl">Job cards — one per job, tinted by status</span>
     <div class="ds-row" style="align-items: stretch">
