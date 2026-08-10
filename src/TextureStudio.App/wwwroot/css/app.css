@@ -214,10 +214,16 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        because a pill radius on a square turns it into a circle and crops the art inside it.
        So the question for a new rule is not "which step" but "does this box contain artwork".
 
-       --corner goes with every one of them. border-radius sets the corner's size and
-       corner-shape reshapes the curve inside it, so a radius of 0 leaves nothing to reshape —
-       an override that drops the radius silently drops the squircle too. They are declared
-       together everywhere for that reason. */
+       --corner goes with BOTH of them, and that is the whole point: the two values differ only
+       in how far the corner is cut, never in its shape. Both are the same superellipse; --r-md
+       is simply that curve constrained to 8px.
+
+       Declare them together, always. border-radius sets the corner's size and corner-shape
+       reshapes the curve inside it, so a radius of 0 leaves nothing to reshape and a radius
+       without a corner-shape draws a plain arc. Nine rules had drifted into exactly that —
+       badges, thumbnails, the cell labels, the revision row and box, the kbd chip — and it went
+       unnoticed while they sat at 3px and 4px, where nobody can tell an arc from a superellipse.
+       Making the pill the default is what exposed them. */
     --r-md: 8px;      /* two kinds of box. Anything holding a picture — the cell, the thumbnail,
                          the frame around either — because a pill radius on a square makes it a
                          circle and crops the art. And anything large enough that a pill stops
@@ -456,7 +462,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    the rule now says what it is rather than what it was. `display` and `font-weight` are spelled
    out because they used to arrive from Bootstrap's identically-named .badge. */
 .badge { display: inline-block; padding: 0 5px; border: 1px solid var(--edge);
-    border-radius: var(--r-pill); background: none; color: var(--ink-body);
+    border-radius: var(--r-pill); corner-shape: var(--corner); background: none; color: var(--ink-body);
     font-size: 11px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .join-btn { height: var(--ctl-h); font-size: 16px; }
 .join-btn.ticked { color: var(--accent); }
@@ -520,7 +526,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    any more, so these lean on the same tint button.active uses to signal state. */
 .charref-btn { position: relative; }
 .charref-btn.active { background: var(--btn-active); color: var(--btn-fg-strong); }
-.charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: var(--r-md); }
+.charref-thumb { width: 24px; height: 24px; object-fit: cover; border-radius: var(--r-md); corner-shape: var(--corner); }
 .charref-remove { position: absolute; top: -7px; right: -7px; padding: 0 4px; font-size: 16px;
     background: color-mix(in srgb, var(--panel) 82%, transparent);
     opacity: 0; pointer-events: none; transition: opacity 0.1s; }
@@ -540,7 +546,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .abs-cell.sel { border-style: solid; border-color: var(--accent); z-index: 1; }
 
 .platter-cell img { width: 100%; height: 100%; image-rendering: pixelated; object-fit: contain; }
-.platter-cell .cell-label, .run-cell .cell-label { position: absolute; left: 3px; top: 2px; font-size: 10px; color: var(--overlay-text); background: var(--overlay); padding: 0 3px; border-radius: var(--r-pill); }
+.platter-cell .cell-label, .run-cell .cell-label { position: absolute; left: 3px; top: 2px; font-size: 10px; color: var(--overlay-text); background: var(--overlay); padding: 0 3px; border-radius: var(--r-pill); corner-shape: var(--corner); }
 .platter-abs .platter-cell .cell-label, .platter-abs .run-cell .cell-label { opacity: 0; transition: opacity 0.1s; }
 .platter-abs .platter-cell:hover .cell-label, .platter-abs .run-cell:hover .cell-label { opacity: 1; }
 /* The one button that keeps a resting fill: it floats over artwork, where an unfilled × would
@@ -919,7 +925,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .approved-ref { margin: 6px 0; }
 .approved-ref-thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
 .approved-thumb { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated;
-    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); cursor: pointer; }
+    background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); cursor: pointer; }
 .approved-thumb.excluded { opacity: 0.3; filter: grayscale(1); border-style: dashed; }
 .placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: var(--r-md); corner-shape: var(--corner);
     background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 20px 20px;
@@ -995,7 +1001,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    sits below the body scale and lets the value carry the weight. */
 .item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
-.frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-md); flex: none; }
+.frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); flex: none; }
 .frame-label { width: 100%; }
 .side-section h5 { cursor: pointer; user-select: none; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
@@ -1198,7 +1204,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 /* ---- Item hero preview, frame removal, lightbox ---- */
 .item-hero { position: relative; display: flex; justify-content: center; padding: 8px; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); margin-bottom: 10px; cursor: zoom-in; }
 .item-hero img { width: 176px; height: 176px; image-rendering: pixelated; }
-.hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: var(--r-pill); }
+.hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: var(--r-pill); corner-shape: var(--corner); }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: var(--danger-ink); }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
@@ -1341,12 +1347,12 @@ which is why the split went unnoticed. */
 /* Revision sets: one row each — colour box (count) + prompt + clear. The active row
    sticks to the top of the scrolling pane while marking areas further down. */
 .revset-row { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 6px;
-    padding: 4px 6px; border-radius: var(--r-pill); }
+    padding: 4px 6px; border-radius: var(--r-pill); corner-shape: var(--corner); }
 .revset-row.active { position: sticky; top: -10px; z-index: 6; background: var(--bg);
     box-shadow: var(--e-1); }
 .revset-row:not(.active) { opacity: 0.55; cursor: pointer; }
 .revset-box { width: 26px; height: 26px; flex: none; display: inline-flex;
-    align-items: center; justify-content: center; border-radius: var(--r-pill); color: #fff;
+    align-items: center; justify-content: center; border-radius: var(--r-pill); corner-shape: var(--corner); color: #fff;
     font-weight: 700; font-size: 12px; background: var(--block); }
 
 .revset-prompt { flex: 1; resize: none; field-sizing: content; min-height: 26px;
@@ -1412,7 +1418,7 @@ which is why the split went unnoticed. */
 .help-row .help-what { display: inline-flex; gap: 3px; align-items: center; min-width: 130px;
     color: var(--ink); font-weight: 600; }
 .help-row svg { display: block; }
-.help-row kbd { background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-pill);
+.help-row kbd { background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner);
     padding: 0 4px; font-size: 11px; font-family: inherit; }
 .placement-id { z-index: 2; }
 .placement-align .placement-reset svg, .placement-controls .placement-reset svg { display: block; margin: 0 auto; }
