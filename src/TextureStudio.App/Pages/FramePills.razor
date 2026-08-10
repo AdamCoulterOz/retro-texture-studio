@@ -1,0 +1,53 @@
+@using TextureStudio.App.Services
+@inject StudioState State
+
+@* How many frames a group holds, and how many of them have been redrawn, as one object.
+
+   A capsule split into segments — green for frames that have redrawn art, grey for frames still
+   showing the original. Only a status actually present gets a segment, so a fully redrawn group
+   is a single green capsule rather than a green segment beside an empty grey one. The shape is
+   the same either way: the wrapper carries the pill silhouette and clips its children to it, so
+   one segment and two are the same object at different fills.
+
+   "Has redrawn art" is StudioState.HasRedrawnArt, which is the test the Preview toggle draws by
+   rather than the narrower "is a redraw stored against this key". A derived dark holds no redraw
+   of its own — its art is generated from a light counterpart — so it counts as redrawn exactly
+   when that counterpart has one. Counting stored redraws instead would report a frame as
+   untouched while Preview showed it redrawn, which is the kind of disagreement a count exists to
+   prevent.
+
+   Split rather than two adjacent pills because the group is one thing. Two pills read as two
+   counts that happen to be next to each other; one divided capsule reads as "9 of these 14",
+   which is the actual question — how far through is this item.
+
+   The same component draws the counts on the Category grid's cells and on the Item column's
+   set rows, so the number beside a set name and the number on the grid cell above it are the
+   same number counted the same way. *@
+<span class="frame-pills" title="@Title">
+    @if (Redrawn > 0)
+    {
+        <span class="pill pill-redrawn">@Redrawn</span>
+    }
+    @if (Original > 0)
+    {
+        <span class="pill pill-original">@Original</span>
+    }
+</span>
+
+@code {
+    /// <summary>The frames to count. Order does not matter; only the redraw status of each.</summary>
+    [Parameter, EditorRequired] public IReadOnlyCollection<string> Keys { get; set; } = [];
+
+    private int Total => Keys.Count;
+    private int Redrawn { get; set; }
+    private int Original => Total - Redrawn;
+
+    private string Title => Redrawn == 0 ? $"{Total} frames, none redrawn yet"
+        : Original == 0 ? $"{Total} frames, all redrawn"
+        : $"{Redrawn} of {Total} frames redrawn";
+
+    /// <summary>Counted in OnParametersSet rather than inline in the markup: an item cell is
+    /// rendered once per item in a grid of a few hundred, so this walks each group once per
+    /// render instead of once per segment.</summary>
+    protected override void OnParametersSet() => Redrawn = Keys.Count(State.HasRedrawnArt);
+}

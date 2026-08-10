@@ -443,18 +443,14 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .tile-cell img { width: 64px; height: 64px; image-rendering: pixelated; display: block; }
 .tile-cell.selected { border-color: var(--accent); }
 .tile-placeholder { width: 64px; height: 64px; background: var(--panel2); }
-/* display/font-weight/text-align/white-space were coming from Bootstrap's .badge, which
-   collided with this one by name. They are spelled out here now that the reboot is gone —
-   bold at 9px is what keeps a count legible over artwork. Deliberately NOT carried over:
-   Bootstrap's second .badge rule also set `top: -1px`, which .badge.frames inherited on top of
-   its own `bottom: 20px`. An absolutely positioned box given both, with auto height, stretches
-   between them — so the frame count was pinned near the top of the tile rather than sitting
-   20px up from the bottom as its rule asks. Dropping the reboot fixes that. */
-.badge { position: absolute; display: inline-block; font-size: 9px; font-weight: 700;
-    line-height: 1; text-align: center; white-space: nowrap; vertical-align: baseline;
-    padding: 1px 3px; border-radius: var(--r-xs); background: var(--overlay); color: var(--overlay-text); }
-.badge.redraw { right: 2px; top: 2px; width: 8px; height: 8px; background: var(--ok); border-radius: 50%; }
-.badge.role { left: 2px; bottom: 2px; color: var(--ink-body); }
+/* An inline label chip — currently just the store a located game copy came from. It used to be
+   an overlay that grid cells stacked on artwork, which is why it carried position:absolute and
+   the overlay fill; the counts moved to .frame-pills and the one remaining user is inline, so
+   the rule now says what it is rather than what it was. `display` and `font-weight` are spelled
+   out because they used to arrive from Bootstrap's identically-named .badge. */
+.badge { display: inline-block; padding: 0 5px; border: 1px solid var(--edge);
+    border-radius: var(--r-xs); background: none; color: var(--ink-body);
+    font-size: 11px; font-weight: 700; line-height: 1; text-align: center; white-space: nowrap; }
 .join-btn { height: var(--ctl-h); font-size: 16px; }
 .join-btn.ticked { color: var(--accent); }
 /* Main-area tabs: the grid is the permanent first tab; every opened job/import result
@@ -708,6 +704,28 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    three of the five had drifted apart. The contrast reasoning that picked these values lives
    with the list itself. */
 .pill-progress { background: var(--st-running); }
+/* ---- Frame counts, split by redraw status ----
+   The same construction as .seg, at the 20px pill scale instead of 28px: one shape on the
+   wrapper, overflow:hidden clipping square-cornered children to it, so no segment needs a
+   matching radius and the two ends come out as one capsule. Filled rather than outlined,
+   because this reports a status rather than offering a choice.
+
+   A single segment is therefore a pill, with no special case — the wrapper clips it to the same
+   silhouette whether it is alone or beside another. That is what lets the component render one
+   object for every group and let the fills say how far through it is.
+
+   Green is "has a generated redraw", grey is "still the original art" — the two states the
+   Preview toggle swaps the whole grid between. Grey is --ink-body rather than a new value: an
+   original frame is not a status, it is the absence of one. */
+.frame-pills { display: inline-flex; align-items: stretch; height: var(--ctl-h-sm);
+    border-radius: var(--r-pill); corner-shape: var(--corner); overflow: hidden; flex: none; }
+/* Segments give up the pill's own round ends and fixed width: the wrapper owns the shape now,
+   and a segment has to grow for a two-digit count instead of clipping it. */
+.frame-pills .pill { width: auto; min-width: var(--ctl-h-sm); height: 100%;
+    padding: 0 5px; border-radius: 0; }
+.frame-pills .pill + .pill { margin-left: 0; }
+.pill-redrawn { background: var(--ok); }
+.pill-original { background: var(--ink-body); }
 .pill-review { background: var(--st-review); }
 .pill-done { background: var(--st-done); }
 .pill-failed { background: var(--st-failed); }
@@ -903,8 +921,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .found-where { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis;
     white-space: nowrap; color: var(--ink-body); font-size: 12px; }
 /* .badge is an absolutely-positioned grid overlay; this one is inline text. */
-.badge.store { position: static; padding: 0 5px; border: 1px solid var(--edge);
-    border-radius: var(--r-xs); background: none; color: var(--ink-body); font-size: 11px; }
 
 /* Sidebar stand-in for the items grid before there is anything to list. */
 .empty-pane { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
@@ -971,12 +987,34 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .engine-row code { background: var(--panel2); padding: 0 5px; border-radius: var(--r-xs); }
 /* ---- Item layer ---- */
 .item-grid { display: grid; grid-template-columns: repeat(var(--cols, 5), 1fr); gap: 6px; padding: 2px; }
-.item-cell { position: relative; border: 2px solid transparent; border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 4px 4px 2px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+/* The cell is the artwork. The name and the frame counts both sit on top of it rather than
+   beside it, so a grid of these reads as pictures first and the cell is only as tall as the
+   picture is. Padding is even now that nothing below the image needs room reserved for it. */
+.item-cell { position: relative; border: 2px solid transparent; border-radius: var(--r-sm); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .item-cell img, .item-cell .tile-placeholder { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; object-fit: contain; }
 .item-cell.selected { border-color: var(--accent); }
-.item-cell .item-name { font-size: 9px; line-height: 1.15; text-align: center; max-height: 22px; overflow: hidden; word-break: break-word; }
-.item-cell .item-name.placeholder { color: var(--ink-body); font-style: italic; }
-.badge.frames { right: 2px; bottom: 20px; color: var(--overlay-text); }
+/* The name rides the bottom edge of the artwork in a scrim pill. --overlay is the token that
+   exists for exactly this — text over pixels the app does not control — so the name stays
+   legible on a bright tile and a dark one alike, in either scheme.
+   Centred by the auto margins against a left/right pair: the pill is only as wide as its text
+   until it runs out of room, then it clips with an ellipsis rather than wrapping and covering
+   the art. The full name is always on the cell's title. */
+.item-cell .item-name { position: absolute; left: 4px; right: 4px; bottom: 4px;
+    width: fit-content; max-width: calc(100% - 12px); margin: 0 auto;
+    padding: 0 5px; border-radius: var(--r-pill); corner-shape: var(--corner);
+    background: var(--overlay); color: var(--overlay-text);
+    font-size: 9px; line-height: 14px; text-align: center;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* An unnamed item still needs to read as unnamed, but --ink-body is a body colour on a panel,
+   not on a scrim — the overlay ink at reduced strength is what stays legible over artwork. */
+.item-cell .item-name.placeholder { font-style: italic; opacity: 0.7; }
+/* Top right on a grid cell, where the redraw dot used to sit: the capsule reports redraw status
+   first and frame count second, so it belongs at the corner the eye already checks for it rather
+   than down beside the name. Scaled down here and only here — a cell is 95px wide with artwork
+   underneath, so the 20px it takes in an Item-column row would sit on top of the picture rather
+   than in a corner of it. */
+.item-cell .frame-pills { position: absolute; right: 2px; top: 2px; height: 16px; }
+.item-cell .frame-pills .pill { min-width: 16px; padding: 0 4px; font-size: 10px; }
 .item-props { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
 /* Layout only — the type comes from the field-label list beside the base label rule, which is
    the one place any label in the app gets its font. These used to take the Heading3 role and

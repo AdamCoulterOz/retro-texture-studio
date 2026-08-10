@@ -223,38 +223,43 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <div class="ds-row" style="align-items: flex-start">
       <div class="item-cell" style="width:104px">
         <div class="ds-art" style="width:100%;aspect-ratio:1"></div>
-        <span class="badge frames">12</span>
-        <span class="badge redraw" title="has redraws"></span>
-        <span class="item-name">Brick</span>
+        <span class="frame-pills" title="9 of 14 frames redrawn"><span class="pill pill-redrawn">9</span><span class="pill pill-original">5</span></span>
+        <span class="item-name">Blue Metal</span>
       </div>
       <div class="item-cell selected" style="width:104px">
         <div class="ds-art" style="width:100%;aspect-ratio:1"></div>
-        <span class="badge frames">14</span>
-        <span class="item-name">Blue Metal</span>
+        <span class="frame-pills" title="4 frames, all redrawn"><span class="pill pill-redrawn">4</span></span>
+        <span class="item-name">Power Distribution</span>
       </div>
-      <div class="tile-cell"><div class="ds-art" style="width:64px;height:64px"></div><span class="badge role">wall</span></div>
+      <div class="item-cell" style="width:104px">
+        <div class="ds-art" style="width:100%;aspect-ratio:1"></div>
+        <span class="frame-pills" title="6 frames, none redrawn yet"><span class="pill pill-original">6</span></span>
+        <span class="item-name">Concrete Brick</span>
+      </div>
+      <div class="tile-cell"><div class="ds-art" style="width:64px;height:64px"></div></div>
       <div class="tile-cell selected"><div class="ds-art" style="width:64px;height:64px"></div></div>
     </div>
-    <table class="ds-tbl">
-      <thead><tr><th>Badge</th><th>Corner</th><th>Means</th></tr></thead>
-      <tbody>
-        <tr><td><span class="badge redraw" style="position:static;display:inline-block"></span> <code>.badge.redraw</code></td>
-          <td>top right</td>
-          <td>At least one tile in this item has a <b>generated redraw</b> stored. It is an
-            8px <code>--ok</code> dot with no text — presence is the whole message. The Preview
-            toggle in the top bar is what swaps the grid between the original art and these.</td></tr>
-        <tr><td><code>.badge.frames</code></td><td>bottom right</td>
-          <td>How many tiles the item holds, shown only when there is more than one.</td></tr>
-        <tr><td><code>.badge.role</code></td><td>bottom left</td>
-          <td>The tile's role, on the raw tile grid.</td></tr>
-        <tr><td><code>.badge.store</code></td><td>inline</td>
-          <td>The one badge that is not an overlay — it sets <code>position: static</code> and sits
-            in a text run beside the located game copy.</td></tr>
-      </tbody>
-    </table>
-    <p class="ds-note"><code>.badge</code> is <code>position: absolute</code> by default because it
-    exists to overlay artwork. A new badge used as inline text must say <code>position: static</code>
-    or it will render on top of its neighbour instead of beside it.</p>
+    <p class="ds-note"><b>One capsule per group of frames</b>, at the corner the redraw state is
+    read from. Green counts frames that have redrawn art, grey counts frames still showing the
+    original, and a status with no frames gets no segment — so a fully redrawn group is a single
+    green capsule and an untouched one a single grey capsule. Same object either way: the wrapper
+    carries the pill silhouette and clips its segments to it, exactly as <code>.seg</code> does at
+    28px, so one segment renders as a plain pill with no special case.</p>
+    <p class="ds-note">The count follows what the <b>Preview</b> toggle draws, not what is stored:
+    a derived dark holds no redraw of its own but counts as redrawn when the light frame it derives
+    from has one. <code>StudioState.HasRedrawnArt</code> is the single test, sitting beside the
+    <code>GetDisplay</code> it has to agree with.</p>
+    <p class="ds-note">The same capsule appears beside each row in the Item column — the unassigned
+    <b>Frames</b> row and every named set — so the number on a grid cell and the numbers in the rows
+    beneath it are the same count of the same thing.</p>
+    <p class="ds-note"><b>The item name rides the bottom edge of the artwork</b> in a scrim pill
+    rather than sitting under it, so the cell is only as tall as the picture and a grid of them
+    reads as art first. It uses <code>--overlay</code>/<code>--overlay-text</code>, the pair that
+    exists for text over pixels the app does not control, and clips with an ellipsis rather than
+    wrapping over the art — the full name is always on the cell's <code>title</code>.</p>
+    <span class="ds-lbl">Badge — the one remaining overlay-turned-inline label</span>
+    <div class="ds-row"><span class="badge">Steam</span><span class="badge">GOG</span>
+      <span class="ds-mono">the store a located game copy came from</span></div>
   </section>
 
   <!-- ============================ 6. SURFACES ============================ -->

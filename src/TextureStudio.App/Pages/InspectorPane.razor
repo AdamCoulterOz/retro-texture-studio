@@ -241,7 +241,7 @@
                                 title="open this set"
                                 @onclick="() => State.SelectSet(rowSet)">
                             @(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")
-                            <span class="job-num">@rowSet.TileKeys.Count</span>
+                            <FramePills Keys="rowSet.TileKeys" />
                         </button>
                         @if (rowSet.Kind == FrameSetKind.Join)
                         {
@@ -295,7 +295,7 @@
                     <div class="set-row-head">
                         <span class="set-name-static">
                             @(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")
-                            <span class="job-num">@spare.Count</span>
+                            <FramePills Keys="spare" />
                         </span>
                     </div>
                     <div class="frame-strip">

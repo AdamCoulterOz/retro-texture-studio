@@ -1000,6 +1000,38 @@ public sealed class StudioState(
         return GetOriginal(key);
     }
 
+    /// <summary>Whether this frame has redrawn art to show: the same question
+    /// <see cref="GetDisplay"/> answers, minus the <see cref="ShowRedraw"/> toggle itself —
+    /// the toggle decides what is drawn right now, this decides what exists.
+    ///
+    /// Deliberately NOT <see cref="HasRedraw"/>, which only asks whether a redraw is stored
+    /// against this key. A DerivedDark holds none of its own: its art is generated from a light
+    /// counterpart, so it is redrawn exactly when that counterpart is, and falls back to the
+    /// original when it is not. An AlternateDark is the opposite case — its own redraw is light
+    /// art that gets darkened, so a stored redraw is the whole test.
+    ///
+    /// Keep this in step with GetDisplay above; they are the same branch written twice, once for
+    /// the image and once for the count, and a count that disagreed with what Preview draws would
+    /// be worse than no count at all.</summary>
+    public bool HasRedrawnArt(string key)
+    {
+        var meta = Project.Meta.GetValueOrDefault(key);
+        if (meta is { Role: PairRole.AlternateDark })
+        {
+            return _redraws.ContainsKey(key);
+        }
+        if (_redraws.ContainsKey(key))
+        {
+            return true;
+        }
+        if (meta is { Role: PairRole.DerivedDark })
+        {
+            var sourceKey = meta.LightSourceKey ?? DefaultLightSource(key);
+            return sourceKey is not null && _redraws.ContainsKey(sourceKey);
+        }
+        return false;
+    }
+
     private RgbaImage CachedDark(string key, RgbaImage lightArt)
     {
         if (!_derivedDarks.TryGetValue(key, out var dark))

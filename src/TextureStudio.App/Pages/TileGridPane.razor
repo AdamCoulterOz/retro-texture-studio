@@ -31,14 +31,7 @@
                 {
                     <div class="tile-placeholder"></div>
                 }
-                @if (item.TileKeys.Count > 1)
-                {
-                    <span class="badge frames">@item.TileKeys.Count</span>
-                }
-                @if (item.TileKeys.Any(State.HasRedraw))
-                {
-                    <span class="badge redraw" title="has redraws"></span>
-                }
+                <FramePills Keys="item.TileKeys" />
                 <span class="item-name @(item.Name.Length == 0 ? "placeholder" : "")">@displayName</span>
             </div>
         }
