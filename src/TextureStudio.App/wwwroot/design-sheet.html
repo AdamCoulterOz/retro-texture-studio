@@ -465,11 +465,19 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <span class="ds-lbl">Corners — two values; the pill is the default</span>
     <div class="ds-row">
       <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill 32px<br>everything: buttons, fields, cards,<br>popups, menus, tabs, badges, chips</span>
-      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>only boxes holding a picture —<br>cells, thumbs, frames, the textarea</span>
+      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>only boxes holding a picture —<br>cells, thumbs, frames</span>
     </div>
     <p class="ds-note">One question decides it: <b>does the box hold a picture?</b> If it does it
     takes <code>--r-md</code>, because a large corner eats into the art and at the limit turns a
     square into a circle. Everything else is <code>--r-pill</code>.</p>
+    <p class="ds-note"><b>The textarea is the exception in the other direction, and it is why
+    <code>--r-row</code> is a token rather than a habit.</b> It is a control, so it should draw the
+    corner a control draws &mdash; but it is the one control tall enough that
+    <code>--r-pill</code> never clamps. At 28px an input, a button and a dropdown all come out at
+    14 whatever they ask for; a four-row textarea would take the full 32 and stop matching the
+    field beside it. Stating <code>--r-row</code> outright is the only way to say 14 and mean it.
+    Below 28px tall it still clamps &mdash; the one-row revision-set prompt is 26px, so it
+    draws 13.</p>
     <p class="ds-note"><b><code>--r-pill</code> is 32px, not 999px, and that is what lets one value
     cover everything.</b> A radius clamps to half the shorter side, so every control it applies to
     was already drawing well under 32 — a 28px button draws 14, a 20px pill draws 10, a 13px badge

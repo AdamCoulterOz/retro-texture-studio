@@ -224,11 +224,12 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        badges, thumbnails, the cell labels, the revision row and box, the kbd chip — and it went
        unnoticed while they sat at 3px and 4px, where nobody can tell an arc from a superellipse.
        Making the pill the default is what exposed them. */
-    --r-md: 8px;      /* one kind of box: anything holding a picture — the cell, the thumbnail,
-                         the frame around either, and the textarea. A large corner on a square
-                         eats into the art, and at the limit turns it into a circle. This is the
-                         only reason to leave the default now that --r-pill is capped; size on
-                         its own is no longer one. */
+    --r-md: 8px;      /* one kind of box: anything holding a picture — the cell, the thumbnail and
+                         the frame around either. A large corner on a square eats into the art, and
+                         at the limit turns it into a circle. This is the only reason to leave the
+                         default now that --r-pill is capped; size on its own is no longer one.
+                         The textarea used to be on this list and is not: it holds text, not a
+                         picture, and it is a control, so it takes --r-row like the rest. */
     /* ---- Nesting ----
        A rounded box inside a rounded box shares its centre only when
 
@@ -441,7 +442,11 @@ button:focus-visible, .file-button:focus-visible, .icon-btn:focus-visible,
 input, textarea { background: var(--field); color: var(--ink); border: none;
     border-radius: var(--r-pill); corner-shape: var(--corner); padding: 0 8px; min-height: var(--ctl-h);
     font: 400 16px/1.45 var(--font); }
-textarea { border-radius: var(--r-md); padding: 6px 8px; }
+/* --r-row, not --r-pill and not --r-md. A textarea is the one control tall enough that --r-pill
+   does not clamp: at 28px an input, a button and a dropdown all draw 14 whatever they ask for,
+   but a four-row textarea would take the full 32 and stop matching the field beside it. Stating
+   the 14 outright is what a clamped radius cannot do — the same reason --r-row exists at all. */
+textarea { border-radius: var(--r-row); padding: 6px 8px; }
 /* Dropdowns keep their outline rather than going borderless like buttons — they read as a
    field, not a command — and stay unfilled until hovered, so a page of them doesn't turn into
    a wall of panel2 boxes. The browser's own arrow is replaced with the app's chevron: a native

@@ -659,3 +659,12 @@ Three changes that each pick one job for one mark.
   job cards and the references button keep the pinned value. It costs contrast
   in light mode — 3.79:1 on the composited fill against the label's 5.58:1 — and
   that is the trade the hierarchy was worth.
+- **The textarea moved from `--r-md` to `--r-row`.** It had been grouped with the
+  cells and thumbnails on the reasoning that a big corner eats into what a box
+  holds — but a textarea holds text, not a picture, and it is a control, so it
+  should draw the corner a control draws. It is also the one control tall enough
+  that `--r-pill` never clamps: at 28px an input, a button and a dropdown all
+  come out at 14 whatever they ask for, while a four-row textarea would take the
+  full 32 and stop matching the field beside it. Stating `--r-row` is the only
+  way to say 14 and mean it, which is the whole reason that token exists. Below
+  28px it still clamps — the one-row revision-set prompt is 26px and draws 13.
