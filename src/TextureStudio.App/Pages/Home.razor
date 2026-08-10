@@ -66,11 +66,14 @@
     var refList = State.Project.Generation.StyleRefs;
     var refIndex = refList.IndexOf(lightboxRef);
     <StudioLightbox Title="Style reference"
-                    Hint="@($"image {refIndex + 1}/{refList.Count}")"
                     ImageUrl="@State.StyleRefFullUrl(lightboxRef)"
+                    FrameCount="refList.Count"
+                    FrameIndex="refIndex"
+                    FrameNoun="image"
                     OnClose="() => _styleRefLightbox = null"
                     OnPrev="() => StepStyleRefLightbox(-1)"
-                    OnNext="() => StepStyleRefLightbox(+1)">
+                    OnNext="() => StepStyleRefLightbox(+1)"
+                    OnFrameSelect="image => _styleRefLightbox = refList[image]">
         <LeftContent>
             <label>Context
                 <textarea rows="8" placeholder="context: how should the model use this image?"

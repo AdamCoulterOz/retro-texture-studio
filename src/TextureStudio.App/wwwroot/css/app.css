@@ -255,6 +255,7 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
                                          everything sitting at a container's inset agrees and the
                                          container just adds its gap. */
     --nest-menu: 7px;                 /* a popup's 6px padding + its 1px border */
+    --nest-set: 9px;                  /* a frame-set row's 8px padding + its 1px border */
     --nest-card: 19px;                /* a settings card's 18px padding + its 1px border */
     --nest-gate: 25px;                /* the browser gate's 24px padding + its 1px border */
     --r-pill: 32px;   /* everything else.
@@ -521,14 +522,20 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     --job-ink: var(--ink-body);
     cursor: pointer; user-select: none; font: 500 var(--h3-size)/1.3 var(--font);
     /* Inactive tabs sit back: a fraction of the tint and body-weight ink. The open one takes
-       the full card tint, the full-strength ring and heading ink, so which is open reads at
-       a glance rather than from a 2px underline. */
+       the full card tint, heading ink, a full-strength glyph and a shadow, so which is open
+       reads at a glance rather than from a 2px underline.
+       The outline is a HOVER affordance only, and belongs to the pointer rather than to state:
+       it says "this is the thing under the cursor". The open tab used to also wear it at full
+       strength, which made the ring say two different things at once and put the loudest mark
+       in the bar on the tab that needs the least help being found — its fill, ink and shadow
+       already separate it from every other tab. The border is still declared transparent on the
+       base rule so nothing reflows as it appears and disappears. */
     background: color-mix(in srgb, var(--job-ink) 8%, var(--panel));
     color: var(--ink-body); }
 .main-tab .tab-glyph { opacity: 0.7; }
 .main-tab:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent);
     background: color-mix(in srgb, var(--job-ink) 14%, var(--panel)); }
-.main-tab.active { border-color: var(--job-ink); color: var(--ink);
+.main-tab.active { color: var(--ink);
     background: color-mix(in srgb, var(--job-ink) 24%, var(--panel));
     box-shadow: var(--e-1); }
 .main-tab.active .tab-glyph { opacity: 1; }
@@ -561,8 +568,9 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .main-tab:has(> .tab-close) { padding-right: 3px; }
 /* The × takes the tab's own colour on hover rather than the neutral grey, for the same reason
    the update pill's dismiss takes the darker yellow: a grey fill inside a tinted shape reads as
-   a hole punched in it rather than as part of it. --job-ink is the tab's active outline, so
-   hovering the × previews the ring the tab wears when it is open.
+   a hole punched in it rather than as part of it. --job-ink is the tab's own status colour —
+   the hue its fill is mixed from and its hover ring is a 45% wash of — so the × fills with the
+   tab it belongs to rather than with a neutral borrowed from elsewhere.
    White glyph, not --btn-fg-strong: --job-ink is one of the --st-* values, and those are chosen
    as fills to sit under white — --btn-fg-strong is near-black in light, which is not that pair. */
 .main-tab .tab-close:hover { background: var(--job-ink); color: #fff; }
@@ -1159,8 +1167,13 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* One row per set, each strip scrolling on its own axis so a long cycle never pushes the
    other sets out of view. The row is the unit; the strip is what overflows. */
 .set-rows { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; min-width: 0; }
+/* Concentric with the set button in its corner, not on --r-pill. The button is 28px tall, so
+   its own radius clamps to --r-row whatever it asks for; the row adds its 8px inset and 1px
+   border on top of that. --r-pill was 32px, which curved away from the 14px shape sitting 9px
+   inside it — the same mismatch the settings card had. */
 .set-row { display: flex; flex-direction: column; gap: 6px; padding: 8px;
-    border: 1px solid transparent; border-radius: var(--r-pill); corner-shape: var(--corner);
+    border: 1px solid transparent; border-radius: calc(var(--r-row) + var(--nest-set));
+    corner-shape: var(--corner);
     background: color-mix(in srgb, var(--edge) 40%, var(--panel)); min-width: 0; }
 .set-row.active { border-color: var(--cta); }
 .set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
@@ -1281,7 +1294,20 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .frame-remove:hover { color: var(--danger-ink); }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
 .lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
-.lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+/* Three tracks, not a flex row, because the nav has to centre on the BOX rather than on
+   whatever space the title and the × leave over. 1fr auto 1fr does that by construction: the
+   two side tracks are always equal, so the middle one's midpoint is the header's midpoint no
+   matter how long the title runs — width W, gap g, sides f, centre a gives a midpoint of
+   f + g + a/2 and a half-width of f + a/2 + g, which are the same number.
+   Absolute positioning would centre it too, but out of flow: a long title would slide under
+   the chevrons instead of being ellipsised by them. In flow, the title's track simply hits its
+   1fr share and truncates, and the nav never moves. */
+.lightbox-header { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px;
+    align-items: center; min-height: var(--ctl-h); margin-bottom: 10px; }
+/* min-width: 0 or the title's track refuses to shrink below its content and drags the centre
+   off-centre — the one thing this layout exists to prevent. */
+.lightbox-header > h2 { grid-column: 1; min-width: 0; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap; }
 .lightbox-image { flex: 1; min-height: 0; object-fit: contain; image-rendering: pixelated; width: 100%; }
 .lightbox.split .lightbox-body { display: flex; gap: 14px; flex: 1; min-height: 0; }
 .lightbox.split .lightbox-side { width: 300px; flex: none; display: flex; flex-direction: column;
@@ -1299,9 +1325,29 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
     .lightbox.split .lightbox-side { width: 100%; flex: none; max-height: 40%; }
     .lightbox.split .lightbox-stage { flex: 1; }
 }
-.lightbox-nav { display: inline-flex; gap: 4px; }
-.lightbox-nav button { padding: 0 8px; }
-.lightbox-close { margin-left: auto; }
+/* prev · frames · next, as one 28px-tall strip in the header's centre track. 8px between a
+   chevron and the numbers against 4px between the numbers themselves, so the run of frames
+   reads as one object with a control on each end rather than as a row of equal things.
+   The chevrons are plain .icon-btn — 28×28, no padding override; the rule that used to add
+   `padding: 0 8px` here fought that width and made them 44px wide. */
+.lightbox-nav { grid-column: 2; display: inline-flex; gap: 8px; align-items: center;
+    justify-content: center; min-width: 0; }
+/* Numbered chips, the same control as a group's revisions, closed up from 6px to the 4px the
+   app uses everywhere it tightens a cluster. Wraps rather than overflows: a 60-frame animation
+   would otherwise push the chevrons off the ends of the box. */
+.frame-chips { display: inline-flex; flex-wrap: wrap; justify-content: center;
+    align-items: center; gap: 4px; min-width: 0; }
+/* Transparent at rest and border-box, so selecting one paints a border into space the chip
+   already occupies — nothing beside it shifts by the 2px a border would otherwise add. */
+.frame-chip { box-sizing: border-box; border: 1px solid transparent;
+    font-size: 16px; padding: 2px 8px; }
+/* The current frame is outlined and its numeral goes to full-strength ink, against the grey
+   its siblings rest at. Explicitly unfilled: `button.active` hands out --btn-active, and a
+   third simultaneous marker on one chip is one more than the job needs. */
+.frame-chip.active { border-color: var(--btn-outline); color: var(--btn-fg-strong);
+    background: none; }
+.frame-chip.active:hover { background: var(--btn-hover); }
+.lightbox-close { grid-column: 3; margin-left: auto; }
 /* Floats over the artwork, so it keeps a resting fill for the same reason the platter's × does:
    an unfilled label is unreadable against whatever pixels happen to sit behind it. Set as
    --btn-rest rather than a background, so hover and toggled still come from the base button rule

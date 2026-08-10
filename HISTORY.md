@@ -602,3 +602,39 @@ persisted by name.
   Apply button borrows it purely for the amber. Worth splitting when that button
   is next touched — a colour reached for by a status name is how a rename stops
   being mechanical.
+
+## 2026-08-11: The Tab Ring, the Set Row's Corner, and a Lightbox Header That Centres
+
+Three changes that each pick one job for one mark.
+
+- **A tab's outline is the pointer's, not the state's.** The open tab wore
+  `--job-ink` at full strength and hover wore it at 45%, so the ring said two
+  things at once — and it put the loudest mark in the bar on the tab that needs
+  the least help being found. The active rule drops `border-color` entirely and
+  keeps its 24% tint, heading ink, shadow and full-strength glyph; hover keeps
+  the fine wash, on the open tab too. The base rule still declares the border
+  transparent, so nothing reflows as it comes and goes.
+- **`.set-row` is concentric with the button in its corner.** It sat on
+  `--r-pill` 32px while the set button inside it draws 14 — the button asks for
+  32 but is 28px tall, so its radius clamps. Now `calc(--r-row + --nest-set)` =
+  23px, from a new `--nest-set: 9px` (8px padding + 1px border), which is the
+  same derivation the popups and the settings card use. A clamped radius is not
+  a known number, which is exactly why the sum has to start from `--r-row`.
+- **The lightbox header became a three-track grid**, `1fr auto 1fr`, so the frame
+  nav centres on the *box* rather than on whatever space the title and the ×
+  leave over: equal side tracks put the middle one's midpoint at the header's
+  midpoint whatever the title's length. Absolute positioning would centre it too,
+  but out of flow — a long name would then run under the chevrons instead of
+  being ellipsised by them.
+- **`frame 2/6` became numbered chips.** A hint could report the position but not
+  change it. They are the same control a group's revisions use, closed to 4px
+  from 6px and set 8px in from each chevron, so the run reads as one object with
+  a control on either end. The current one is outlined and its numeral goes to
+  full-strength ink; deliberately unfilled, because `button.active` also hands
+  out `--btn-active` and three simultaneous markers on one chip is one more than
+  the job needs. The `Hint` parameter went with it.
+- **The chevrons were already in the app.** The two Fluent SVGs supplied for this
+  were byte-identical to `IconChevron`'s `left` and `right` paths, so the buttons
+  are `<IconChevron Dir="…" />` in a 28×28 `.icon-btn` — and the
+  `.lightbox-nav button { padding: 0 8px }` that would have made them 44px wide
+  is gone. Checking before adding a file cost one script and saved two.

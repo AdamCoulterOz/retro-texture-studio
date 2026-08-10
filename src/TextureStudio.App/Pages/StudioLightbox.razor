@@ -5,17 +5,30 @@
 <div class="lightbox-backdrop" @onclick="() => OnClose.InvokeAsync()"></div>
 <div class="lightbox split" tabindex="0" @ref="_root" @onkeydown="OnKey" @onclick:stopPropagation>
     <div class="lightbox-header">
-        <strong>@Title</strong>
+        <h2>@Title</h2>
         @if (HasNav)
         {
+            @* prev · frames · next, centred on the box. The frames are the numbered chips a
+               group's revisions use, so "which one of these am I looking at" is the same
+               control wherever it is asked. *@
             <span class="lightbox-nav">
-                <button title="previous (←)" @onclick="() => OnPrev.InvokeAsync()">‹</button>
-                <button title="next (→)" @onclick="() => OnNext.InvokeAsync()">›</button>
+                <button class="icon-btn" title="previous (←)"
+                        @onclick="() => OnPrev.InvokeAsync()"><IconChevron Dir="left" /></button>
+                @if (FrameCount > 1 && OnFrameSelect.HasDelegate)
+                {
+                    <span class="frame-chips">
+                        @for (var f = 0; f < FrameCount; f++)
+                        {
+                            var frame = f;
+                            <button class="frame-chip @(frame == FrameIndex ? "active" : "")"
+                                    title="@FrameNoun @(frame + 1)"
+                                    @onclick="() => OnFrameSelect.InvokeAsync(frame)">@(frame + 1)</button>
+                        }
+                    </span>
+                }
+                <button class="icon-btn" title="next (→)"
+                        @onclick="() => OnNext.InvokeAsync()"><IconChevron Dir="right" /></button>
             </span>
-        }
-        @if (Hint is not null)
-        {
-            <span class="hint">@Hint</span>
         }
         <button class="lightbox-close close-btn" @onclick="() => OnClose.InvokeAsync()"><IconDismiss /></button>
     </div>
@@ -32,8 +45,23 @@
 
 @code {
     [Parameter] public string Title { get; set; } = "";
-    [Parameter] public string? Hint { get; set; }
     [Parameter] public string? ImageUrl { get; set; }
+
+    /// <summary>How many frames the ‹ › walk through. Below two there is nothing to pick, so
+    /// the chips are left out and the chevrons stand alone.</summary>
+    [Parameter] public int FrameCount { get; set; }
+
+    /// <summary>Which of them is showing, zero-based.</summary>
+    [Parameter] public int FrameIndex { get; set; }
+
+    /// <summary>What the host calls one — the chip tooltips say it. Frames for an item's
+    /// tiles, images for the style references.</summary>
+    [Parameter] public string FrameNoun { get; set; } = "frame";
+
+    /// <summary>Jump straight to a frame. Without it the chips are not offered, since a
+    /// number you cannot click is a label the header already had.</summary>
+    [Parameter] public EventCallback<int> OnFrameSelect { get; set; }
+
     [Parameter] public RenderFragment? LeftContent { get; set; }
     [Parameter] public RenderFragment? ImageOverlay { get; set; }
     [Parameter] public EventCallback OnClose { get; set; }

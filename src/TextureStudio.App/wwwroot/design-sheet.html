@@ -201,10 +201,16 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
 
     <p class="ds-note"><b>A × nested inside a coloured control takes that control's colour on
     hover, not the neutral grey.</b> The update pill's dismiss fills with the darker yellow; a job
-    tab's close fills with <code>--job-ink</code>, the same colour as the ring that tab wears when
-    it is open, so hovering the × previews the shape it belongs to. Grey would read as a hole
-    punched in the control rather than part of it. The glyph goes white on those fills, because
-    they are the <code>--st-*</code> values and those are picked to sit under white.</p>
+    tab's close fills with <code>--job-ink</code>, the tab's own status colour — the hue its fill
+    is mixed from and its hover ring is a wash of. Grey would read as a hole punched in the
+    control rather than part of it. The glyph goes white on those fills, because they are the
+    <code>--st-*</code> values and those are picked to sit under white.</p>
+    <p class="ds-note"><b>A tab's outline belongs to the pointer, not to its state.</b> It appears
+    on hover, at 45% of <code>--job-ink</code>, and says only "this is the thing under the
+    cursor" — including on the tab that is already open. Which tab <em>is</em> open is carried by
+    three other marks that need no ring: a 24% tint against the others' 8%, heading ink against
+    body ink, and a full-strength status glyph against a 0.7 one. The border is declared
+    transparent at rest, so it costs no layout when it comes and goes.</p>
 
     <span class="ds-lbl">Revision regions — four colours that mark areas on the artwork</span>
     <div class="ds-row">
@@ -293,6 +299,44 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="settings-card" style="min-width:280px"><div class="setting-row"><span class="row-text"><span class="row-label">Settings card row</span><span class="hint">A description under the label.</span></span><span class="row-controls"><button>Action</button></span></div><div class="setting-row"><span class="row-text"><span class="row-label">Second row</span></span><span class="row-controls"><label class="toggle"><input type="checkbox" checked /></label></span></div></div>
       <div class="warn-card" style="max-width:300px; padding:14px 16px"><svg width="16" height="16" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2l8 15H2z"/></svg><span>Warning card — a caveat to read before acting.</span></div>
     </div>
+
+    <span class="ds-lbl">Frame-set rows — one per set, the strip scrolling on its own axis</span>
+    <div class="set-rows" style="max-width:520px">
+      <div class="set-row active">
+        <div class="set-row-head">
+          <button class="set-name active">Red / Light <span class="frame-pills"><span class="pill pill-redrawn">3</span></span></button>
+          <button class="close-btn set-row-remove" title="delete this set"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.08859 2.21569L2.14645 2.14645C2.32001 1.97288 2.58944 1.9536 2.78431 2.08859L2.85355 2.14645L6 5.293L9.14645 2.14645C9.34171 1.95118 9.65829 1.95118 9.85355 2.14645C10.0488 2.34171 10.0488 2.65829 9.85355 2.85355L6.707 6L9.85355 9.14645C10.0271 9.32001 10.0464 9.58944 9.91141 9.78431L9.85355 9.85355C9.67999 10.0271 9.41056 10.0464 9.21569 9.91141L9.14645 9.85355L6 6.707L2.85355 9.85355C2.65829 10.0488 2.34171 10.0488 2.14645 9.85355C1.95118 9.65829 1.95118 9.34171 2.14645 9.14645L5.293 6L2.14645 2.85355C1.97288 2.67999 1.9536 2.41056 2.08859 2.21569L2.14645 2.14645L2.08859 2.21569Z" fill="currentColor"/></svg></button>
+        </div>
+        <div class="frame-strip">
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">Plain</span></div>
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">Varied</span></div>
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">Blood</span></div>
+        </div>
+      </div>
+      <div class="set-row">
+        <div class="set-row-head">
+          <button class="set-name">Sign <span class="frame-pills"><span class="pill pill-redrawn">1</span><span class="pill pill-original">1</span></span></button>
+          <span class="joined-chip" title="these frames butt together into one image">joined</span>
+        </div>
+        <div class="frame-strip joined">
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md) 0 0 var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">left</span></div>
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:0 var(--r-md) var(--r-md) 0;corner-shape:var(--corner)"></div><span class="frame-cell-label">right</span></div>
+        </div>
+      </div>
+      <div class="set-row spare-row">
+        <div class="set-row-head"><span class="set-name-static">Unassigned <span class="frame-pills"><span class="pill pill-original">2</span></span></span></div>
+        <div class="frame-strip">
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">w58</span></div>
+          <div class="frame-cell"><div class="ds-art" style="width:72px;height:72px;border-radius:var(--r-md);corner-shape:var(--corner)"></div><span class="frame-cell-label">w59</span></div>
+        </div>
+      </div>
+    </div>
+    <p class="ds-note">The row is concentric with the button in its corner rather than being on
+    <code>--r-pill</code>: the set button is 28px tall so its own radius clamps to
+    <code>--r-row</code> 14px whatever it asks for, and the row adds its 8px inset and 1px border
+    to reach 23px. At 32px the row's corner curved away from the shape sitting 9px inside it — the
+    same mismatch the settings card had. The spare row is the same shape with a dashed edge and no
+    fill, and its heading is a label rather than a button because there is no set to open.</p>
 
     <span class="ds-lbl">Job cards — one per job, tinted by status</span>
     <div class="ds-row" style="align-items: stretch">
@@ -452,6 +496,10 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         <tr><td>.cta-menu · .settings-menu · .new-group-menu</td>
           <td class="ds-mono">--r-row 14px</td><td class="ds-mono">--nest-menu 7px<br>(6 padding + 1 border)</td>
           <td class="ds-mono">calc(--r-row + --nest-menu) = 21px</td></tr>
+        <tr><td>.set-row</td>
+          <td class="ds-mono">--r-row 14px<br>(the set button in its corner)</td>
+          <td class="ds-mono">--nest-set 9px<br>(8 padding + 1 border)</td>
+          <td class="ds-mono">calc(--r-row + --nest-set) = 23px</td></tr>
         <tr><td>.settings-card</td>
           <td class="ds-mono">--r-row 14px<br>(its dropdowns, buttons<br>and the warn card alike)</td>
           <td class="ds-mono">--nest-card 19px<br>(18 padding + 1 border)</td>
@@ -596,10 +644,15 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="lightbox-backdrop"></div>
       <div class="lightbox split" tabindex="0">
         <div class="lightbox-header">
-          <strong>Blue Metal</strong>
-          <span class="lightbox-nav"><button title="previous (←)">‹</button><button title="next (→)">›</button></span>
-          <span class="hint">frame 2/6</span>
-          <button class="lightbox-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button>
+          <h2>Blue Metal</h2>
+          <span class="lightbox-nav">
+            <button class="icon-btn" title="previous (←)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M10.3536 3.14645C10.5488 3.34171 10.5488 3.65829 10.3536 3.85355L6.20711 8L10.3536 12.1464C10.5488 12.3417 10.5488 12.6583 10.3536 12.8536C10.1583 13.0488 9.84171 13.0488 9.64645 12.8536L5.14645 8.35355C4.95118 8.15829 4.95118 7.84171 5.14645 7.64645L9.64645 3.14645C9.84171 2.95118 10.1583 2.95118 10.3536 3.14645Z" fill="currentColor"/></svg></button>
+            <span class="frame-chips">
+              <button class="frame-chip">1</button><button class="frame-chip active">2</button><button class="frame-chip">3</button><button class="frame-chip">4</button><button class="frame-chip">5</button><button class="frame-chip">6</button>
+            </span>
+            <button class="icon-btn" title="next (→)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><path d="M5.64645 3.14645C5.45118 3.34171 5.45118 3.65829 5.64645 3.85355L9.79289 8L5.64645 12.1464C5.45118 12.3417 5.45118 12.6583 5.64645 12.8536C5.84171 13.0488 6.15829 13.0488 6.35355 12.8536L10.8536 8.35355C11.0488 8.15829 11.0488 7.84171 10.8536 7.64645L6.35355 3.14645C6.15829 2.95118 5.84171 2.95118 5.64645 3.14645Z" fill="currentColor"/></svg></button>
+          </span>
+          <button class="lightbox-close close-btn"><svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.08859 2.21569L2.14645 2.14645C2.32001 1.97288 2.58944 1.9536 2.78431 2.08859L2.85355 2.14645L6 5.293L9.14645 2.14645C9.34171 1.95118 9.65829 1.95118 9.85355 2.14645C10.0488 2.34171 10.0488 2.65829 9.85355 2.85355L6.707 6L9.85355 9.14645C10.0271 9.32001 10.0464 9.58944 9.91141 9.78431L9.85355 9.85355C9.67999 10.0271 9.41056 10.0464 9.21569 9.91141L9.14645 9.85355L6 6.707L2.85355 9.85355C2.65829 10.0488 2.34171 10.0488 2.14645 9.85355C1.95118 9.65829 1.95118 9.34171 2.14645 9.14645L5.293 6L2.14645 2.85355C1.97288 2.67999 1.9536 2.41056 2.08859 2.21569L2.14645 2.14645L2.08859 2.21569Z" fill="currentColor"/></svg></button>
         </div>
         <div class="lightbox-body">
           <div class="lightbox-side">
@@ -613,9 +666,9 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
             <label>Role
               <select><option>light (pair source)</option></select>
             </label>
-            <label>Version
-              <select><option>3 of 3 — current</option></select>
-            </label>
+            <div class="revisions">
+              <button class="revision-chip">1</button><button class="revision-chip">2</button><button class="revision-chip active">3</button>
+            </div>
           </div>
           <div class="lightbox-stage">
             <div class="lightbox-image ds-art"></div>
@@ -629,10 +682,22 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     beneath — the one <code>@media</code> query in the app, because a lightbox is sized by the
     viewport rather than by a pane. Drag the corner past that width to see it flip. The side column
     is a fixed 300px until then; the stage takes the rest and centres the image inside it.</p>
-    <p class="ds-note">The header is left controls, then the hint, then a close pinned right by an
-    auto margin. Arrow keys and <code>Esc</code> are handled on the panel itself, which takes focus
-    when it opens — though it has no focus trap yet, and its arrow handler competes with typing in
-    the side column's own fields.</p>
+    <p class="ds-note"><b>The header is three grid tracks — <code>1fr auto 1fr</code> — so the
+    frame nav centres on the box rather than on the space the title and the × leave over.</b> The
+    two side tracks are equal by construction, which puts the middle one's midpoint at the header's
+    midpoint whatever the title's length; the title's track takes its share and ellipsises rather
+    than pushing the nav off centre. Absolute positioning would centre it too, but out of flow, and
+    a long name would then run underneath the chevrons instead of being truncated by them.</p>
+    <p class="ds-note">The nav itself is <code>‹ frames ›</code>: two 28×28 <code>.icon-btn</code>
+    holding the Fluent chevrons, with the frames between them as the same numbered chips a group's
+    revisions use — closed up to 4px against their 6px, and 8px out to each chevron so the run
+    reads as one object with a control on either end. The current frame is outlined in
+    <code>--btn-outline</code> and its numeral goes to full-strength ink; the others rest at
+    <code>--btn-fg</code> grey. That replaced a <code>frame 2/6</code> hint, which could report the
+    position but not change it.</p>
+    <p class="ds-note">Arrow keys and <code>Esc</code> are handled on the panel itself, which takes
+    focus when it opens — though it has no focus trap yet, and its arrow handler competes with
+    typing in the side column's own fields.</p>
 
     <table class="ds-tbl">
       <thead><tr><th>Element</th><th>Structure</th></tr></thead>

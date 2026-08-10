@@ -338,11 +338,13 @@
     var lightboxKey = lightboxItem.TileKeys[_lightboxIndex];
     var lightboxMeta = State.GetMeta(lightboxKey);
     <StudioLightbox Title="@(lightboxItem.Name.Length > 0 ? lightboxItem.Name : State.ItemNamePlaceholder(lightboxItem))"
-                    Hint="@($"frame {_lightboxIndex + 1}/{lightboxItem.TileKeys.Count}")"
                     ImageUrl="@State.GetUrl(lightboxKey)"
+                    FrameCount="lightboxItem.TileKeys.Count"
+                    FrameIndex="_lightboxIndex"
                     OnClose="CloseLightbox"
                     OnPrev="() => StepLightbox(-1)"
-                    OnNext="() => StepLightbox(+1)">
+                    OnNext="() => StepLightbox(+1)"
+                    OnFrameSelect="frame => _lightboxIndex = frame">
         <LeftContent>
             <label>Label
                 <span class="alias-row">
