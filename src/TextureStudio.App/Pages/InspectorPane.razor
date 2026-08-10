@@ -413,8 +413,6 @@
         await State.AddItemReferenceAsync(item, buffer.ToArray());
     }
 
-    private bool IsCutoutKey(string key) => State.Game.KindOf(key) == TileKind.Cutout;
-
     // Alias fields reveal behind the incognito toggle; a non-empty alias always shows.
     private readonly HashSet<object> _aliasOpen = [];
 
@@ -432,40 +430,6 @@
     private bool AliasVisible(TileMeta meta) =>
         _aliasOpen.Contains(meta) || meta.GenerationAlias is { Length: > 0 };
 
-    private async Task StepVersion(string key, int direction)
-    {
-        var versions = State.VersionsFor(key);
-        if (versions.Count == 0)
-        {
-            return;
-        }
-        var index = versions.FindIndex(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        var next = index < 0
-            ? (direction < 0 ? versions.Count - 1 : 0)
-            : Math.Clamp(index + direction, 0, versions.Count - 1);
-        if (next != index)
-        {
-            await State.SwitchTileVersionAsync(key, versions[next]);
-        }
-    }
-
-    private string VersionLabel(string key)
-    {
-        var versions = State.VersionsFor(key);
-        var index = versions.FindIndex(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        return $"{(index < 0 ? "·" : (index + 1).ToString())}/{versions.Count}";
-    }
-
-    private string ActiveVersionTitle(string key)
-    {
-        var versions = State.VersionsFor(key);
-        var active = versions.FirstOrDefault(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        return active is null
-            ? "no active version recorded: step to pick one"
-            : $"{active.Id} · {active.Kind} · {active.GroupName}";
-    }
-
-    private readonly HashSet<string> _roleOpen = [];
     private string? _dragFrameKey;
     private int _tick;
     private Timer? _timer;
@@ -665,14 +629,6 @@
         {
             item.Category = category;
             State.Notify();
-        }
-    }
-
-    private void ToggleRole(string key)
-    {
-        if (!_roleOpen.Remove(key))
-        {
-            _roleOpen.Add(key);
         }
     }
 

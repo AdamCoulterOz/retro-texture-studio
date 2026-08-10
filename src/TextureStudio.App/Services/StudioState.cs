@@ -428,9 +428,6 @@ public sealed class StudioState(
 
     /// <summary>The configured provider's key (for gating generate/revise).</summary>
     public string ActiveProviderKey => UsesOpenAi ? OpenAiApiKey : ApiKey;
-    public string Status { get; private set; } =
-        "Open a workspace folder, choose its game, then import the game's data. " +
-        "Without a workspace, work is in-memory only.";
     public bool Busy { get; private set; }
 
     // Background generation/import jobs. Each opened job lives in its own main-area tab,
@@ -803,8 +800,6 @@ public sealed class StudioState(
         Notify();
     }
 
-    /// <summary>Best-effort message classification so the banner filter works without
-    /// tagging every call site.</summary>
     /// <summary>Errors are the only thing that earns an ad-hoc banner. Everything else is
     /// progress, and progress belongs where the user is waiting for it — the workspace
     /// overlay, the pack row, a job card — not as a notice that interrupts and then goes.
@@ -817,7 +812,6 @@ public sealed class StudioState(
 
     private void SetStatus(string message, string? kind = null)
     {
-        Status = message;
         if (IsError(message, kind) && !Project.Ui.HiddenNotifications.Contains("Errors"))
         {
             Banner = message;
@@ -1213,23 +1207,6 @@ public sealed class StudioState(
             .ToList();
         target.IsAnimation = target.IsAnimation || target.TileKeys.Count > 1;
         return target;
-    }
-
-    /// <summary>Move a frame to a new position within its item (drag-handle reorder).</summary>
-    public void ReorderFrame(TileItem item, string key, int targetIndex)
-    {
-        var current = item.TileKeys.IndexOf(key);
-        if (current < 0)
-        {
-            return;
-        }
-        item.TileKeys.RemoveAt(current);
-        if (current < targetIndex)
-        {
-            targetIndex--;
-        }
-        item.TileKeys.Insert(Math.Clamp(targetIndex, 0, item.TileKeys.Count), key);
-        Notify();
     }
 
     /// <summary>Detach a frame from an item; it becomes its own unnamed item (same category)
