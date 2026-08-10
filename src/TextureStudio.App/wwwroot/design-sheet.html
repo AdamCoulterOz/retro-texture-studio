@@ -445,14 +445,19 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
           <td class="ds-mono">--r-row 14px</td><td class="ds-mono">--nest-menu 7px<br>(6 padding + 1 border)</td>
           <td class="ds-mono">calc(--r-row + --nest-menu) = 21px</td></tr>
         <tr><td>.settings-card</td>
-          <td class="ds-mono">--r-pill 32px<br>(the warn card)</td><td class="ds-mono">--nest-card 19px<br>(18 padding + 1 border)</td>
-          <td class="ds-mono">calc(--r-pill + --nest-card) = 51px</td></tr>
+          <td class="ds-mono">--r-card 16px<br>(the warn card)</td><td class="ds-mono">--nest-card 19px<br>(18 padding + 1 border)</td>
+          <td class="ds-mono">calc(--r-card + --nest-card) = 35px</td></tr>
         <tr><td>.gate <span class="ds-mono">— derived the other way</span></td>
           <td class="ds-mono">calc(--r-pill − --nest-gate)<br>= 7px, on .gate-missing li</td>
           <td class="ds-mono">--nest-gate 25px<br>(24 padding + 1 border)</td>
           <td class="ds-mono">--r-pill 32px, stated</td></tr>
       </tbody>
     </table>
+    <p class="ds-note"><b>Cards run a step tighter than the default.</b> <code>--r-card</code> is
+    <code>calc(--r-pill / 2)</code> = 16px, because deriving the settings card from the full pill
+    put it at 51px, which reads as a lozenge rather than a card. Halving is a real relationship
+    rather than a number picked to look right, and it leaves the pair at 16 and 35 — the same
+    shape, about a third less of it.</p>
     <p class="ds-note"><b>Which side states its radius is a design call, not a rule.</b> Where the
     inner shape is the point — a menu row is a pill and should stay one — the row states it and the
     popup <em>adds</em> the gap. Where the container is the point — the browser gate is a modal and
