@@ -189,10 +189,18 @@
                                 <span class="hint">@locator.SearchHint</span>
                             </span>
                             <span class="row-controls">
+                                @* The folder is named and changeable. It used to say only
+                                   "Rescan", which left no way to correct a wrong pick, and the
+                                   only thing a rescan of the wrong folder can find is nothing
+                                   again. *@
                                 @if (State.ContentSearch.IsOpen)
                                 {
+                                    <span class="search-root" title="the folder being searched">
+                                        @State.ContentSearch.Name</span>
                                     <button disabled="@State.Searching"
                                             @onclick="State.SearchForGameDataAsync">Rescan</button>
+                                    <button class="close-btn" title="stop searching this folder"
+                                            @onclick="State.ForgetContentRootAsync"><IconDismiss /></button>
                                 }
                                 else
                                 {
@@ -201,6 +209,51 @@
                                 }
                             </span>
                         </div>
+                        @* The outcome, in the window. It was only ever written to the status bar,
+                           which this window covers opaquely — so a search that found nothing and
+                           a search that found four looked identical from here: a spinner that
+                           stopped. *@
+                        @if (State.Searching)
+                        {
+                            <div class="wizard-searching">
+                                <span class="spinner"></span>
+                                <span class="hint">Searching @State.ContentSearch.Name…</span>
+                            </div>
+                        }
+                        else if (State.FoundSources is { } found)
+                        {
+                            @foreach (var source in found.Sources)
+                            {
+                                var located = source;
+                                <div class="found-row">
+                                    <span class="found-what">
+                                        <strong>@located.Edition.Name</strong>
+                                        <span class="badge">@located.StoreLabel</span>
+                                    </span>
+                                    <span class="found-where" title="@located.AssetPath">
+                                        @located.DisplayPath/@located.AssetFileName</span>
+                                    <button @onclick="() => State.ImportFoundSourceAsync(located)">Import</button>
+                                </div>
+                            }
+                            @if (found.Sources.Count == 0)
+                            {
+                                <div class="warn-card">
+                                    <IconErrorCircle />
+                                    <span>
+                                        Nothing found in @found.DirectoriesVisited folder(s) under
+                                        <strong>@State.ContentSearch.Name</strong>.
+                                        @(found.Exhausted
+                                            ? "The search hit its limit, so try a folder closer to the game."
+                                            : "Try a folder further up, or pick the file yourself below.")
+                                    </span>
+                                </div>
+                            }
+                            else if (found.Exhausted)
+                            {
+                                <span class="hint">The search hit its limit, so there may be more.
+                                    Choose a folder closer to the game to be sure.</span>
+                            }
+                        }
                     }
                     <div class="setting-row">
                         <span class="row-text">
@@ -216,11 +269,6 @@
                         </span>
                     </div>
                 </div>
-            }
-            @if (State.Searching)
-            {
-                <div class="wizard-action"><span class="spinner"></span>
-                    <span class="hint">Searching…</span></div>
             }
             break;
     }

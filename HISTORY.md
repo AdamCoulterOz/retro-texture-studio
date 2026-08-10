@@ -849,3 +849,14 @@ Three changes that each pick one job for one mark.
   The full list stays hand-written. Composing it from the editions produced
   "VSWAP.BS1 (Aliens of Gold (shareware))" — nested parentheses a reader has to
   unpick — and a sentence that reads well is worth keeping in step by hand.
+- **The wizard was hiding its own search results.** Searching a folder wrote its
+  outcome to the status bar, and the wizard covers the status bar opaquely. So a
+  search that found two copies and a search that found none looked identical from
+  inside it: a spinner that stopped. The results, the "nothing found" case with
+  its reason, and the "hit its limit" caveat all render in the window now, taken
+  from the same `FoundSources` the Game drawer already showed.
+  It also had no way to change the folder once one was chosen, only Rescan, and
+  the one thing rescanning the wrong folder reliably finds is nothing again. The
+  folder is named, with the same x the drawer uses to stop searching it.
+  A reminder for anything else that goes in front of the shell: feedback written
+  to the status bar is invisible from there.

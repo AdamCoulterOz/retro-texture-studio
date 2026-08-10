@@ -1105,6 +1105,19 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     corner-shape: var(--corner); }
 .wizard-resume .hint { flex: 1; min-width: 0; }
 .wizard-resume strong { color: var(--ink); }
+/* The search's progress and its results belong to the row that started it, so they sit inside
+   the card directly under it rather than after both rows — appearing below "Pick the file"
+   made the spinner look like it belonged to the file picker, and pushed the window's height
+   around from the bottom while the user was reading the top. */
+.wizard-searching { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
+    padding: 0 8px; }
+/* The window is narrower than the settings drawer these rows were built for, so the found rows
+   stack rather than trying to fit three things on one line. */
+.wizard .found-row { flex-wrap: wrap; }
+.wizard .found-where { flex-basis: 100%; order: 3; }
+/* A fixed height while the results settle would be a lie about how many there are; what this
+   prevents is the window jumping as each state replaces the last. */
+.wizard .settings-card { min-height: var(--ctl-h); }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }
