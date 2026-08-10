@@ -87,14 +87,14 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
 
     .loading-progress circle {
         fill: none;
-        stroke: #e0e0e0;
+        stroke: var(--edge);
         stroke-width: 0.6rem;
         transform-origin: 50% 50%;
         transform: rotate(-90deg);
     }
 
         .loading-progress circle:last-child {
-            stroke: #1b6ec2;
+            stroke: var(--accent);
             stroke-dasharray: calc(3.141 * var(--blazor-load-percentage, 0%) * 0.8), 500%;
             transition: stroke-dasharray 0.05s ease-in-out;
         }
@@ -170,6 +170,13 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        — which is why they are the one part of the palette not re-pointed in dark. The -ink pair
        is the legibility-adjusted version used for text, where the pure hue is too dark or too
        saturated to read against the panel. */
+    /* The update offer is deliberately the loudest thing in the chrome, and its yellow is the
+       same in both schemes — it has to read as an interruption against either ground. Solid
+       destructive is a separate role from --danger-ink: that one is red TEXT on a tint, this is
+       white text on a red fill, which needs a darker red to carry it. */
+    --update-fill: #ffc61a; --update-fill-hover: #f5b301;
+    --update-ink: #221a00; --update-ink-dim: #7a5f00;
+    --danger-solid: #c43c3c; --danger-solid-hover: #a83232;
     --block-1: #ff0000; --block-2: #005aff; --block-3: #00c800; --block-4: #ff8c00;
     --block-1-ink: #ff3b30; --block-2-ink: #2277ff; --block-3-ink: #24b53a; --block-4-ink: #f09000;
     /* ---- Stacking ----
@@ -625,7 +632,7 @@ figcaption { color: var(--ink-body); font-size: 11px; }
 ::placeholder { font-style: italic; color: var(--ink-body); opacity: 1; }
 select.mixed { font-style: italic; color: var(--ink-body); }
 .tile-grid { user-select: none; }
-.ws-chip.blocked { border-color: #e0a030; color: #e0a030; }
+.ws-chip.blocked { border-color: var(--warn-icon); color: var(--warn-icon); }
 .file-button.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .style-ref { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 .style-ref-thumb { max-height: 72px; max-width: 128px; border: 1px solid var(--edge); border-radius: 4px; corner-shape: superellipse(1.6); }
@@ -780,7 +787,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .ws-name { background: transparent; border: none; padding: 0 8px; font-size: 16px;
     white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis;
     display: inline-flex; align-items: center; }
-.ws-name.blocked { color: #d9a13c; }
+.ws-name.blocked { color: var(--warn-icon); }
 /* Both :hover states name background explicitly — the generic `button:hover` grey sits later
    in this file at the same specificity, and would otherwise fill the whole 28px box rather
    than leaving the 20px halo from .nested-close to do it. */
@@ -811,7 +818,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    and corner-shape live on the wrapper; overflow:hidden clips both children to that one shape
    rather than each needing its own matching radius. */
 .update-offer { display: inline-flex; align-items: center; height: 28px;
-    background: #ffc61a; border-radius: 999px; corner-shape: superellipse(1.6);
+    background: var(--update-fill); border-radius: 999px; corner-shape: superellipse(1.6);
     overflow: hidden;
     /* A superellipse rather than a plain arc: border-radius alone is a quarter-ellipse, which
        meets the straight edge at a visible tangent, where a superellipse eases into it. The
@@ -830,15 +837,15 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    butting against the × rather than an edge, and the halo already carries its own 4px inset —
    so a matching 14px there read as a visible gap mid-pill. 6px + the halo's 4px lands at the
    10px the two sides actually look even at. */
-.update-btn { --btn-rest: none; --btn-fg: #221a00; --btn-fg-strong: #221a00;
+.update-btn { --btn-rest: none; --btn-fg: var(--update-ink); --btn-fg-strong: var(--update-ink);
     --btn-hover: none; height: 100%; padding: 0 6px 0 14px; }
-.update-offer:has(.update-btn:hover) { background: #f5b301; }
+.update-offer:has(.update-btn:hover) { background: var(--update-fill-hover); }
 /* The dismiss × sits inside the same yellow pill, not beside it, so its halo is the darker
    yellow rather than the neutral grey nested-close uses elsewhere — grey would read as a hole
    punched in the yellow rather than part of it. */
-.update-dismiss { --btn-rest: none; --btn-fg: #7a5f00; --btn-fg-strong: #221a00;
+.update-dismiss { --btn-rest: none; --btn-fg: var(--update-ink-dim); --btn-fg-strong: var(--update-ink);
     --btn-hover: none; height: 100%; }
-.update-dismiss.nested-close:hover::before { background: #f5b301; }
+.update-dismiss.nested-close:hover::before { background: var(--update-fill-hover); }
 @media (prefers-reduced-motion: no-preference) {
     .update-offer { animation: update-in 240ms ease-out; }
 }
@@ -930,7 +937,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* border-color is dead since buttons went borderless — the fill comes from button.active;
    this only recolours the numeral so the live revision reads green. */
 .revision-chip.active { color: var(--ok); }
-.error-text { color: #e05252; }
+.error-text { color: var(--danger-ink); }
 .pending-canvas { max-width: 100%; }
 .pending-canvas img { user-select: none; -webkit-user-drag: none; }
 .engine-meta { border-top: 1px solid var(--edge); margin-top: 10px; padding-top: 6px; }
@@ -1166,8 +1173,8 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .item-hero img { width: 176px; height: 176px; image-rendering: pixelated; }
 .hero-count { position: absolute; right: 8px; bottom: 6px; font-size: 11px; color: var(--overlay-text); background: var(--overlay); padding: 1px 6px; border-radius: 3px; }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
-.frame-remove:hover { color: #e05252; }
-.frame-remove-confirm { color: #fff; background: var(--danger-hover-strong, #c74040); flex: none; }
+.frame-remove:hover { color: var(--danger-ink); }
+.frame-remove-confirm { color: #fff; background: var(--danger-solid); flex: none; }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
 .lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: 10px; corner-shape: superellipse(1.6); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
@@ -1280,9 +1287,9 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 @keyframes toast-in { from { opacity: 0; transform: translate(20%, 70%) scale(0.4); } }
 @keyframes toast-out { to { opacity: 0; transform: translate(20%, 70%) scale(0.4); } }
 .toast-cancel { margin-left: auto; padding: 0 8px; font-size: 16px;
-    background: #c43c3c; border-color: #c43c3c; color: #fff; }
-.toast-cancel:hover { background: #a83232; }
-.toast-cancel:disabled { background: #c43c3c; }
+    background: var(--danger-solid); color: #fff; }
+.toast-cancel:hover { background: var(--danger-solid-hover); }
+.toast-cancel:disabled { background: var(--danger-solid); }
 
 /* Results-view title bars: left controls, centered stage title, right-aligned CTAs. */
 .results-bar { position: relative; container-type: inline-size; }
