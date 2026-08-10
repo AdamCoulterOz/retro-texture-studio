@@ -716,10 +716,12 @@
                 }
                 else
                 {
+                    @* The explanation moved into the wizard, which is on screen saying it the
+                       moment this state exists. What is left is the way back to that window
+                       for someone who dismissed it — without this the pane would be blank and
+                       the app would have no visible way in at all. *@
                     <p>No workspace open.</p>
-                    <p class="hint">Open a workspace folder from the status bar, everything
-                        you do is stored there. Then choose its game and import the game's
-                        data.</p>
+                    <button class="cta-btn" @onclick="() => _wizardDismissed = false">Open a workspace…</button>
                 }
             </div>
         }
