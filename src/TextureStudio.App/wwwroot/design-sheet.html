@@ -45,6 +45,15 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
 /* Stand-in artwork, so tile and frame cells can be shown without loading a workspace. */
 .ds-art { background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 12px 12px;
     display: block; }
+/* The shell mockup. Everything inside it is the app's own markup and classes — these rules only
+   bound the box, because .studio-main is 100vh and would otherwise fill the page. Drag the
+   bottom-right corner: the panes are container-query driven, so they respond to the box rather
+   than to the window, which is exactly what a splitter layout needs and what this demonstrates. */
+.ds-mock { height: 440px; min-height: 220px; border: 1px solid var(--edge);
+    border-radius: var(--r-md); corner-shape: var(--corner); overflow: hidden;
+    resize: both; margin-bottom: 8px; }
+.ds-mock .studio-main { height: 100%; }
+.ds-mock .pane { overflow: hidden; }
 </style>
 </head>
 <body>
@@ -173,21 +182,22 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
 
     <span class="ds-lbl">Segmented · dropdown · workspace split · update offer</span>
     <div class="ds-row">
-      <span class="seg"><button class="seg-btn active"><span class="seg-icon"><svg width="16" height="16" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/></svg></span></button><button class="seg-btn"><span class="seg-icon"><svg width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="currentColor"/></svg></span></button></span>
-      <span class="seg seg-text"><button class="seg-btn active">Fast</button><button class="seg-btn">Quality</button></span>
+      <span class="seg"><button class="seg-btn active"><svg width="16" height="16" viewBox="0 0 20 20"><rect x="4" y="4" width="12" height="12" rx="2" fill="currentColor"/></svg></button><button class="seg-btn"><svg width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="6" fill="currentColor"/></svg></button></span>
+      <span class="seg"><button class="seg-btn active">Fast</button><button class="seg-btn">Quality</button></span>
       <select><option>Dropdown</option></select>
       <span class="ws-split"><span class="ws-name">workspace-name</span><button class="ws-close nested-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
       <span class="ws-split"><span class="ws-name blocked">⚠ blocked-workspace</span></span>
       <span class="update-offer"><button class="update-btn">Update</button><button class="update-dismiss nested-close"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
     </div>
 
-    <span class="ds-lbl">Region chips &amp; swatches — the four revision colours</span>
+    <span class="ds-lbl">Revision regions — four colours that mark areas on the artwork</span>
     <div class="ds-row">
-      <button class="block-chip c0">1</button><button class="block-chip c1">2</button>
-      <button class="block-chip c2">3</button><button class="block-chip c3 active">4</button>
-      <span class="block-swatch c0"></span><span class="block-swatch c1"></span>
-      <span class="block-swatch c2"></span><span class="block-swatch c3"></span>
       <span class="revset-box c0">2</span><span class="revset-box c1">1</span>
+      <span class="revset-box c2">3</span><span class="revset-box c3">1</span>
+      <span class="ds-art" style="position:relative;width:120px;height:60px;border-radius:var(--r-sm)">
+        <span class="region c0" style="position:absolute;left:6%;top:12%;width:38%;height:60%"></span>
+        <span class="region c2" style="position:absolute;left:52%;top:26%;width:40%;height:56%"></span>
+      </span>
     </div>
     <p class="ds-note">These four are <b>identity, not theme</b>: they label region 1–4 on the
     artwork, so they must stay distinguishable from each other and stable across schemes. They are
@@ -236,8 +246,6 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         <span class="frame-pills" title="6 frames, none redrawn yet"><span class="pill pill-original">6</span></span>
         <span class="item-name">Concrete Brick</span>
       </div>
-      <div class="tile-cell"><div class="ds-art" style="width:64px;height:64px"></div></div>
-      <div class="tile-cell selected"><div class="ds-art" style="width:64px;height:64px"></div></div>
     </div>
     <p class="ds-note"><b>One capsule per group of frames</b>, at the corner the redraw state is
     read from. Green counts frames that have redrawn art, grey counts frames still showing the
@@ -324,8 +332,6 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <div class="ds-row">
       <span class="main-tab active state-running"><span class="tab-glyph">◆</span>Active tab<span class="job-num">3</span></span>
       <span class="main-tab state-done"><span class="tab-glyph">◆</span>Inactive tab</span>
-      <span class="ws-chip">workspace chip</span>
-      <span class="ws-chip blocked">blocked</span>
       <span class="joined-chip">joined</span>
       <span class="badge">Steam</span>
       <span class="game-chip">Blake Stone<span class="game-chip-edition">Aliens of Gold</span></span>
@@ -430,12 +436,91 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
   <!-- ============================ 9. LAYOUT ============================ -->
   <section class="ds-sec">
     <h2>9 · Layout</h2>
+    <span class="ds-lbl">The shell — real markup, real classes, drag the corner to resize</span>
+    <div class="ds-mock">
+      <div class="studio-main">
+        <div class="topbar">
+          <span class="update-offer"><button class="update-btn">Update</button><button class="update-dismiss nested-close"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
+          <button class="preview-btn">Preview</button>
+          <button class="icon-btn" title="settings"><svg width="16" height="16" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.5"/></svg></button>
+        </div>
+
+        <div class="studio-body">
+          <div class="sidebar" style="width:230px">
+            <div class="side-section grow">
+              <h5><span class="chevron">⌄</span>Category
+                <span class="size-controls"><button class="icon-btn">−</button><button class="icon-btn">+</button></span>
+              </h5>
+              <div class="pane grid-pane">
+                <div class="pane-header category-bar"><select><option>All categories</option></select></div>
+                <div class="item-grid" style="--cols:2">
+                  <div class="item-cell selected"><div class="ds-art" style="width:100%;aspect-ratio:1"></div><span class="frame-pills"><span class="pill pill-redrawn">9</span><span class="pill pill-original">5</span></span><span class="item-name">Blue Metal</span></div>
+                  <div class="item-cell"><div class="ds-art" style="width:100%;aspect-ratio:1"></div><span class="frame-pills"><span class="pill pill-redrawn">2</span><span class="pill pill-original">4</span></span><span class="item-name">Red Brick</span></div>
+                  <div class="item-cell"><div class="ds-art" style="width:100%;aspect-ratio:1"></div><span class="frame-pills"><span class="pill pill-redrawn">4</span></span><span class="item-name">Power Distribution</span></div>
+                  <div class="item-cell"><div class="ds-art" style="width:100%;aspect-ratio:1"></div><span class="frame-pills"><span class="pill pill-original">6</span></span><span class="item-name">Concrete Brick</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="v-splitter"></div>
+
+          <div class="side-section props-column" style="width:210px">
+            <h5>Item
+              <span class="size-controls"><button class="icon-btn">−</button><button class="icon-btn">+</button><button>Edit</button><button class="close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
+            </h5>
+            <div class="pane">
+              <div class="item-hero"><div class="ds-art" style="width:110px;height:110px"></div><span class="hero-count">2/6</span></div>
+              <div class="item-props">
+                <label>Name<input value="Blue Metal" /></label>
+                <label class="toggle"><input type="checkbox" /> Animation</label>
+              </div>
+              <div class="set-row">
+                <div class="set-row-head"><button class="set-name">Red<span class="frame-pills"><span class="pill pill-redrawn">3</span></span></button><span class="joined-chip">joined</span></div>
+                <div class="frame-strip"><span class="frame-cell"><span class="ds-art" style="width:44px;height:44px;border-radius:var(--r-md)"></span><span class="frame-cell-label">Normal</span></span><span class="frame-cell"><span class="ds-art" style="width:44px;height:44px;border-radius:var(--r-md)"></span><span class="frame-cell-label">Varied</span></span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="v-splitter"></div>
+
+          <div class="main-pane">
+            <div class="pane group-pane">
+              <div class="main-tabs">
+                <span class="main-tab active"><span class="tab-glyph">▦</span>Grid</span>
+                <span class="main-tab state-running"><span class="tab-glyph">◆</span>Security Office<span class="job-num">3</span><button class="tab-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
+              </div>
+              <div class="pane-header">
+                <span class="group-select-wrap"><select><option>Security Office (4)</option></select><span class="new-group-wrap"><button class="icon-btn">+</button></span></span>
+                <span class="cta-actions">
+                  <span class="effort-slider"><span>Effort</span><input type="range" value="70" /><span class="effort-name">high</span></span>
+                  <span class="cta-split"><button class="cta-btn cta-main">Generate</button><button class="cta-btn cta-arrow"><svg width="16" height="16" viewBox="0 0 20 20"><path fill="currentColor" d="M5 8l5 5 5-5z"/></svg></button></span>
+                </span>
+              </div>
+              <div class="platter-row"><textarea class="prompt-box" rows="2">make the lights glow, and make the control panels more realistic.</textarea></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="statusbar">
+          <span class="game-chip">Blake Stone<span class="game-chip-edition">Aliens of Gold</span></span>
+          <span class="ws-split"><span class="ws-name">bstone-textures</span><button class="ws-close nested-close close-btn"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M6 6l8 8M14 6l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" fill="none"/></svg></button></span>
+          <span class="statusbar-spacer"></span>
+          <button class="jobs-btn">Jobs<span class="pill pill-done">5</span><span class="pill pill-cancelled">1</span></button>
+        </div>
+      </div>
+    </div>
+    <p class="ds-note">Everything above is the app's own markup and classes — the only thing this
+    page adds is a height, because <code>.studio-main</code> is <code>100vh</code>. Narrow it and
+    the Properties header collapses its labels to icons at 330px and the results bar stacks its
+    title at 700px, because those are <em>container</em> queries reading the pane, not the window.</p>
+
     <table class="ds-tbl">
       <thead><tr><th>Element</th><th>Structure</th></tr></thead>
       <tbody>
         <tr><td>.studio-main</td><td>flex column, 100vh — topbar / body / statusbar</td></tr>
-        <tr><td>.studio-body</td><td>flex row — sidebar · v-splitter · main-pane · set-column · props-column</td></tr>
-        <tr><td>.sidebar</td><td>flex column of .side-section, h-splitters between; min-width 220px</td></tr>
+        <tr><td>.studio-body</td><td>flex row, in DOM order — <b>sidebar · splitter · props-column · splitter · set-column · splitter · main-pane</b>. The main pane is last and takes the remaining space; each side column carries an inline width from its splitter.</td></tr>
+        <tr><td>.sidebar</td><td>holds one <code>.side-section.grow</code>; min-width 220px. Collapses to a 26px <code>.sidebar-strip</code> rail with a vertical label.</td></tr>
         <tr><td>.side-column</td><td>both side columns take <code>flex: none</code>, so a splitter's inline width is a floor rather than a suggestion</td></tr>
         <tr><td>.main-tabs / .pane-header.as-title-bar</td><td>shared geometry, negative margins cancelling the pane's padding, so the main pane's top row lines up with the sidebar's header</td></tr>
       </tbody>

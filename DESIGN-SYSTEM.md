@@ -453,9 +453,12 @@ records this for itself; the rest were missed.
 Most are simply deletable — `.generate`, `.pending.running`, `.toast-cancel`,
 `.frame-remove-confirm`, `.join-btn.ticked`, `.role-toggle.has-role`.
 
-**`.block-chip.c0–c3` is a real bug, not dead code.** Those four chips are meant to be colour-coded
-to the region colours; today only the active one shows any colour at all, via `color`. Give them a
-visible carrier:
+**`.block-chip.c0–c3` was called a real bug here, and it is not — it is dead code.** No markup
+renders a block chip; the live revision surfaces are `.region` and `.revset-box`, which is why
+tokenising the four region colours was still worth doing. The chip fix below was applied to a
+control that ships nowhere. Left in place because it is harmless and the rule is about to be
+deleted with the rest of the dead set, but recorded because the mistake is instructive: reading a
+stylesheet tells you what is *styled*, not what is *rendered*.
 
 ```css
 .block-chip { box-shadow: inset 0 0 0 2px var(--block-c, transparent); }
