@@ -576,3 +576,29 @@ so it cannot drift — and then the reconciliation the sheet argued for.
   safety net for all of it — run before and after each change, so every commit
   could state exactly what moved and what did not. Removing a CSS framework from
   under a live app is not a thing to do on screenshots.
+
+## 2026-08-10: Rename a Job State, and Convert the Data
+
+`JobState.AwaitingReview` became `Ready`. Small on the surface — one enum member,
+sixteen call sites — and a format change underneath, because the state is
+persisted by name.
+
+- **The generated class renamed itself.** `state-@Job.State.ToString().ToLower()`
+  builds the modifier, so renaming the member renamed `state-awaitingreview` to
+  `state-ready` everywhere it is applied. Only the two rules in `app.css` matched
+  on the old spelling literally. A class that is derived rather than written is
+  one that cannot be left behind.
+- **`Enum.TryParse` fails soft, which hides the cost.** An unknown state name
+  falls back to `Interrupted`, so an unconverted job does not crash — it quietly
+  comes back as the wrong state. That is worse than a hard failure for spotting
+  it, and it is why the conversion is worth doing rather than shrugging at.
+- **One record in one workspace, converted by targeted substitution** rather than
+  a JSON round-trip, so the file's own formatting survived: the proof is that
+  putting the old token back yields a byte-identical file. Per the standing rule,
+  the migration is a one-shot edit and no compatibility code was added to read
+  the old name.
+- **`.pill-review` became `.pill-ready` and is now doing two jobs.** Home's jobs
+  cluster uses it for the count in that state, which is what it means; GroupPane's
+  Apply button borrows it purely for the amber. Worth splitting when that button
+  is next touched — a colour reached for by a status name is how a rename stops
+  being mechanical.
