@@ -697,3 +697,17 @@ Three changes that each pick one job for one mark.
   foreground on light `--btn-active` it measures 1.67:1. Dark is 5.86:1. The
   scheme split has to happen on that token or on `--btn-fg-on`, and the value is
   not mine to pick.
+- **Light needed its own toggled yellow.** `--update-fill-hover` is a background
+  on the Update pill, sitting under near-black ink; the same value as a
+  *foreground* on light `--btn-active` measured 1.67:1. Dark keeps the alias;
+  light states `#8a6400`, the same hue carried down to where it reads, and now
+  measures 4.85:1.
+- **The prompt-alias toggle was reading a different question from the field it
+  toggles.** The field shows on `_aliasOpen.Contains(x) || alias has content`;
+  the button was testing only the second half, so opening an empty alias showed
+  the field with the button still off. Both now call `AliasVisible`, so there is
+  one predicate and they cannot disagree.
+- **Three inline SVGs became components with both faces**: arrow-import (which
+  was already the genuine Fluent regular in the app — it was the *design sheet*
+  that had a hand-drawn stroke arrow), settings, and add. Chevron gained filled
+  faces in all four directions.

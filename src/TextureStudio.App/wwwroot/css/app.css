@@ -138,11 +138,12 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        re-points it the same way it re-points the rest of the triad, so only the plain family is
        yellow and Generate, Secondary, destructive and Update are untouched.
 
-       An alias, not a literal: it is the Update pill's hover yellow, so the two cannot drift and
-       a future dark value for that token reaches here on its own. Note --update-fill-hover is
-       currently ONE value across both schemes — this inherits that, and the scheme split has to
-       happen there rather than here if it is ever wanted. */
-    --btn-fg-on: var(--update-fill-hover);
+       Dark takes the Update pill's hover yellow by alias, so those two cannot drift. Light
+       cannot: --update-fill-hover is a BACKGROUND there, sitting under near-black ink, and the
+       same value as a foreground on --btn-active #f3f3f3 measures 1.67:1. #8a6400 is that hue
+       carried down to where it reads on a near-white fill. So the alias lives in the dark block
+       and the light value is stated. */
+    --btn-fg-on: #8a6400;
     /* Type scale. Helvetica Neue with the system stack behind it — Segoe/system-ui carry
        Windows and Linux, where Neue does not ship. "Medium" is weight 500; Neue exposes it as
        a real cut, and the fallbacks synthesise it rather than jumping to bold. */
@@ -311,6 +312,7 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
            Hover and toggled lift off the section background rather than dropping onto it. */
         --btn-fg: #878787; --btn-fg-strong: #ffffff;
         --btn-hover: #313131; --btn-active: #3d3d3d; --btn-outline: #313131;
+        --btn-fg-on: var(--update-fill-hover);
         --warn-bg: #2a1c13; --warn-edge: #3d2a1c; --warn-icon: #e8863c;
         --danger-fill: #362a29; --danger-hover: #4b3230; --danger-ink: #ed716a;
         --field: #282828;
