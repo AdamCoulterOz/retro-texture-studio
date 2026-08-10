@@ -1128,7 +1128,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
 .frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); flex: none; }
 .frame-label { width: 100%; }
-.side-section h5 { cursor: pointer; user-select: none; }
+/* No pointer cursor: the heading was clickable when clicking it collapsed the column, and
+   nothing has happened there since Library took that job. user-select stays — the headings
+   are chrome, and a drag across one should not select "Category". */
+.side-section h5 { user-select: none; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
 .side-section.collapsed { height: auto !important; min-height: 0; flex: none; }
 /* ---- Drawers + header size controls ---- */
