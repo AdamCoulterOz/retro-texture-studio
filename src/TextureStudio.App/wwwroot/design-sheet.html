@@ -278,49 +278,47 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="job state-failed" style="width:300px"><span class="job-icon">!</span><span class="job-body"><span class="job-title">Failed<span class="job-num">6</span></span><span class="job-state">Something went wrong</span></span></div>
     </div>
 
-    <span class="ds-lbl">Status — two roles per state, because in dark they pull opposite ways</span>
-    <p class="ds-note">A status is <b>ink</b> on a card — its title, its border, the tint its fill
-    is mixed from — and a <b>fill</b> under white numerals on a pill. On a dark ground the ink has
-    to be light to read against the panel and the fill has to be dark to carry white text, so one
-    value cannot serve both. Every pill reads a <code>-fill</code> token; where a hue is mid-toned
-    enough to do both jobs the fill just points at the ink, so there is no second value to keep in
-    step. Ratios below are the fill against its own white text, measured in this theme.</p>
+    <span class="ds-lbl">Status — one colour per state, serving both roles</span>
+    <p class="ds-note">A status has two jobs: it is the <b>ink</b> on a card — the status line, the
+    border, the tint the card's fill is mixed from — and it is the <b>fill</b> behind the white
+    numeral on a pill. One value does both, so a Done card and the pill counting it are the same
+    green rather than two different ones. Ratios are measured live in the theme you are viewing:
+    the card figure is the status line against its own card, the pill figure is the fill against
+    its numeral.</p>
     <table class="ds-tbl">
-      <thead><tr><th>State</th><th>Card / tab ink</th><th>Pill fill</th><th>Fill token</th><th>vs white</th></tr></thead>
+      <thead><tr><th>State</th><th>Colour</th><th>Card</th><th>as ink</th><th>as pill</th><th>Token</th></tr></thead>
       <tbody>
-        <tr><td>Running / queued</td>
-          <td><span class="ds-box" style="background:var(--st-running)"></span></td>
-          <td><span class="pill pill-progress">7</span></td>
-          <td class="ds-mono">--st-running-fill → the ink</td><td>4.7 ✓</td></tr>
-        <tr><td>Awaiting review</td>
-          <td><span class="ds-box" style="background:var(--st-review)"></span></td>
-          <td><span class="pill pill-review">3</span></td>
-          <td class="ds-mono">--st-review-fill → the ink</td><td>3.25</td></tr>
-        <tr><td>Done</td>
-          <td><span class="ds-box" style="background:var(--st-done)"></span></td>
-          <td><span class="pill pill-done">9</span></td>
-          <td class="ds-mono">--st-done-fill #25823c</td><td>4.84 ✓</td></tr>
-        <tr><td>Failed</td>
-          <td><span class="ds-box" style="background:var(--st-failed)"></span></td>
-          <td><span class="pill pill-failed">2</span></td>
-          <td class="ds-mono">--st-failed-fill → the ink</td><td>4.05</td></tr>
-        <tr><td>Interrupted</td>
-          <td><span class="ds-box" style="background:var(--st-interrupted)"></span></td>
-          <td>—</td><td class="ds-mono">--st-interrupted (ink only)</td><td>—</td></tr>
-        <tr><td>Cancelled</td>
-          <td><span class="ds-box" style="background:var(--st-cancelled)"></span></td>
-          <td><span class="pill pill-cancelled">1</span></td>
-          <td class="ds-mono">--st-cancelled-fill #767676</td><td>4.54 ✓</td></tr>
+        <tr><td>Running / queued</td><td><span class="ds-box" style="background:var(--st-running)"></span></td>
+          <td><span class="job state-running" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Generating…</span></span></span></td>
+          <td>4.5</td><td><span class="pill pill-progress">7</span> 4.6</td><td class="ds-mono">--st-running → --cta</td></tr>
+        <tr><td>Awaiting review</td><td><span class="ds-box" style="background:var(--st-review)"></span></td>
+          <td><span class="job state-awaitingreview" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Ready</span></span></span></td>
+          <td>6.4</td><td><span class="pill pill-review">3</span> 3.25</td><td class="ds-mono">--st-review #b8860b</td></tr>
+        <tr><td>Done</td><td><span class="ds-box" style="background:var(--st-done)"></span></td>
+          <td><span class="job state-done" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Complete</span></span></span></td>
+          <td>4.3</td><td><span class="pill pill-done">9</span> 4.84</td><td class="ds-mono">--st-done #25823c</td></tr>
+        <tr><td>Failed</td><td><span class="ds-box" style="background:var(--st-failed)"></span></td>
+          <td><span class="job state-failed" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Failed</span></span></span></td>
+          <td>5.2</td><td><span class="pill pill-failed">2</span> 4.05</td><td class="ds-mono">--st-failed #d94f4f</td></tr>
+        <tr><td>Interrupted</td><td><span class="ds-box" style="background:var(--st-interrupted)"></span></td>
+          <td><span class="job state-interrupted" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Interrupted</span></span></span></td>
+          <td>—</td><td>no pill</td><td class="ds-mono">--st-interrupted → --warn-icon</td></tr>
+        <tr><td>Cancelled</td><td><span class="ds-box" style="background:var(--st-cancelled)"></span></td>
+          <td><span class="job state-cancelled" style="display:inline-flex;width:150px;padding:6px 10px"><span class="job-body"><span class="job-state">Cancelled</span></span></span></td>
+          <td>4.6</td><td><span class="pill pill-cancelled">1</span> 4.54</td><td class="ds-mono">--st-cancelled #767676</td></tr>
       </tbody>
     </table>
-    <p class="ds-note"><b>Done and Cancelled are the two that needed their own fill.</b> Their inks
-    are <code>--ok</code> and <code>--ink-body</code>, both of which are light in dark mode by
-    design — correct as text on a card, and 2.1:1 behind white numerals on a pill, which is what
-    they used to be. Review at 3.25 and Failed at 4.05 are still under 4.5; both are chosen hues,
-    so they are listed rather than adjusted.</p>
-    <p class="ds-note">The redraw capsule in §5 reads the same two fills — a redrawn frame is the
-    done state and an original one the neutral state — so fixing the pills fixed the capsule with
-    them, and there is one place to tune either.</p>
+    <p class="ds-note"><b>Done and Cancelled are literals rather than aliases, and that is the
+    point of them.</b> They used to be <code>--ok</code> and <code>--ink-body</code>, which are
+    <em>text</em> colours — light in dark mode by design, and therefore 2.1:1 behind a white
+    numeral. Giving each status its own mid-toned value fixed the pills <em>and</em> the light-mode
+    card, where the Done status line had been sitting at 2.87:1.</p>
+    <p class="ds-note">Review's pill at 3.25 and Failed's at 4.05 are the two still under 4.5.
+    Both are chosen hues, so they are listed rather than adjusted. If a status line ever needs AA
+    in its own right, the move is to let the tint and border carry the status and set the text in
+    <code>--ink</code> — not to split the hue in two again.</p>
+    <p class="ds-note">The redraw capsule in §5 reads the same two colours — a redrawn frame is the
+    done state, an original one the neutral state — so there is one place to tune either.</p>
 
     <span class="ds-lbl">Tabs, chips &amp; banners</span>
     <div class="ds-row">

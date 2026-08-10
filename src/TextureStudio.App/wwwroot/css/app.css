@@ -159,27 +159,22 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
 
        Where the two disagreed, the winner is whichever has the better contrast under white,
        because the pill is a fill behind white numerals and the card ink is not: review keeps
-       the pill's #b8860b (3.25:1, against the card's 2.30), failed keeps #d94f4f (4.05 vs
-       3.82), running keeps --cta (4.70 in dark, against --accent's 2.91). Done is the one that
-       goes the other way — the card's --ok is 3.44 where the pill's #3fa65b was 3.08 — so the
-       pill changes instead. None clears 4.5:1 in both schemes; that is a separate pass. */
-    --st-running: var(--cta); --st-review: #b8860b; --st-done: var(--ok);
-    --st-failed: #d94f4f; --st-cancelled: var(--ink-body); --st-interrupted: var(--warn-icon);
-    /* A status has two jobs and in dark they pull opposite ways. As INK — a card's title, its
-       border, the tint its fill is mixed from — it sits on the panel, so in dark it has to be
-       light. As a PILL FILL it sits UNDER white numerals, so it has to be dark. One value cannot
-       be both, and aliasing the ink was how --st-done ended up at 2.1:1 under its own text: --ok
-       in dark is #59c96d, which is exactly right as text on a dark card and far too pale as a
-       fill behind white. --st-cancelled had the same problem for the same reason, being
-       --ink-body, a body-text colour.
+       the pill's #b8860b, failed keeps #d94f4f, running keeps --cta.
 
-       So every pill reads a -fill token. Where a status hue is already mid-toned enough to do
-       both, the fill just points at the ink and there is no second value to keep in step. */
-    --st-running-fill: var(--st-running);
-    --st-review-fill: var(--st-review);
-    --st-done-fill: #25823c;
-    --st-failed-fill: var(--st-failed);
-    --st-cancelled-fill: #767676;
+       Done and cancelled are literals rather than aliases, and that is the point of them. They
+       used to be --ok and --ink-body, which are TEXT colours: light in dark mode by design, and
+       therefore 2.1:1 behind the white numeral on a pill. Pointing them at their own mid-toned
+       value lets one colour per status serve both jobs — the pill fill and the card's ink, tint
+       and border — so a Done card and the pill counting it are the same green rather than a
+       bright one and a dark one.
+
+       That is a trade, taken deliberately. A card's status line is that colour on a card mixed
+       from it at 16%, so a darker value reads less strongly there: Done's status text goes 6.3:1
+       to 3.1:1 in dark, while light IMPROVES from 2.87:1 to 3.9:1. The pill, which was failing
+       outright at 2.1:1, reaches 4.84:1. If the status line ever needs AA the answer is to let
+       the tint and border carry the status and set the text in --ink, not to re-split the hue. */
+    --st-running: var(--cta); --st-review: #b8860b; --st-done: #25823c;
+    --st-failed: #d94f4f; --st-cancelled: #767676; --st-interrupted: var(--warn-icon);
     /* Revision-region colours. Identity, not theme: these label region 1-4 on the artwork, so
        they must stay stable across schemes and, above all, stay distinguishable from each other
        — which is why they are the one part of the palette not re-pointed in dark. The -ink pair
@@ -718,7 +713,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    each keeping its own. They were two lists before, under a comment claiming they matched, and
    three of the five had drifted apart. The contrast reasoning that picked these values lives
    with the list itself. */
-.pill-progress { background: var(--st-running-fill); }
+.pill-progress { background: var(--st-running); }
 /* ---- Frame counts, split by redraw status ----
    The same construction as .seg, at the 20px pill scale instead of 28px: one shape on the
    wrapper, overflow:hidden clipping square-cornered children to it, so no segment needs a
@@ -739,12 +734,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .frame-pills .pill { width: auto; min-width: var(--ctl-h-sm); height: 100%;
     padding: 0 5px; border-radius: 0; }
 .frame-pills .pill + .pill { margin-left: 0; }
-.pill-redrawn { background: var(--st-done-fill); }
-.pill-original { background: var(--st-cancelled-fill); }
-.pill-review { background: var(--st-review-fill); }
-.pill-done { background: var(--st-done-fill); }
-.pill-failed { background: var(--st-failed-fill); }
-.pill-cancelled { background: var(--st-cancelled-fill); }
+.pill-redrawn { background: var(--st-done); }
+.pill-original { background: var(--st-cancelled); }
+.pill-review { background: var(--st-review); }
+.pill-done { background: var(--st-done); }
+.pill-failed { background: var(--st-failed); }
+.pill-cancelled { background: var(--st-cancelled); }
 /* No chrome of its own: the cards are the object, so they float straight on the page. */
 .jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: var(--z-menu); width: 330px;
     max-height: 55vh; overflow-y: auto; padding: 0; background: none; border: none;
