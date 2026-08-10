@@ -1,4 +1,5 @@
 @using TextureStudio.App.Services
+@using TextureStudio.Core.Games
 @using Microsoft.AspNetCore.Components.Forms
 @inject StudioState State
 
@@ -171,6 +172,10 @@
                 Last step. Supply your own legally owned copy of @State.ImportHint. It is
                 copied into the workspace and decoded into <code>originals/</code>.
             </p>
+            @* Four states, one at a time, rather than a card of settings rows with the results
+               hanging off the bottom. The step has one question — which copy? — so whatever
+               answers it is the whole of the page, and the ways to change the question sit
+               underneath in one quiet line. *@
             @if (State.Archive is { } loaded)
             {
                 <div class="wizard-action">
@@ -178,96 +183,87 @@
                     <span class="hint">Imported.</span>
                 </div>
             }
-            else
+            else if (State.Searching)
             {
-                <div class="settings-card">
-                    @if (State.Game.Locator is { } locator)
+                <div class="wizard-searching">
+                    <span class="spinner"></span>
+                    <span class="hint">Searching @State.ContentSearch.Name</span>
+                </div>
+            }
+            else if (State.FoundSources is { Sources.Count: > 0 } found)
+            {
+                <span class="hint">Found in @State.ContentSearch.Name:</span>
+                <ul class="found-list">
+                    @foreach (var source in found.Sources)
                     {
-                        <div class="setting-row">
-                            <span class="row-text">
-                                <span class="row-label">Search a folder</span>
-                                <span class="hint">@locator.SearchHint</span>
-                            </span>
-                            <span class="row-controls">
-                                @* The folder is named and changeable. It used to say only
-                                   "Rescan", which left no way to correct a wrong pick, and the
-                                   only thing a rescan of the wrong folder can find is nothing
-                                   again. *@
-                                @if (State.ContentSearch.IsOpen)
-                                {
-                                    <span class="search-root" title="the folder being searched">
-                                        @State.ContentSearch.Name</span>
-                                    <button disabled="@State.Searching"
-                                            @onclick="State.SearchForGameDataAsync">Rescan</button>
-                                    <button class="close-btn" title="stop searching this folder"
-                                            @onclick="State.ForgetContentRootAsync"><IconDismiss /></button>
-                                }
-                                else
-                                {
-                                    <button disabled="@State.Searching"
-                                            @onclick="State.PickAndSearchAsync">Folder</button>
-                                }
-                            </span>
-                        </div>
-                        @* The outcome, in the window. It was only ever written to the status bar,
-                           which this window covers opaquely — so a search that found nothing and
-                           a search that found four looked identical from here: a spinner that
-                           stopped. *@
-                        @if (State.Searching)
-                        {
-                            <div class="wizard-searching">
-                                <span class="spinner"></span>
-                                <span class="hint">Searching @State.ContentSearch.Name…</span>
-                            </div>
-                        }
-                        else if (State.FoundSources is { } found)
-                        {
-                            @foreach (var source in found.Sources)
-                            {
-                                var located = source;
-                                <div class="found-row">
-                                    <span class="found-what">
+                        var located = source;
+                        @* The whole row imports. An Import button on the right made the row a
+                           label with a control beside it, when the row IS the choice — the same
+                           shape the recent projects use on the fork. *@
+                        <li>
+                            <button class="found-choice" @onclick="() => State.ImportFoundSourceAsync(located)">
+                                <IconFolderOpen />
+                                <span class="found-choice-text">
+                                    <span class="found-choice-name">
                                         <strong>@located.Edition.Name</strong>
                                         <span class="badge">@located.StoreLabel</span>
                                     </span>
-                                    <span class="found-where" title="@located.AssetPath">
-                                        @located.DisplayPath/@located.AssetFileName</span>
-                                    <button @onclick="() => State.ImportFoundSourceAsync(located)">Import</button>
-                                </div>
-                            }
-                            @if (found.Sources.Count == 0)
-                            {
-                                <div class="warn-card">
-                                    <IconErrorCircle />
-                                    <span>
-                                        Nothing found in @found.DirectoriesVisited folder(s) under
-                                        <strong>@State.ContentSearch.Name</strong>.
-                                        @(found.Exhausted
-                                            ? "The search hit its limit, so try a folder closer to the game."
-                                            : "Try a folder further up, or pick the file yourself below.")
-                                    </span>
-                                </div>
-                            }
-                            else if (found.Exhausted)
-                            {
-                                <span class="hint">The search hit its limit, so there may be more.
-                                    Choose a folder closer to the game to be sure.</span>
-                            }
-                        }
+                                    <span class="found-choice-path" title="@located.AssetPath">
+                                        @PathUnderRoot(located)@located.AssetFileName</span>
+                                </span>
+                            </button>
+                        </li>
                     }
-                    <div class="setting-row">
-                        <span class="row-text">
-                            <span class="row-label">Pick the file</span>
-                            <span class="hint">If you already know where it is.</span>
-                        </span>
-                        <span class="row-controls">
-                            <label class="file-button" title="import @State.ImportHint">
-                                <span class="btn-label">File</span>
-                                <InputFile OnChange="OnGameDataSelected"
-                                           accept="@State.Game.ImportAccept" />
-                            </label>
+                </ul>
+                @if (found.Exhausted)
+                {
+                    <span class="hint">The search stopped at its limit, so there may be more.
+                        Search somewhere closer to the game to be sure.</span>
+                }
+            }
+            else
+            {
+                @if (State.FoundSources is { } empty)
+                {
+                    <div class="warn-card">
+                        <IconErrorCircle />
+                        <span>
+                            Nothing under <strong>@State.ContentSearch.Name</strong>, after
+                            @empty.DirectoriesVisited folder(s).
+                            @(empty.Exhausted
+                                ? "The search stopped at its limit, so try somewhere closer to the game."
+                                : "Try a folder further up, or pick the file yourself.")
                         </span>
                     </div>
+                }
+                else if (State.Game.Locator is { } locator)
+                {
+                    <span class="hint">@locator.SearchHint</span>
+                }
+            }
+
+            @* The ways to change the answer, in one line under it, whatever state the page is
+               in. Searching again and picking by hand are always available and never the point
+               of the step, so they are never the loudest thing on it. *@
+            @if (State.Archive is null)
+            {
+                <div class="wizard-tools">
+                    @if (State.Game.Locator is not null)
+                    {
+                        <button disabled="@State.Searching" @onclick="State.PickAndSearchAsync">
+                            @(State.ContentSearch.IsOpen ? "Search a different folder" : "Search a folder")
+                        </button>
+                        @if (State.ContentSearch.IsOpen && !State.Searching)
+                        {
+                            <button title="search @State.ContentSearch.Name again"
+                                    @onclick="State.SearchForGameDataAsync">Rescan</button>
+                        }
+                    }
+                    <span class="wizard-tools-spacer"></span>
+                    <label class="file-button" title="import @State.ImportHint">
+                        <span class="btn-label">Pick the file</span>
+                        <InputFile OnChange="OnGameDataSelected" accept="@State.Game.ImportAccept" />
+                    </label>
                 </div>
             }
             break;
@@ -389,6 +385,21 @@
             return;
         }
         _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
+    }
+
+    /// <summary>The path with the searched folder's name taken off the front. DisplayPath
+    /// carries it because the drawer shows these with nothing else naming the root; here the
+    /// root is stated directly above the list, so on every row it is the one word that is
+    /// guaranteed not to tell you which copy you are looking at.</summary>
+    private string PathUnderRoot(GameSource source)
+    {
+        var root = State.ContentSearch.Name;
+        var shown = source.DisplayPath;
+        if (root is { Length: > 0 } && shown.StartsWith($"{root}/", StringComparison.Ordinal))
+        {
+            shown = shown[(root.Length + 1)..];
+        }
+        return shown.Length == 0 ? string.Empty : $"{shown}/";
     }
 
     private async Task OnGameDataSelected(InputFileChangeEventArgs e)

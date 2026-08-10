@@ -860,3 +860,18 @@ Three changes that each pick one job for one mark.
   folder is named, with the same x the drawer uses to stop searching it.
   A reminder for anything else that goes in front of the shell: feedback written
   to the status bar is invisible from there.
+- **The import step was drawer furniture in a wizard.** A settings card with two
+  setting rows, the results hanging off the bottom of one of them, so the thing
+  the step exists to produce read as a side effect of configuring a search. It is
+  four states now, one at a time — imported, searching, found, or nothing — and
+  whichever applies is the whole of the page. Every way to change the answer
+  (search elsewhere, rescan, pick the file) sits in one quiet line beneath, since
+  none of them is ever the point of the step.
+  Found copies became rows that ARE the choice rather than labels with an Import
+  button on the end, which is the shape the recent projects already use on the
+  fork: two lists of "one of these, please" that should not look like two
+  different kinds of thing.
+  Their paths drop the searched folder's name, which the line above already says.
+  `DisplayPath` includes it because the drawer shows these with nothing else
+  naming the root; here it was the one word on every row guaranteed not to tell
+  you which copy you were looking at.
