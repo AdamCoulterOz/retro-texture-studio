@@ -165,6 +165,21 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        pill changes instead. None clears 4.5:1 in both schemes; that is a separate pass. */
     --st-running: var(--cta); --st-review: #b8860b; --st-done: var(--ok);
     --st-failed: #d94f4f; --st-cancelled: var(--ink-body); --st-interrupted: var(--warn-icon);
+    /* A status has two jobs and in dark they pull opposite ways. As INK — a card's title, its
+       border, the tint its fill is mixed from — it sits on the panel, so in dark it has to be
+       light. As a PILL FILL it sits UNDER white numerals, so it has to be dark. One value cannot
+       be both, and aliasing the ink was how --st-done ended up at 2.1:1 under its own text: --ok
+       in dark is #59c96d, which is exactly right as text on a dark card and far too pale as a
+       fill behind white. --st-cancelled had the same problem for the same reason, being
+       --ink-body, a body-text colour.
+
+       So every pill reads a -fill token. Where a status hue is already mid-toned enough to do
+       both, the fill just points at the ink and there is no second value to keep in step. */
+    --st-running-fill: var(--st-running);
+    --st-review-fill: var(--st-review);
+    --st-done-fill: #25823c;
+    --st-failed-fill: var(--st-failed);
+    --st-cancelled-fill: #767676;
     /* Revision-region colours. Identity, not theme: these label region 1-4 on the artwork, so
        they must stay stable across schemes and, above all, stay distinguishable from each other
        — which is why they are the one part of the palette not re-pointed in dark. The -ink pair
@@ -703,7 +718,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    each keeping its own. They were two lists before, under a comment claiming they matched, and
    three of the five had drifted apart. The contrast reasoning that picked these values lives
    with the list itself. */
-.pill-progress { background: var(--st-running); }
+.pill-progress { background: var(--st-running-fill); }
 /* ---- Frame counts, split by redraw status ----
    The same construction as .seg, at the 20px pill scale instead of 28px: one shape on the
    wrapper, overflow:hidden clipping square-cornered children to it, so no segment needs a
@@ -724,12 +739,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .frame-pills .pill { width: auto; min-width: var(--ctl-h-sm); height: 100%;
     padding: 0 5px; border-radius: 0; }
 .frame-pills .pill + .pill { margin-left: 0; }
-.pill-redrawn { background: var(--ok); }
-.pill-original { background: var(--ink-body); }
-.pill-review { background: var(--st-review); }
-.pill-done { background: var(--st-done); }
-.pill-failed { background: var(--st-failed); }
-.pill-cancelled { background: var(--st-cancelled); }
+.pill-redrawn { background: var(--st-done-fill); }
+.pill-original { background: var(--st-cancelled-fill); }
+.pill-review { background: var(--st-review-fill); }
+.pill-done { background: var(--st-done-fill); }
+.pill-failed { background: var(--st-failed-fill); }
+.pill-cancelled { background: var(--st-cancelled-fill); }
 /* No chrome of its own: the cards are the object, so they float straight on the page. */
 .jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: var(--z-menu); width: 330px;
     max-height: 55vh; overflow-y: auto; padding: 0; background: none; border: none;
