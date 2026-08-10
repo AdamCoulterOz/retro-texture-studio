@@ -516,7 +516,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: var(--panel); border-bottom: 1px solid var(--edge); }
 .main-tabs { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .main-tab { display: inline-flex; align-items: center; gap: 9px; padding: 0 8px;
-    min-height: var(--ctl-h); box-sizing: border-box; border: 1.5px solid transparent;
+    min-height: var(--ctl-h); box-sizing: border-box; border: 1px solid transparent;
     border-radius: var(--r-pill); corner-shape: var(--corner);
     --job-ink: var(--ink-body);
     cursor: pointer; user-select: none; font: 500 var(--h3-size)/1.3 var(--font);
@@ -534,6 +534,17 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .main-tab.active .tab-glyph { opacity: 1; }
 .main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; }
 .main-tab .tab-close { padding: 0; }
+/* A tab that ends in a × closes tighter, the same way a button ending in a pill does: the ×
+   already carries 4px of inset above and below, so the usual 8px gutter left it sitting 9px
+   from the right edge against 4px from the others. 3px of padding plus the 1px border matches
+   all four.
+
+   The border is 1px, not the 1.5px this and .job and .set-row used to carry. A 28px box with
+   1.5px borders has a 25px content box, and a 20px pill or × centred in an odd number lands on
+   a half pixel — which is exactly the half pixel the whole row of them sat low by. 1px makes
+   the content box 26 and every child land on an integer, and it matches the border every other
+   outlined control in the app already uses. */
+.main-tab:has(> .tab-close) { padding-right: 3px; }
 /* The × takes the tab's own colour on hover rather than the neutral grey, for the same reason
    the update pill's dismiss takes the darker yellow: a grey fill inside a tinted shape reads as
    a hole punched in it rather than as part of it. --job-ink is the tab's active outline, so
@@ -793,7 +804,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     /* The active ring is a real border, not a spread box-shadow: a border follows
        corner-shape, a shadow's spread does not, so the ring came out a rounded rect sitting
        around a squircle. Transparent at rest keeps the geometry identical either way. */
-    border: 1.5px solid transparent;
+    border: 1px solid transparent;
     border-radius: var(--r-pill); corner-shape: var(--corner);
     --job-ink: var(--ink-body);
     background: color-mix(in srgb, var(--job-ink) 16%, var(--panel));
@@ -1135,7 +1146,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    other sets out of view. The row is the unit; the strip is what overflows. */
 .set-rows { display: flex; flex-direction: column; gap: 10px; padding: 10px 0; min-width: 0; }
 .set-row { display: flex; flex-direction: column; gap: 6px; padding: 8px;
-    border: 1.5px solid transparent; border-radius: var(--r-pill); corner-shape: var(--corner);
+    border: 1px solid transparent; border-radius: var(--r-pill); corner-shape: var(--corner);
     background: color-mix(in srgb, var(--edge) 40%, var(--panel)); min-width: 0; }
 .set-row.active { border-color: var(--cta); }
 .set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
