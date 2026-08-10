@@ -34,7 +34,7 @@
             {
                 JobState.Queued => Job.Countdown > 0 ? $"Starting in {Job.Countdown}s" : "Queued",
                 JobState.Running => "Running",
-                JobState.AwaitingReview => "Awaiting review",
+                JobState.AwaitingReview => "Ready",
                 JobState.Placing => "Positioning",
                 JobState.Failed => "Failed",
                 JobState.Cancelled => "Cancelled",
