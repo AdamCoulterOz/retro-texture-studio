@@ -532,7 +532,16 @@ label { display: inline-flex; gap: 6px; align-items: center; }
     background: color-mix(in srgb, var(--job-ink) 24%, var(--panel));
     box-shadow: var(--e-1); }
 .main-tab.active .tab-glyph { opacity: 1; }
-.main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; }
+/* line-height: 1 so the glyph's box is its own em rather than the tab's 1.3 leading. The box was
+   centred either way, but the leading is not distributed evenly around a symbol's ink — the ⚠ and
+   ✓ sat 0.4px low inside a 20.8px box. At 16px the ink lands 4.5px from both edges. */
+.main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; line-height: 1; }
+/* The ordinal pill is nested inside the label, not a direct child of the tab, so it was an
+   inline-flex box sitting on the text BASELINE — which is below the line's optical centre, and
+   is the half pixel the pill sat low by. vertical-align: middle does not fix it (it aligns to
+   the baseline plus half an x-height, which measured worse); making the label a flex row does,
+   exactly. The gap replaces the literal space that used to separate the name from the pill. */
+.main-tab .tab-label { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .main-tab .tab-close { padding: 0; }
 /* A tab that ends in a × closes tighter, the same way a button ending in a pill does: the ×
    already carries 4px of inset above and below, so the usual 8px gutter left it sitting 9px
