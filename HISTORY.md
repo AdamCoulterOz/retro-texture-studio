@@ -668,3 +668,14 @@ Three changes that each pick one job for one mark.
   full 32 and stop matching the field beside it. Stating `--r-row` is the only
   way to say 14 and mean it, which is the whole reason that token exists. Below
   28px it still clamps — the one-row revision-set prompt is 26px and draws 13.
+- **Animation moved from a switch in the item's field column to an icon button
+  in its title bar.** The field column records what an item *is* — its name, its
+  category, its description. Cycling the frames changes what the *grid shows*,
+  which is the same kind of thing as the zoom control already sitting in that
+  title bar, so it belongs beside it rather than among the fields. Normal button
+  semantics: no fill at rest, `--btn-active` and full-strength ink while on, and
+  the fill is the whole of the state.
+  Worth knowing: `ItemLayerBuilder` sets `IsAnimation` for every item with more
+  than one frame at import, and the button only appears above one frame — so it
+  is on by default almost everywhere it is visible, and its unfilled state is
+  the rarer one.

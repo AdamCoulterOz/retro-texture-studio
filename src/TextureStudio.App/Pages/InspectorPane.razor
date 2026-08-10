@@ -71,20 +71,12 @@
                     <option value="@category" />
                 }
             </datalist>
-            @if (item.TileKeys.Count > 1)
-            {
-                @* Label left, switch right, like every other setting row in the app. *@
-                <div class="field-row">
-                    <span class="row-label">Animation</span>
-                    <label class="toggle" title="cycle the item's frames in the grid">
-                        <input type="checkbox" checked="@item.IsAnimation"
-                               @onchange="e => { item.IsAnimation = (bool)e.Value!; State.Notify(); }" />
-                    </label>
-                </div>
-            }
-            @* Collapsed fields live in the field column under Animation: an unfilled field is
-               a short affordance, not a section, so it belongs with the other short details
-               rather than taking a full-width row of its own. *@
+            @* Animation is not here: it is the play toggle in the column's title bar. It was a
+               labelled switch in this column, which put a control that changes what the GRID
+               shows among the fields that record what the item IS. *@
+            @* Collapsed fields live in the field column: an unfilled field is a short
+               affordance, not a section, so it belongs with the other short details rather than
+               taking a full-width row of its own. *@
             <div class="collapsed-fields">
                 @if (item.Description is not { Length: > 0 } && !IsOpen(item, _descriptionOpenFor))
                 {

@@ -649,6 +649,17 @@
                         <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(1, -1)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M3 8C3 7.72386 3.22386 7.5 3.5 7.5H12.5C12.7761 7.5 13 7.72386 13 8C13 8.27614 12.7761 8.5 12.5 8.5H3.5C3.22386 8.5 3 8.27614 3 8Z" fill="currentColor"/></svg></button>
                         <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(1, 1)"><IconAdd /></button>
                     </div>
+                    @* Cycling the frames is a property of the item, so it lives in the item's
+                       title bar beside the other view control rather than in the field column —
+                       it changes what the grid shows, not what is written down about the item.
+                       Offered only above one frame, on the same rule the field row used: there
+                       is nothing to cycle through otherwise. *@
+                    @if (State.SelectedItem is { TileKeys.Count: > 1 } animated)
+                    {
+                        <button class="icon-btn @(animated.IsAnimation ? "active" : "")"
+                                title="@(animated.IsAnimation ? "stop cycling this item's frames in the grid" : "cycle this item's frames in the grid")"
+                                @onclick="() => { animated.IsAnimation = !animated.IsAnimation; State.Notify(); }"><IconPlayCircleHint /></button>
+                    }
                     @* Edits the *sets*, not the frames — the set column's Edit does frames.
                        Only offered with a single item selected, since sets belong to one. *@
                     @if (State.SelectedItem is { FrameSets.Count: > 0 })
