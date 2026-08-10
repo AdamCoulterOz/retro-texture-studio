@@ -51,35 +51,31 @@
                 the project file. Nothing is uploaded, so that folder <em>is</em> the project.
             </p>
             <div class="wizard-choices">
-                @* One Open rather than two. "Reconnect" and "pick a folder" are the same
-                   intention arriving by different routes, and offering them as siblings asks
-                   the user to know which one their situation is. If the browser still holds a
-                   handle this reopens it; the quieter line underneath is there for when that is
-                   not the folder they meant. *@
+                @* Side by side, so the two routes are read as a pair and compared rather than
+                   as a list where the first is the recommendation. Open leads because it is the
+                   returning user's answer, and returning is the common case. *@
                 <button class="wizard-choice" @onclick="OpenAsync">
-                    <IconOpenFolder />
-                    <span class="wizard-choice-text">
-                        <strong>Open a workspace</strong>
-                        <span class="hint">
-                            @(HasStored
-                                ? "Picks up where you left off. The browser will ask you to confirm access again, but nothing has moved."
-                                : "A folder you have used as a workspace before.")
-                        </span>
+                    <IconOpenFolder Size="32" />
+                    <strong>Open existing project</strong>
+                    <span class="hint">
+                        @(HasStored
+                            ? "Picks up where you left off. The browser will ask you to confirm access again, but nothing has moved."
+                            : "A folder you have used as a project before.")
                     </span>
                 </button>
                 <button class="wizard-choice" @onclick="() => _step = Step.Folder">
-                    <IconFolderAdd />
-                    <span class="wizard-choice-text">
-                        <strong>Start a new workspace</strong>
-                        <span class="hint">Pick an empty folder, choose the game, import its data.
-                            Three steps.</span>
-                    </span>
+                    <IconFolderAdd Size="32" />
+                    <strong>Start new project</strong>
+                    <span class="hint">Pick an empty folder, choose the game, import its data.
+                        Three steps.</span>
                 </button>
             </div>
             @if (HasStored)
             {
+                @* Not a third choice: a qualifier on the first, for when the folder the browser
+                   remembers is not the one meant. *@
                 <div class="wizard-alt">
-                    <button class="cta2-btn" @onclick="PickExistingAsync">Open a different folder…</button>
+                    <button class="cta2-btn" @onclick="PickExistingAsync">Choose a different folder…</button>
                 </div>
             }
             break;

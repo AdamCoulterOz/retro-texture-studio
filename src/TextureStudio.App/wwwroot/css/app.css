@@ -1061,17 +1061,21 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* The fork. Full-width rows rather than a row of equal buttons, because the options are not
    equivalent — each needs a sentence saying what it costs, and a sentence does not fit in a
    button that is sharing a row with two others. */
-.wizard-choices { display: flex; flex-direction: column; gap: 8px; margin-bottom: 4px; }
-.wizard-choice { display: flex; align-items: flex-start; gap: 12px; width: 100%;
-    height: auto; padding: 12px 14px; text-align: left; justify-content: flex-start;
+/* Two routes, side by side, so they read as a pair to compare rather than a list whose first
+   item is the recommendation. Each is a column — icon, name, then the sentence that says what
+   it costs — because a row's worth of text does not fit in half the window. They stack below
+   520px, where two columns would be narrower than the sentences inside them. */
+.wizard-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+@media (max-width: 520px) { .wizard-choices { grid-template-columns: 1fr; } }
+.wizard-choice { display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+    width: 100%; height: auto; padding: 16px; text-align: left; justify-content: flex-start;
     background: var(--panel2); border: 1px solid var(--edge);
     border-radius: calc(var(--r-row) + var(--nest-set)); corner-shape: var(--corner); }
 .wizard-choice:hover { background: var(--btn-hover); border-color: var(--btn-outline); }
-.wizard-choice > svg { flex: none; margin-top: 1px; color: var(--btn-fg); }
+.wizard-choice > svg { flex: none; color: var(--btn-fg); margin-bottom: 2px; }
 .wizard-choice:hover > svg { color: var(--accent); }
-.wizard-choice-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.wizard-choice-text strong { font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink); }
-.wizard-choice-text .hint { white-space: normal; text-wrap: pretty; }
+.wizard-choice > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
+.wizard-choice > .hint { white-space: normal; text-wrap: pretty; }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }
