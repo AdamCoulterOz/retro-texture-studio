@@ -197,11 +197,13 @@
                     @foreach (var source in found.Sources)
                     {
                         var located = source;
-                        @* The whole row imports. An Import button on the right made the row a
-                           label with a control beside it, when the row IS the choice — the same
-                           shape the recent projects use on the fork. *@
+                        @* The whole row is the choice, the same shape the recent projects use
+                           on the fork. It SELECTS: importing decodes the whole archive into the
+                           workspace, which is not something a click meant as "this one" should
+                           set going. Start working commits it. *@
                         <li>
-                            <button class="found-choice" @onclick="() => State.ImportFoundSourceAsync(located)">
+                            <button class="found-choice @(Selected == located ? "active" : "")"
+                                    @onclick="() => _selected = located">
                                 <IconFolderOpen />
                                 <span class="found-choice-text">
                                     <span class="found-choice-name">
@@ -250,13 +252,13 @@
                 <div class="wizard-tools">
                     @if (State.Game.Locator is not null)
                     {
-                        <button disabled="@State.Searching" @onclick="State.PickAndSearchAsync">
+                        <button disabled="@State.Searching" @onclick="SearchElsewhereAsync">
                             @(State.ContentSearch.IsOpen ? "Search a different folder" : "Search a folder")
                         </button>
                         @if (State.ContentSearch.IsOpen && !State.Searching)
                         {
                             <button title="search @State.ContentSearch.Name again"
-                                    @onclick="State.SearchForGameDataAsync">Rescan</button>
+                                    @onclick="RescanAsync">Rescan</button>
                         }
                     }
                     <span class="wizard-tools-spacer"></span>
@@ -276,8 +278,8 @@
             <span class="wizard-nav-spacer"></span>
             @if (_step == Step.Data)
             {
-                <button class="cta-btn" disabled="@(State.Archive is null)"
-                        @onclick="() => OnFinished.InvokeAsync()">Start working</button>
+                <button class="cta-btn" disabled="@(!CanFinish)"
+                        @onclick="FinishAsync">@(_importing ? "Importing…" : "Start working")</button>
             }
             else
             {
@@ -300,6 +302,21 @@
     [Parameter] public EventCallback OnFinished { get; set; }
 
     private IReadOnlyList<RecentProject> _recents = [];
+
+    /// <summary>The copy the user has picked from the search results, not yet imported.</summary>
+    private GameSource? _selected;
+
+    private bool _importing;
+
+    /// <summary>The pick, but only while it is still one of the results on screen. Stepping back
+    /// to change the game and returning leaves a choice standing, which is what going back is
+    /// for; searching again replaces the list underneath it, and a selection pointing into a
+    /// list nobody can see any more is a Start working that imports a surprise.</summary>
+    private GameSource? Selected =>
+        _selected is { } pick && State.FoundSources?.Sources.Contains(pick) == true ? pick : null;
+
+    /// <summary>Either the data is already in, or there is a copy chosen to bring in.</summary>
+    private bool CanFinish => !_importing && (State.Archive is not null || Selected is not null);
 
     protected override async Task OnInitializedAsync() =>
         _recents = await State.Workspace.RecentsAsync();
@@ -385,6 +402,45 @@
             return;
         }
         _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
+    }
+
+    /// <summary>Commits the choice, then leaves. Importing decodes the archive into the
+    /// workspace, so it belongs to the button that says the setup is over rather than to the
+    /// click that answered which copy.</summary>
+    private async Task FinishAsync()
+    {
+        if (State.Archive is null && Selected is { } source)
+        {
+            _importing = true;
+            try
+            {
+                await State.ImportFoundSourceAsync(source);
+            }
+            finally
+            {
+                _importing = false;
+            }
+            // Stay put on failure: State has already said why, and leaving would drop the user
+            // into an app with no game data and no explanation.
+            if (State.Archive is null)
+            {
+                return;
+            }
+        }
+        await OnFinished.InvokeAsync();
+    }
+
+    /// <summary>A new search invalidates a choice made from the old results.</summary>
+    private async Task SearchElsewhereAsync()
+    {
+        _selected = null;
+        await State.PickAndSearchAsync();
+    }
+
+    private async Task RescanAsync()
+    {
+        _selected = null;
+        await State.SearchForGameDataAsync();
     }
 
     /// <summary>The path with the searched folder's name taken off the front. DisplayPath

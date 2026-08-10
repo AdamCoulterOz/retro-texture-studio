@@ -1121,6 +1121,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .found-choice-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .found-choice-name { display: flex; align-items: center; gap: 8px; }
 .found-choice-name strong { font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink); }
+/* Selected takes the app's toggled ink like every other held-on control. The rule above pins
+   --ink for the resting state, which was quietly winning over button.active and leaving the
+   chosen row with only a fill and a filled icon to say so. */
+.found-choice.active .found-choice-name strong { color: var(--btn-fg-on); }
 /* The path wraps rather than ellipsising: it is how you tell two copies of the same edition
    apart, so the end of it is the part that matters. */
 .found-choice-path { color: var(--ink-body); font-size: 12px; overflow-wrap: anywhere;

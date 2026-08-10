@@ -875,3 +875,16 @@ Three changes that each pick one job for one mark.
   `DisplayPath` includes it because the drawer shows these with nothing else
   naming the root; here it was the one word on every row guaranteed not to tell
   you which copy you were looking at.
+- **Choosing a found copy stopped importing it.** Clicking a result decoded the
+  whole archive into the workspace on the spot, which made "which one?" an
+  irreversible answer: no changing your mind, no going back a step. The click
+  selects now and Start working commits, which is what that button already
+  claimed to mean.
+  The selection is validated against the results currently on screen rather than
+  just held. Going back to change the game and returning keeps it, which is what
+  going back is for; searching again replaces the list underneath it, and a
+  selection pointing into a list nobody can see is a Start working that imports a
+  surprise.
+  It also turned up `--btn-fg-on` being blocked: `.found-choice-name strong` pins
+  `--ink` for the resting state and was quietly beating `button.active`, so the
+  chosen row had a fill and a filled icon but kept white text.
