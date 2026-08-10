@@ -10,6 +10,93 @@ tokenised, and a file organised by the week the code was written rather than by 
 
 Ordered by value, not by effort.
 
+**Reconciled with `main` as of `852d867`.** Two upstream commits landed in this area while the audit
+ran; §A below covers what they changed and what still needs doing. §7 and §8 were rewritten to
+match.
+
+---
+
+## A · Reconciling the upstream work
+
+### A1 · `852d867` — label roles. Aligned; adopt the pattern more widely.
+
+This is the same move §1 proposes, done first and done well: five copied
+`font: 500 var(--h3-size)/1.35` declarations collapsed into two selector lists behind composite
+tokens, each with its own per-scheme ink. The reasoning in the commit message is the right one —
+*the list is the fix, not the token*, because a label that is simply never styled raises no error.
+Nothing here needs reversing.
+
+Two refinements:
+
+**The ink tokens re-type literals instead of aliasing them.** `--label-field-ink: #616161` is the
+value `--dim` and `--ink-body` already hold; `--label-setting-ink: #0d0d0d` is `--text` and `--ink`.
+Counting both schemes that is twelve literals for four values, each pair now hand-synced. The
+*intent* — "either can be tuned per scheme without dragging body text along with it" — is exactly
+right and worth keeping; it just doesn't require a new copy of the hex:
+
+```css
+--label-field-ink: var(--ink-body);     /* re-point freely; no hand-sync */
+--label-setting-ink: var(--ink);
+```
+
+An alias is still independently re-pointable — that's the whole property being bought — but it
+can't silently disagree with its source. This is the same class of problem as §3, arriving through
+a different door.
+
+**A comment now contradicts the code it sits above.** `app.css:889` still reads *"Field labels take
+the Heading3 role, the same as the settings drawers"*, while the new token comment 750 lines up
+says *"Deliberately not `--h3-size` — a field label is not a heading."* Both describe
+`.item-props label`. The old comment records the reasoning for a decision that has since been
+reversed; delete it, or rewrite it to explain the reversal. Also, `.item-props label` is now
+declared twice (`:330` for type, `:892` for layout) — worth folding, and it adds one to §11's count.
+
+**Adopt the composite-token shape for control type.** `--label-field: 400 13px/1.35 var(--font)` is
+a better pattern than the scalar `--ctl-size` this document originally proposed, because it keeps
+size, weight and leading together where they can't drift apart. §7 now uses it.
+
+### A2 · `c503d5b` — drag-and-drop feedback. Half aligned; needs converging.
+
+New drop rules for the Item column (`.set-row`, `.spare-row`, `.frame-cell`). The choice of an
+inset shadow is **better than what the app already had**, and for the stated reason: nothing
+reflows by a pixel as the target moves under the cursor. That should become the standard.
+
+But the commit describes them as marking a target *"the way every other reorder list in the app
+marks one"*, and they don't — in three ways:
+
+| | New (`app.css:1025–1027`) | Existing (5 rules) |
+|---|---|---|
+| Colour | `var(--cta)` | `var(--accent)` |
+| Draw | `inset` | outset (`0 -2px 0 0`) |
+| Cell width | `2px` | `3px` |
+
+The colour split is the more serious one, and it is a live instance of the hazard §1 flags:
+`--accent` and `--cta` are the *same colour in light* and differ only in dark, so nothing looked
+wrong while the work was being done. Dragging in one list now marks the target in a different blue
+from dragging in another.
+
+**Converge on the new approach, not the old one** — inset, and one colour:
+
+```css
+.style-ref-row.drop-indicator, .frame-row.drop-indicator, .set-row.drop-indicator,
+.set-frame-row.drop-indicator          /* ← the missing one, see §0 */
+    { box-shadow: inset 0 2px 0 0 var(--accent); }
+.abs-cell.drop-target, .run-cell.drop-target, .frame-cell.drop-indicator
+    { box-shadow: inset 2px 0 0 0 var(--accent); }
+```
+
+`--accent` rather than `--cta`, because this is selection feedback, not a call to action — the same
+role `.tile-cell.selected` and `.item-cell.selected` already use. That is five rules changing colour
+rather than three, but it puts every drop indicator in the app on one token and one geometry.
+
+`.set-frame-row.drop-indicator` is still undefined (§0). The Item column's half of this gesture was
+just fixed and the Set column's half was missed, so the two now behave differently — which makes
+this a better time to do all of them at once, not a worse one.
+
+### A3 · `b850783` — dead code. No overlap.
+
+Removed unused C# and Razor (`InspectorPane` −44, `StudioState` −23, `ProjectModel` −2). None of it
+is CSS, so every dead-rule finding in §6 and §11 stands unchanged.
+
 ---
 
 ## 0 · Fix first — these are defects, not inconsistency
@@ -270,17 +357,30 @@ visible carrier:
 
 ## 7 · Bring control text into the type scale
 
-Buttons, selects and inputs all declare a literal `16px` — larger than H2 (16px at weight 500 reads
-heavier, but H3 is 15px and body is 14px). A button label is currently bigger than the field label
-next to it.
+Buttons, selects and inputs all declare a literal `16px`. Control text is now the largest thing in
+the app below H1 and the only role still outside the token system.
+
+`852d867` widened this gap rather than closing it — correctly, but it does raise the priority.
+Field labels moved from 15px to 13px, so the current spread is:
+
+| Role | Size | Sits where relative to a control |
+|---|---|---|
+| Setting label | 15px / 500 | to its **left**, in a `.setting-row` |
+| Field label | **13px / 400** | **above** it, in `.item-props` / `.field-row` |
+| Control text | **16px / 400** | — |
+
+A button is 1px larger than the setting label it answers and 3px larger than the field label naming
+the box it sits in. Using the composite-token shape `852d867` established:
 
 ```css
---ctl-size: 15px;   /* matches --h3-size, the label it sits beside */
+--label-control: 400 15px/1.2 var(--font);
 ```
 
-Applied to the base button rule, `select`, `input`, `textarea` and the ~12 places that restate
-`font-size: 16px`. This is a visible change across the whole app — worth doing as its own commit so
-it can be judged on its own.
+15px anchors to `--label-setting`, the label a control is actually paired with on a row — the field
+label sits above its own box, where the value, not the control, is the thing being read. Applied to
+the base button rule, `select`, `input`, `textarea` and the ~12 sites that restate `font-size: 16px`.
+
+This is a visible change across the whole app — its own commit, judged on its own.
 
 Separately, convert the three `rem` sizes to `px` for consistency with the other nine
 (`0.75rem`→`12px`, `0.72rem`→`11.5px`, `0.8rem`→`13px`), and fold `11.5px` into `11px`.
@@ -290,8 +390,23 @@ Separately, convert the three `rem` sizes to `px` for consistency with the other
 ## 8 · Resolve the token aliases
 
 `--text`/`--dim` and `--ink`/`--ink-body` are two spellings of one role, both live, deliberately
-kept in sync. Pick `--ink`/`--ink-body` (they name the role; `--text`/`--dim` name an appearance),
-migrate the ~40 uses, and delete the aliases. The comment explaining the duplication goes with them.
+kept in sync — and `852d867` added `--label-setting-ink`/`--label-field-ink` as a third, holding
+the same two values again (§A1). Twelve literals across both schemes for four values.
+
+Resolve it as one layer split, not one flat list:
+
+```css
+/* primitives — the only place a hex is written */
+--ink: #0d0d0d; --ink-body: #616161;
+
+/* roles — alias the primitives; independently re-pointable, never out of sync */
+--label-setting-ink: var(--ink);
+--label-field-ink: var(--ink-body);
+```
+
+Then pick `--ink`/`--ink-body` as canonical (they name the role; `--text`/`--dim` name an
+appearance), migrate the ~40 uses of the older pair, and delete it along with the comment
+explaining the duplication.
 
 `--accent` and `--cta` genuinely are two roles — selection vs primary-action — but they're the same
 colour in light and diverge only in dark, which is why they read as redundant. Keep both, and give

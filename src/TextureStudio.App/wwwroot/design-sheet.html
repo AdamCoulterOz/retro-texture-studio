@@ -89,8 +89,13 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--text)"></div><b>--text</b><span class="ds-mono">alias of --ink</span></div>
       <div class="ds-swatch"><div class="ds-chip" style="background:var(--dim)"></div><b>--dim</b><span class="ds-mono">alias of --ink-body</span></div>
     </div>
-    <p class="ds-note"><span class="ds-flag dup">✕</span> <b>--text/--dim duplicate --ink/--ink-body.</b>
-    Two spellings for one role; both are in live use, so a reader can't tell which is canonical.</p>
+    <p class="ds-note"><span class="ds-flag dup">✕</span> <b>--text/--dim duplicate --ink/--ink-body —
+    and the new label tokens make it three spellings.</b> <code>--label-field-ink</code> re-types
+    <code>#616161</code>/<code>#b2b2b2</code>, which <code>--dim</code> and <code>--ink-body</code>
+    already hold; <code>--label-setting-ink</code> re-types <code>#0d0d0d</code>/<code>#ffffff</code>
+    from <code>--text</code> and <code>--ink</code>. Twelve literals across the two schemes where four
+    would do. The <em>decoupling</em> is right — see §4 — but it should alias
+    (<code>--label-field-ink: var(--ink-body)</code>), not re-type.</p>
 
     <span class="ds-lbl">Accent &amp; status</span>
     <div class="ds-grid">
@@ -104,6 +109,13 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <p class="ds-note"><span class="ds-flag gap">△</span> <b>--accent and --cta are the same colour in
     light (#2277cc) and different in dark (#4f9dde vs #2f6fe0).</b> One blue splits into two only under
     dark, so a light-mode reviewer cannot see that the roles differ.</p>
+    <p class="ds-note"><span class="ds-flag dup">✕</span> <b>That hazard has already caught something.</b>
+    Drag-and-drop feedback is now split across both blues: the three newest rules
+    (<code>.set-row</code>, <code>.spare-row</code>, <code>.frame-cell</code> at app.css:1025–1027) use
+    <code>--cta</code>, while the five older ones (<code>.style-ref-row</code>, <code>.frame-row</code>,
+    <code>.frame-drop-tail</code>, <code>.abs-cell</code>, <code>.run-cell</code>) use
+    <code>--accent</code>. Identical in light — which is why it was invisible when written — and two
+    different blues in dark, for the same gesture in the same app.</p>
   </section>
 
   <!-- ============================ 2. UNTOKENISED COLOUR ============================ -->
@@ -175,13 +187,21 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <div class="ds-card">
       <div style="font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink);">Heading 1 — drawer titles <span class="ds-mono">--h1-size 26px / 400</span></div>
       <div style="font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); margin-top:10px;">Heading 2 — pane &amp; section titles <span class="ds-mono">--h2-size 16px / 500</span></div>
-      <div style="font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); margin-top:10px;">Heading 3 — field labels <span class="ds-mono">--h3-size 15px / 500</span></div>
+      <div style="font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); margin-top:10px;">Heading 3 — tab, card &amp; set titles <span class="ds-mono">--h3-size 15px / 500</span></div>
       <div style="font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); margin-top:10px;">Body — descriptions and hints <span class="ds-mono">--body-size 14px / 400</span></div>
+      <div style="font: var(--label-setting); color: var(--label-setting-ink); margin-top:10px;">Setting label — the subject of its row <span class="ds-mono">--label-setting 500 15px</span></div>
+      <div style="font: var(--label-field); color: var(--label-field-ink); margin-top:10px;">Field label — names the box beneath it <span class="ds-mono">--label-field 400 13px</span></div>
     </div>
+    <p class="ds-note"><span class="ds-flag good">✓</span> <b>The two label roles are new and are the
+    right shape.</b> Five copied declarations collapsed into two selector lists, each with its own
+    composite <code>font:</code> token and its own per-scheme ink. Adding a label now means joining a
+    list — which is what stops the drift, since a label that is simply never styled raises no error.
+    <b>The composite-token pattern is worth extending</b> to the control type below.</p>
     <p class="ds-note"><span class="ds-flag dup">✕</span> <b>Control text is 16px — larger than every
     heading below H1, and outside the scale entirely.</b> Buttons, selects and inputs all declare a
-    literal <code>16px</code>, so a button label is bigger than the H2 above it and bigger than the
-    H3 label beside it.</p>
+    literal <code>16px</code>. A button label is bigger than the H2 above it, bigger than the 15px
+    setting label it sits beside in a row, and <b>3px bigger than the 13px field label it sits under</b>
+    — a gap that just widened, since field labels dropped from 15px to 13px.</p>
     <p class="ds-note"><span class="ds-flag gap">△</span> <b>Nine more sizes exist off-scale</b>, three
     of them in <code>rem</code> while everything else is <code>px</code>:
     <span class="ds-mono">13px · 12px · 11.5px · 11px · 10px · 9px · 0.8rem (12.8px) · 0.75rem (12px) · 0.72rem (11.5px)</span>.
@@ -431,9 +451,11 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
         <tr><td>Home.razor:662</td><td><b><code>.set-column</code> has no CSS rule at all.</b> Sibling
           <code>.props-column</code> gets <code>flex: none</code>; this one inherits
           <code>flex-shrink: 1</code>, so its inline width is a suggestion, not a floor.</td></tr>
-        <tr><td>SetPane.razor:22, 100</td><td><b>Drop indicator is invisible.</b>
-          <code>.set-frame-row.drop-indicator</code> is never defined — only <code>.frame-row</code>,
-          <code>.style-ref-row</code> and <code>.frame-drop-tail</code> are. State computed, nothing painted.</td></tr>
+        <tr><td>SetPane.razor:22, 100</td><td><b>Drop indicator is invisible — still.</b>
+          <code>.set-frame-row.drop-indicator</code> is never defined. The Item column's equivalents
+          (<code>.set-row</code>, <code>.frame-cell</code>) were just given drop rules; the Set column's
+          was missed, so the two halves of the same gesture now behave differently. State computed,
+          nothing painted.</td></tr>
         <tr><td>index.html:37</td><td><b>Light title bar mismatches its theme-color.</b> Meta says
           <code>#e9ebef</code>, the WCO topbar paints <code>--panel2 #fbfbfb</code>, the manifest says
           <code>#16181c</code>. Three values. The dark pair matches correctly — only light is broken,
