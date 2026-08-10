@@ -357,8 +357,6 @@ public sealed class UiState
     public string? ActiveGroupName { get; set; }
     public List<string> OpenTabJobIds { get; set; } = [];
     public string? ActiveTabJobId { get; set; }
-    /// <summary>"Wall" or "Sprite".</summary>
-    public string ItemsKind { get; set; } = "Sprite";
     public string ItemsCategory { get; set; } = "";
     public bool ShowRedraw { get; set; }
     /// <summary>Notification kinds the user has hidden from the banner surface.</summary>

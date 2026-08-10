@@ -431,6 +431,17 @@ files for a few minutes after that.
 - `--cta` is **not** `--accent`. A link needs a light blue to read as text on dark;
   a filled button needs a deep one to carry white. `--accent` at `#4f9dde` gives
   white text 2.9:1, `--cta` gives 4.7:1.
+- **Labels are two roles, not one style.** A *setting* label is the subject of its
+  row and keeps the heading scale and heading ink (`--label-setting` +
+  `--label-setting-ink`); a *field* label only names the box beneath it, so it is
+  regular, 13px and in body ink (`--label-field` + `--label-field-ink`). The field
+  size is deliberately its own value rather than `--h3-size`: a field label is not
+  a heading, and tying it to that scale moved every label whenever headings moved.
+- **Every label takes its type from one of two selector lists** near the base
+  `label` rule, and nowhere else. Adding a label means joining a list. The
+  declaration used to be copied to each site, and the site that got missed
+  rendered bold against the rest — a silent failure, which is why the fix is the
+  list rather than the token.
 - Corners are `border-radius` **plus** `corner-shape: superellipse(1.6)`. A radius
   of 0 leaves nothing to reshape, so any override that drops the radius silently
   drops the squircle too.

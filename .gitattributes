@@ -1,0 +1,11 @@
+# LF in the repository for every text file. The Blazor project template emits CRLF
+# for the files it generates, which is how four of them ended up mixed; without this
+# they revert the next time one is regenerated, and a one-line edit then shows up as
+# a whole-file diff.
+* text=auto eol=lf
+
+# Binary, so never touched.
+*.png binary
+*.ico binary
+*.br  binary
+*.gz  binary

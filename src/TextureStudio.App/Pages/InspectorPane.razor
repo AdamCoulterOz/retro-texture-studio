@@ -221,11 +221,22 @@
                 </div>
             </div>
             }
-            @foreach (var frameSet in item.FrameSets)
+            @* Two drags share these rows and never overlap, because each starts somewhere
+               different: a frame drags from its image, a set only from the handle Edit
+               reveals. Which one is live decides what a drop means. *@
+            @foreach (var (frameSet, setIndex) in item.FrameSets.Select((s, i) => (s, i)))
             {
                 var rowSet = frameSet;
-                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")">
+                var rowIndex = setIndex;
+                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "") @RowDropClass(rowSet, rowIndex)"
+                     @ondragover:preventDefault @ondragover="() => DragOverRow(rowSet, rowIndex)"
+                     @ondrop="() => DropOnRow(item, rowSet, rowIndex)">
                     <div class="set-row-head">
+                        @if (State.SetEditMode)
+                        {
+                            <span class="drag-handle" title="drag to reorder this set" draggable="true"
+                                  @ondragstart="() => _dragSet = rowSet" @ondragend="ResetDrag">☰</span>
+                        }
                         <button class="set-name @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
                                 title="open this set"
                                 @onclick="() => State.SelectSet(rowSet)">
@@ -236,23 +247,36 @@
                         {
                             <span class="joined-chip" title="these frames butt together into one image">joined</span>
                         }
+                        @if (State.SetEditMode)
+                        {
+                            <button class="close-btn set-row-remove"
+                                    title="delete this set; its frames return to the item"
+                                    @onclick="() => State.RemoveSet(item, rowSet)"><IconDismiss /></button>
+                        }
                     </div>
                     <div class="frame-strip @(rowSet.Kind == FrameSetKind.Join ? "joined" : "")">
-                        @foreach (var frameKey in rowSet.TileKeys)
+                        @foreach (var (frameKey, frameIndex) in rowSet.TileKeys.Select((k, i) => (k, i)))
                         {
                             var stripKey = frameKey;
-                            <div class="frame-cell" title="@State.FrameLabel(rowSet, stripKey)">
+                            var cellIndex = frameIndex;
+                            <div class="frame-cell @FrameDropClass(rowSet, cellIndex)"
+                                 title="@State.FrameLabel(rowSet, stripKey)"
+                                 @ondragover:preventDefault @ondragover:stopPropagation
+                                 @ondragover="() => DragOverFrame(rowSet, rowIndex, cellIndex)"
+                                 @ondrop:stopPropagation
+                                 @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
                                 <img src="@State.GetUrl(stripKey)" alt="@stripKey"
                                      style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, stripKey)"
-                                     @ondragstart="() => DragPayload.Keys = [stripKey]" />
+                                     @ondragstart="() => BeginFrameDrag(stripKey)"
+                                     @ondragend="ResetDrag" />
                                 <span class="frame-cell-label">@State.FrameLabel(rowSet, stripKey)</span>
                             </div>
                         }
                         @if (rowSet.TileKeys.Count == 0)
                         {
-                            <span class="hint">empty</span>
+                            <span class="hint">@(_dragFrameKey is null ? "empty" : "drop a frame here")</span>
                         }
                     </div>
                 </div>
@@ -261,9 +285,13 @@
             @{
                 var spare = State.UnassignedFrames(item);
             }
-            @if (spare.Count > 0)
+            @* The spare row appears while a frame is in flight even when empty: it is the only
+               place to drop a frame to take it out of a set, so it has to exist to be a target. *@
+            @if (spare.Count > 0 || _dragFrameKey is not null)
             {
-                <div class="set-row spare-row">
+                <div class="set-row spare-row @RowDropClass(null, -1)"
+                     @ondragover:preventDefault @ondragover="() => DragOverRow(null, -1)"
+                     @ondrop="() => DropOnRow(item, null, -1)">
                     <div class="set-row-head">
                         <span class="set-name-static">
                             @(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")
@@ -279,7 +307,8 @@
                                      style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, spareKey)"
-                                     @ondragstart="() => DragPayload.Keys = [spareKey]" />
+                                     @ondragstart="() => BeginFrameDrag(spareKey)"
+                                     @ondragend="ResetDrag" />
                                 @if (State.SelectedSet is { } target && item.FrameSets.Contains(target))
                                 {
                                     <button class="frame-cell-add"
@@ -287,6 +316,10 @@
                                             @onclick="() => State.AssignFrame(item, spareKey, target)"><IconAdd /></button>
                                 }
                             </div>
+                        }
+                        @if (spare.Count == 0)
+                        {
+                            <span class="hint">drop a frame here to take it out of its set</span>
                         }
                     </div>
                 </div>
@@ -380,8 +413,6 @@
         await State.AddItemReferenceAsync(item, buffer.ToArray());
     }
 
-    private bool IsCutoutKey(string key) => State.Game.KindOf(key) == TileKind.Cutout;
-
     // Alias fields reveal behind the incognito toggle; a non-empty alias always shows.
     private readonly HashSet<object> _aliasOpen = [];
 
@@ -399,42 +430,7 @@
     private bool AliasVisible(TileMeta meta) =>
         _aliasOpen.Contains(meta) || meta.GenerationAlias is { Length: > 0 };
 
-    private async Task StepVersion(string key, int direction)
-    {
-        var versions = State.VersionsFor(key);
-        if (versions.Count == 0)
-        {
-            return;
-        }
-        var index = versions.FindIndex(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        var next = index < 0
-            ? (direction < 0 ? versions.Count - 1 : 0)
-            : Math.Clamp(index + direction, 0, versions.Count - 1);
-        if (next != index)
-        {
-            await State.SwitchTileVersionAsync(key, versions[next]);
-        }
-    }
-
-    private string VersionLabel(string key)
-    {
-        var versions = State.VersionsFor(key);
-        var index = versions.FindIndex(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        return $"{(index < 0 ? "·" : (index + 1).ToString())}/{versions.Count}";
-    }
-
-    private string ActiveVersionTitle(string key)
-    {
-        var versions = State.VersionsFor(key);
-        var active = versions.FirstOrDefault(v => v.Id == State.GetMeta(key).ActiveVersionId);
-        return active is null
-            ? "no active version recorded: step to pick one"
-            : $"{active.Id} · {active.Kind} · {active.GroupName}";
-    }
-
-    private readonly HashSet<string> _roleOpen = [];
     private string? _dragFrameKey;
-    private int? _dropIndex;
     private int _tick;
     private Timer? _timer;
     private TileItem? _lightboxItem;
@@ -504,31 +500,128 @@
         return meta.Label.Length > 0 ? meta.Label : State.FrameLabelPlaceholder(key);
     }
 
-    private void DragOver(int index)
+    // ---- Dragging frames between sets, and sets within the item ----
+    // Exactly one of _dragFrameKey / _dragSet is ever set, so a drop knows what it is being
+    // asked to do without the drag data transfer, which is unreadable during dragover anyway.
+
+    /// <summary>The set a dragged frame would land in; null means the unassigned row.</summary>
+    private FrameSet? _dropSet;
+    private bool _dropIsSpare;
+    /// <summary>Insertion point within <see cref="_dropSet"/>; -1 appends.</summary>
+    private int _dropFrameIndex = -1;
+    /// <summary>The set being dragged, and where it would land. -1 is nowhere.</summary>
+    private FrameSet? _dragSet;
+    private int _dropSetIndex = -1;
+
+    private void BeginFrameDrag(string key)
     {
-        if (_dragFrameKey is not null && _dropIndex != index)
-        {
-            _dropIndex = index;
-            StateHasChanged();
-        }
+        _dragFrameKey = key;
+        // Also published for the group grid, which accepts frames dropped from here.
+        DragPayload.Keys = [key];
     }
 
-    private void ResetFrameDrag()
+    private void ResetDrag()
     {
         _dragFrameKey = null;
-        _dropIndex = null;
+        _dragSet = null;
+        _dropSet = null;
+        _dropIsSpare = false;
+        _dropFrameIndex = -1;
+        _dropSetIndex = -1;
         StateHasChanged();
     }
 
-    private void DropFrame(TileItem item, int targetIndex)
+    /// <summary>Over a row but not over one of its frames: a dragged set lands here, a dragged
+    /// frame goes to the end of this row.</summary>
+    private void DragOverRow(FrameSet? rowSet, int rowIndex)
     {
+        if (_dragSet is not null)
+        {
+            if (rowIndex < 0 || _dropSetIndex == rowIndex)
+            {
+                return;   // the spare row is not a position a set can take
+            }
+            _dropSetIndex = rowIndex;
+        }
+        else if (_dragFrameKey is not null)
+        {
+            if (ReferenceEquals(_dropSet, rowSet) && _dropFrameIndex == -1 &&
+                _dropIsSpare == (rowSet is null))
+            {
+                return;
+            }
+            _dropSet = rowSet;
+            _dropIsSpare = rowSet is null;
+            _dropFrameIndex = -1;
+        }
+        else
+        {
+            return;
+        }
+        StateHasChanged();
+    }
+
+    /// <summary>A cell stops the drop bubbling so it can insert *at* this position rather than
+    /// appending. A dragged set has no business landing in a strip, though, so it is handed
+    /// back to the row — otherwise the strip is a dead zone that swallows the drag.</summary>
+    private void DragOverFrame(FrameSet? rowSet, int rowIndex, int index)
+    {
+        if (_dragSet is not null)
+        {
+            DragOverRow(rowSet, rowIndex);
+            return;
+        }
+        if (_dragFrameKey is null ||
+            (ReferenceEquals(_dropSet, rowSet) && _dropFrameIndex == index))
+        {
+            return;
+        }
+        _dropSet = rowSet;
+        _dropIsSpare = rowSet is null;
+        _dropFrameIndex = index;
+        StateHasChanged();
+    }
+
+    private void DropOnRow(TileItem item, FrameSet? rowSet, int rowIndex)
+    {
+        if (_dragSet is { } moved && rowIndex >= 0)
+        {
+            State.MoveSet(item, moved, rowIndex);
+        }
+        else if (_dragFrameKey is { } key)
+        {
+            State.AssignFrame(item, key, rowSet);
+        }
+        ResetDrag();
+    }
+
+    private void DropOnFrame(TileItem item, FrameSet? rowSet, int rowIndex, int index)
+    {
+        if (_dragSet is not null)
+        {
+            DropOnRow(item, rowSet, rowIndex);
+            return;
+        }
         if (_dragFrameKey is { } key)
         {
-            _dragFrameKey = null;
-            _dropIndex = null;
-            State.ReorderFrame(item, key, targetIndex);
+            State.AssignFrame(item, key, rowSet, index);
         }
+        ResetDrag();
     }
+
+    /// <summary>Row-level marker: a set about to be dropped here, or a frame about to be
+    /// appended to this row.</summary>
+    private string RowDropClass(FrameSet? rowSet, int rowIndex) =>
+        (_dragSet is not null && _dropSetIndex == rowIndex) ||
+        (_dragFrameKey is not null && _dropFrameIndex == -1 &&
+         ReferenceEquals(_dropSet, rowSet) && _dropIsSpare == (rowSet is null))
+            ? "drop-indicator"
+            : "";
+
+    private string FrameDropClass(FrameSet? rowSet, int index) =>
+        _dragFrameKey is not null && _dropFrameIndex == index && ReferenceEquals(_dropSet, rowSet)
+            ? "drop-indicator"
+            : "";
 
     private void SetCategory(TileItem item, string? category)
     {
@@ -536,14 +629,6 @@
         {
             item.Category = category;
             State.Notify();
-        }
-    }
-
-    private void ToggleRole(string key)
-    {
-        if (!_roleOpen.Remove(key))
-        {
-            _roleOpen.Add(key);
         }
     }
 

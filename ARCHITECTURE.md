@@ -566,8 +566,20 @@ spelled-out commands, which differ per platform and go stale here.
     when empty, so an item that uses neither shows neither. The flags are keyed
     by item id, not booleans, or opening a second item would inherit the first
     one's disclosure state.
-  - **Edit mode lives in the Set column**, not the Item column, because what it
-    edits is frames: it reveals the drag handles and the per-frame ×.
+  - **Each column has its own Edit**, because they edit different things: the Item
+    column's reveals a set row's drag handle and delete, the Set column's reveals
+    a frame's handle and ×. One shared flag would put handles in a column the
+    user was not editing, so `SetEditMode` and `FrameEditMode` are separate and
+    both reset when the selection changes.
+  - **Two drags share the set rows and never collide**, because each starts from
+    somewhere different: a frame drags from its image, a set only from the handle
+    Edit reveals. Whichever is in flight decides what a drop means — dropping on a
+    frame inserts *at* that position, dropping on the row appends, and dropping on
+    the unassigned row takes the frame out of its set. That row therefore appears
+    while a frame is in flight even when empty, since it is the only way out.
+  - A cell stops the drop bubbling so it can insert at a position rather than
+    append, which would make the strip a dead zone for a dragged *set*; the cell
+    hands those back to the row instead.
 - **Job card** (`JobCard.razor`) — one job, drawn one way. Both the jobs list
   (`JobsPanel`) and the bottom-right toasts (`JobToasts`) render this component,
   so a job looks identical floating above the Jobs button and settled in the list.
