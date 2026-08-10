@@ -16,7 +16,7 @@
     <div class="main-tabs">
         <div class="main-tab @(State.ActiveJob is null ? "active" : "")" role="button"
              title="the group sheet grid" @onclick="() => State.SelectGridTab()">
-            <span class="tab-label">⊞ Grid</span>
+            <span class="tab-glyph">⊞</span><span class="tab-label">Grid</span>
         </div>
         @foreach (var openJob in State.OpenTabs)
         {
