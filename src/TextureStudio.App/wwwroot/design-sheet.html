@@ -203,7 +203,7 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <div class="ds-row">
       <span class="revset-box c0">2</span><span class="revset-box c1">1</span>
       <span class="revset-box c2">3</span><span class="revset-box c3">1</span>
-      <span class="ds-art" style="position:relative;width:120px;height:60px;border-radius:var(--r-sm)">
+      <span class="ds-art" style="position:relative;width:120px;height:60px;border-radius:var(--r-md)">
         <span class="region c0" style="position:absolute;left:6%;top:12%;width:38%;height:60%"></span>
         <span class="region c2" style="position:absolute;left:52%;top:26%;width:40%;height:56%"></span>
       </span>
@@ -395,14 +395,16 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="ds-card" style="box-shadow:var(--e-drawer)"><span class="ds-mono">--e-drawer<br>the one sideways shadow</span></div>
     </div>
 
-    <span class="ds-lbl">Corners — multiples of four, plus a badge step and the pill</span>
+    <span class="ds-lbl">Corners — two values; the pill is the default</span>
     <div class="ds-row">
-      <span class="ds-box" style="border-radius:var(--r-xs); corner-shape:var(--corner)"></span><span class="ds-mono">--r-xs 3px<br>badges over artwork</span>
-      <span class="ds-box" style="border-radius:var(--r-sm); corner-shape:var(--corner)"></span><span class="ds-mono">--r-sm 4px<br>cells, thumbs, chips</span>
-      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>inline cards, menu rows, tabs</span>
-      <span class="ds-box" style="border-radius:var(--r-lg); corner-shape:var(--corner)"></span><span class="ds-mono">--r-lg 12px<br>cards, popups, drawers</span>
-      <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill<br>buttons, fields, pills</span>
+      <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill<br>everything: buttons, fields, cards,<br>popups, menus, tabs, badges, chips</span>
+      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>boxes holding a picture, and boxes<br>too large for a pill to read as a corner</span>
     </div>
+    <p class="ds-note">Two questions decide it. <b>Does the box hold a picture?</b> A pill radius on
+    a square makes it a circle and crops the art, so cells, thumbnails and the frames around them
+    take <code>--r-md</code>. <b>Is the box large?</b> A pill clamps to half the shorter side, so at
+    200×180 it draws a 90px curve — a stadium, not a corner. That is why the lightbox and the popup
+    menus take <code>--r-md</code> while the rows inside them stay pills.</p>
     <p class="ds-note"><code>--corner</code> goes with every one of them.
     <code>border-radius</code> sets the corner's size and <code>corner-shape</code> reshapes the
     curve inside it, so a radius of 0 leaves nothing to reshape — an override that drops the radius
