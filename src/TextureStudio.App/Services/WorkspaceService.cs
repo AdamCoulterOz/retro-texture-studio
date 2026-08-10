@@ -37,6 +37,22 @@ public sealed class WorkspaceService(IJSRuntime js)
     public async Task<string?> StoredNameAsync() =>
         await js.InvokeAsync<string?>("studioInterop.wsStoredName");
 
+    /// <summary>Projects opened before, newest first. The browser keeps the real directory
+    /// handles, so these can be reopened rather than merely named.</summary>
+    public async Task<IReadOnlyList<RecentProject>> RecentsAsync() =>
+        await js.InvokeAsync<RecentProject[]>("studioInterop.wsRecents");
+
+    /// <summary>Reopen one. Prompts for permission if the grant has lapsed, which is why it has
+    /// to be called straight off a click.</summary>
+    public async Task<bool> OpenRecentAsync(string id)
+    {
+        Name = await js.InvokeAsync<string?>("studioInterop.wsOpenRecent", id);
+        return IsOpen;
+    }
+
+    public async Task ForgetRecentAsync(string id) =>
+        await js.InvokeVoidAsync("studioInterop.wsForgetRecent", id);
+
     public async Task<bool> RestoreAsync(bool interactive)
     {
         Name = await js.InvokeAsync<string?>("studioInterop.restoreWorkspace", interactive);

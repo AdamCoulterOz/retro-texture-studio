@@ -1038,10 +1038,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    cannot have. */
 .wizard-backdrop { opacity: 1; backdrop-filter: none; }
 .wizard-app { font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink); margin: 0; }
-/* The second way in, kept quiet: it is the same act as the button above, for the case where the
-   remembered folder is not the one meant. A third full-height row would have made it look like a
-   third decision. */
-.wizard-alt { display: flex; justify-content: center; margin-top: 12px; }
+
 .wizard-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
 .wizard-head h2 { margin: 0; flex: 1; min-width: 0; }
 .wizard-head .close-btn { flex: none; margin-top: -2px; }
@@ -1076,14 +1073,29 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .wizard-choice:hover > svg { color: var(--accent); }
 .wizard-choice > strong { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 .wizard-choice > .hint { white-space: normal; text-wrap: pretty; }
-/* The remembered folder, named on the card. Without it the two routes read as the same
-   sentence twice; with it one says "this one" and the other says "a different one". */
-.wizard-folder { display: inline-flex; align-items: center; gap: 6px; max-width: 100%;
-    min-width: 0; padding: 2px 8px 2px 6px; border-radius: var(--r-pill);
-    corner-shape: var(--corner); background: var(--panel); border: 1px solid var(--edge);
-    font: 500 var(--h3-size)/1.3 var(--font); color: var(--ink);
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wizard-folder > svg { flex: none; color: var(--btn-fg); }
+/* The recents panel. Not a button — it holds buttons — so it takes the choice card's shape
+   without its hover: hovering a list is not choosing anything, and lighting the whole panel
+   while the cursor crosses it made the rows look inert. */
+.wizard-recents { cursor: default; }
+.wizard-recents:hover { background: var(--panel2); border-color: var(--edge); }
+.wizard-recents:hover > svg { color: var(--btn-fg); }
+.recent-list { list-style: none; margin: 2px 0 0; padding: 0; width: 100%;
+    display: flex; flex-direction: column; gap: 2px; }
+/* One row, two controls: the name opens, the x forgets. The x is laid over the row's end
+   rather than given a column of its own, so a name has the full width until a cursor arrives
+   and the rows do not sit in a permanent gutter of delete buttons. */
+.recent-row { position: relative; display: flex; align-items: center; }
+.recent-open { flex: 1; min-width: 0; justify-content: flex-start; gap: 8px;
+    padding: 0 8px; text-align: left; }
+.recent-open > svg { flex: none; color: var(--btn-fg); }
+.recent-open:hover > svg { color: var(--btn-fg-strong); }
+.recent-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.recent-forget { position: absolute; right: 2px; opacity: 0; pointer-events: none; }
+.recent-row:hover .recent-forget, .recent-forget:focus-visible {
+    opacity: 1; pointer-events: auto; }
+/* Room for the x to sit over, so it never lands on top of the last letters of a name. */
+.recent-row:hover .recent-open { padding-right: 32px; }
+.wizard-recents-pick { margin-top: 6px; align-self: flex-start; }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }

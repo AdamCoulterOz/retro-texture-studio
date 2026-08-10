@@ -803,3 +803,16 @@ Three changes that each pick one job for one mark.
   with a quiet second line for the case where the remembered folder is not the
   one meant. Two 24-grid icons rather than 16 enlarged, because on this page the
   icon is the subject rather than a button's glyph.
+- **Recent projects, with the real handles.** The browser was already keeping one
+  directory handle; it now keeps a list of them beside it, newest first, capped
+  at eight. Handles survive structured clone, so these are reopenable rather than
+  merely a list of names, and an existing install seeds its list from the single
+  handle it already had. Deduplication is by `isSameEntry`, not by name: two
+  folders can share a name and one folder can be reached by two paths.
+  Opening one goes straight from the click to `requestPermission`, with the
+  handles cached in a Map by id so nothing is awaited in between. That ordering
+  is the whole reason reconnecting works, and it is the third place in this file
+  that has had to say so.
+- **The fork's left side became a panel rather than a button.** It holds a list
+  of controls, and a button cannot contain buttons. That asymmetry is honest: the
+  left is a set to choose from, the right is a single act.

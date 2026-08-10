@@ -51,23 +51,42 @@
                 the project file. Nothing is uploaded, so that folder <em>is</em> the project.
             </p>
             <div class="wizard-choices">
-                @* Side by side, so the two routes are read as a pair and compared rather than
-                   as a list where the first is the recommendation. Open leads because it is the
-                   returning user's answer, and returning is the common case. *@
-                <button class="wizard-choice" @onclick="OpenAsync">
+                @* The left side is a panel rather than a button: it holds a list of controls, and
+                   a button cannot contain buttons. The right side stays one big target, which is
+                   the asymmetry the two sides actually have — a list to choose from, or a single
+                   act. *@
+                <div class="wizard-choice wizard-recents">
                     <IconOpenFolder Size="32" />
-                    <strong>Open existing project</strong>
-                    @if (HasStored)
+                    <strong>Recent projects</strong>
+                    @if (_recents.Count > 0)
                     {
-                        <span class="wizard-folder"><IconOpenFolder Size="16" />@StoredName</span>
-                        <span class="hint">Picks up where you left off. The browser might ask you
-                            to confirm access again, but nothing has moved.</span>
+                        <ul class="recent-list">
+                            @foreach (var recent in _recents)
+                            {
+                                <li class="recent-row">
+                                    <button class="recent-open" title="open @recent.Name"
+                                            @onclick="() => OpenRecentAsync(recent)">
+                                        <IconOpenFolder Size="16" />
+                                        <span class="recent-name">@recent.Name</span>
+                                    </button>
+                                    @* Forgets the folder, it does not touch it. Appears on hover
+                                       so a list of projects reads as projects rather than as a
+                                       row of delete buttons. *@
+                                    <button class="close-btn recent-forget"
+                                            title="forget @recent.Name (the folder is left alone)"
+                                            @onclick="() => ForgetRecentAsync(recent)"><IconDismiss /></button>
+                                </li>
+                            }
+                        </ul>
                     }
                     else
                     {
-                        <span class="hint">Choose a folder you have used as a project before.</span>
+                        <span class="hint">Projects you open will be listed here.</span>
                     }
-                </button>
+                    <button class="cta2-btn wizard-recents-pick" @onclick="PickExistingAsync">
+                        @(_recents.Count > 0 ? "Open another folder…" : "Open a folder…")
+                    </button>
+                </div>
                 <button class="wizard-choice" @onclick="() => _step = Step.Folder">
                     <IconFolderAdd Size="32" />
                     <strong>Start new project</strong>
@@ -75,14 +94,6 @@
                         Three steps.</span>
                 </button>
             </div>
-            @if (HasStored)
-            {
-                @* Only reachable when a folder IS named above, which is the only time this is a
-                   different act rather than a second label for the same one. *@
-                <div class="wizard-alt">
-                    <button class="cta2-btn" @onclick="PickExistingAsync">Open a different folder…</button>
-                </div>
-            }
             break;
 
         case Step.Folder:
@@ -229,12 +240,30 @@
     /// Read here rather than passed in. The host reads it once at startup, but this window is
     /// created fresh every time it appears — including after closing one project and picking
     /// another — and a name captured at startup would by then be naming the wrong folder.</summary>
-    private string? StoredName;
-
-    private bool HasStored => StoredName is { Length: > 0 };
+    private IReadOnlyList<RecentProject> _recents = [];
 
     protected override async Task OnInitializedAsync() =>
-        StoredName = await State.Workspace.StoredNameAsync();
+        _recents = await State.Workspace.RecentsAsync();
+
+    /// <summary>Straight off the click: the browser prompts for permission when the grant has
+    /// lapsed, and that prompt is only allowed while the click's activation is still live.</summary>
+    private async Task OpenRecentAsync(RecentProject recent)
+    {
+        if (await State.OpenRecentWorkspaceAsync(recent.Id))
+        {
+            await AfterOpenAsync();
+            return;
+        }
+        // Refused, or the handle has gone stale. Re-read the list — a stale one is dropped by
+        // the browser — and leave the user on the fork with the picker still offered.
+        _recents = await State.Workspace.RecentsAsync();
+    }
+
+    private async Task ForgetRecentAsync(RecentProject recent)
+    {
+        await State.Workspace.ForgetRecentAsync(recent.Id);
+        _recents = await State.Workspace.RecentsAsync();
+    }
 
     private enum Step { Choose = 0, Folder = 1, Game = 2, Data = 3 }
 
@@ -276,20 +305,6 @@
     /// <summary>Reconnecting is the same call the status bar used to make, interactive so the
     /// browser prompts for permission — that prompt is the whole reason this cannot happen on
     /// load without a click behind it.</summary>
-    private async Task OpenAsync()
-    {
-        if (HasStored)
-        {
-            await State.ReconnectWorkspaceAsync(true);
-            if (State.Workspace.IsOpen)
-            {
-                await AfterOpenAsync();
-                return;
-            }
-        }
-        await PickExistingAsync();
-    }
-
     private async Task PickExistingAsync()
     {
         await State.OpenWorkspaceAsync();

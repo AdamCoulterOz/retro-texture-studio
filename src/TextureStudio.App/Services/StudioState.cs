@@ -3164,6 +3164,21 @@ public sealed class StudioState(
         ActiveJob = null;
     }
 
+    /// <summary>Open a remembered project. Same tail as picking one: verify it is writable, then
+    /// load. Failure is silent here because the browser has already told the user why — either it
+    /// prompted and they declined, or the grant is gone and the wizard's folder picker is the
+    /// next thing they see.</summary>
+    public async Task<bool> OpenRecentWorkspaceAsync(string id)
+    {
+        if (!await workspace.OpenRecentAsync(id))
+        {
+            return false;
+        }
+        await VerifyWorkspaceWritableAsync();
+        await LoadFromWorkspaceAsync();
+        return true;
+    }
+
     public async Task ReconnectWorkspaceAsync(bool interactive)
     {
         if (await workspace.RestoreAsync(interactive))

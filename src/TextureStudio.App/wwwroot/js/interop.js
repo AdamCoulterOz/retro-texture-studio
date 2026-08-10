@@ -247,6 +247,50 @@ window.studioInterop = {
     });
   }
 
+  // ---- Recent projects ----
+  // A list beside the single current handle rather than instead of it: the silent restore on
+  // load still reads KEY and is untouched. Directory handles survive structured clone, so the
+  // list holds the real handles and can reopen any of them, not just re-show their names.
+  const RECENTS = "recents", RECENTS_MAX = 8;
+
+  async function recentsRead() {
+    const db = await idb();
+    return new Promise((resolve) => {
+      const req = db.transaction(STORE).objectStore(STORE).get(RECENTS);
+      req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+      req.onerror = () => resolve([]);
+    });
+  }
+
+  async function recentsWrite(list) {
+    const db = await idb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).put(list, RECENTS);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
+  // Same folder picked twice should move, not duplicate. isSameEntry is the only honest test —
+  // two different folders can share a name, and the same folder can be reached by two paths.
+  async function recentsRemember(handle) {
+    const list = await recentsRead();
+    const kept = [];
+    for (const entry of list) {
+      try {
+        if (!(await entry.handle.isSameEntry(handle))) kept.push(entry);
+      } catch { /* a handle that cannot be compared is a handle that cannot be reopened */ }
+    }
+    kept.unshift({ id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+                   name: handle.name, handle });
+    await recentsWrite(kept.slice(0, RECENTS_MAX));
+  }
+
+  // Handles held by id, so opening one never has to await storage first — see the note on
+  // storedHandle: an await before requestPermission spends the click's user activation.
+  const recentHandles = new Map();
+
   let root = null;
 
   // The stored handle, held in memory from the moment the page asks whether one exists.
@@ -272,6 +316,7 @@ window.studioInterop = {
         root = await window.showDirectoryPicker({ mode: "readwrite" });
         await idbPut(root);
         storedHandle = root;
+        await recentsRemember(root);
         return root.name;
       } catch {
         return null; // user cancelled or API unavailable
@@ -288,6 +333,54 @@ window.studioInterop = {
     // wsForget lives outside this closure and so cannot reach storedHandle directly. Without
     // this the wizard would keep naming a folder the app had already forgotten.
     wsClearStoredCache() { storedHandle = null; },
+
+    // Lists the remembered projects and caches their handles by id for the click that follows.
+    // Seeds itself from the single legacy handle the first time, so an existing install arrives
+    // with its current project already in the list rather than an empty one.
+    async wsRecents() {
+      try {
+        let list = await recentsRead();
+        if (list.length === 0) {
+          const legacy = await idbGet();
+          if (legacy) {
+            await recentsRemember(legacy);
+            list = await recentsRead();
+          }
+        }
+        recentHandles.clear();
+        for (const e of list) recentHandles.set(e.id, e.handle);
+        return list.map((e) => ({ id: e.id, name: e.name }));
+      } catch { return []; }
+    },
+
+    // Opens one by id. requestPermission is the FIRST await after the click, because the handle
+    // came from the cache — that ordering is the whole reason reconnecting works at all.
+    async wsOpenRecent(id) {
+      try {
+        const handle = recentHandles.get(id);
+        if (!handle) return null;
+        const hadActivation = navigator.userActivation?.isActive;
+        const perm = await handle.requestPermission({ mode: "readwrite" });
+        if (perm !== "granted") {
+          console.warn(`[workspace] "${handle.name}" not granted:`,
+            { permission: perm, hadUserActivation: hadActivation });
+          return null;
+        }
+        root = handle;
+        storedHandle = handle;
+        await idbPut(handle);
+        await recentsRemember(handle);
+        return handle.name;
+      } catch { return null; }
+    },
+
+    async wsForgetRecent(id) {
+      try {
+        const list = await recentsRead();
+        await recentsWrite(list.filter((e) => e.id !== id));
+        recentHandles.delete(id);
+      } catch { /* nothing to do: the list is a convenience, not state anything depends on */ }
+    },
 
     async wsStoredName() {
       try {
