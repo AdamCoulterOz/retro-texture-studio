@@ -816,3 +816,17 @@ Three changes that each pick one job for one mark.
 - **The fork's left side became a panel rather than a button.** It holds a list
   of controls, and a button cannot contain buttons. That asymmetry is honest: the
   left is a set to choose from, the right is a single act.
+- **Forgetting a project clears every place it lives.** The list, the in-memory
+  handle cache, and the single-handle slot the silent load-time restore reads.
+  Missing that last one would have left a forgotten project quietly reopening
+  itself on the next page load. `wsForget` moved inside the module closure and
+  became the one implementation of that delete, replacing a duplicate outside it
+  that had no caller at all.
+  It cannot revoke the browser's permission: `FileSystemHandle` has no
+  `revokePermission` and `navigator.permissions.revoke` does not exist. Dropping
+  the handle is the equivalent from here, since the app then has no route to that
+  folder except the picker, and picking is itself a fresh grant. Whether the
+  browser re-prompts afterwards is its call, not ours.
+  Seeding the list from the legacy handle is flagged as done rather than inferred
+  from the list being empty. Inferred, forgetting the last project put it
+  straight back, which reads as a broken button.

@@ -247,11 +247,21 @@ window.studioInterop = {
     });
   }
 
+  async function idbDelete() {
+    const db = await idb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.objectStore(STORE).delete(KEY);
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error);
+    });
+  }
+
   // ---- Recent projects ----
   // A list beside the single current handle rather than instead of it: the silent restore on
   // load still reads KEY and is untouched. Directory handles survive structured clone, so the
   // list holds the real handles and can reopen any of them, not just re-show their names.
-  const RECENTS = "recents", RECENTS_MAX = 8;
+  const RECENTS = "recents", SEEDED = "recents-seeded", RECENTS_MAX = 8;
 
   async function recentsRead() {
     const db = await idb();
@@ -330,9 +340,15 @@ window.studioInterop = {
     // The folder's name, without asking for permission to read it: a handle carries .name
     // whether or not access has been granted, which is what lets the wizard say WHICH project
     // it would reopen before the user commits to reopening it.
-    // wsForget lives outside this closure and so cannot reach storedHandle directly. Without
-    // this the wizard would keep naming a folder the app had already forgotten.
-    wsClearStoredCache() { storedHandle = null; },
+    // Forgets the single remembered handle: the one the silent restore reads on load. Lives in
+    // here rather than outside, because the in-memory cache it also has to clear is in here.
+    // Does not touch root: forgetting which folder to reopen is not closing the open one.
+    async wsForget() {
+      try {
+        await idbDelete();
+        storedHandle = null;
+      } catch { /* best effort */ }
+    },
 
     // Lists the remembered projects and caches their handles by id for the click that follows.
     // Seeds itself from the single legacy handle the first time, so an existing install arrives
@@ -340,12 +356,25 @@ window.studioInterop = {
     async wsRecents() {
       try {
         let list = await recentsRead();
-        if (list.length === 0) {
+        // Seed from the single legacy handle ONCE, recorded by its own flag rather than inferred
+        // from the list being empty. Inferring it meant forgetting the last project put it
+        // straight back, which reads as the x not working.
+        const db = await idb();
+        const seeded = await new Promise((resolve) => {
+          const req = db.transaction(STORE).objectStore(STORE).get(SEEDED);
+          req.onsuccess = () => resolve(req.result === true);
+          req.onerror = () => resolve(false);
+        });
+        if (!seeded) {
           const legacy = await idbGet();
-          if (legacy) {
-            await recentsRemember(legacy);
-            list = await recentsRead();
-          }
+          if (legacy) await recentsRemember(legacy);
+          await new Promise((resolve) => {
+            const tx = db.transaction(STORE, "readwrite");
+            tx.objectStore(STORE).put(true, SEEDED);
+            tx.oncomplete = resolve;
+            tx.onerror = resolve;
+          });
+          list = await recentsRead();
         }
         recentHandles.clear();
         for (const e of list) recentHandles.set(e.id, e.handle);
@@ -374,12 +403,36 @@ window.studioInterop = {
       } catch { return null; }
     },
 
+    // Forgets a project completely: out of the list, out of memory, and out of the single-handle
+    // slot the silent load-time restore reads. Missing that last part would have left a
+    // forgotten project quietly reopening itself on the next page load.
+    //
+    // It cannot revoke the browser's permission — FileSystemHandle has no revokePermission and
+    // navigator.permissions.revoke does not exist — but dropping the handle is equivalent from
+    // here: the app has no other way to reach that folder, so getting back to it means the
+    // picker, and picking is itself a fresh grant. Whether Chrome then re-prompts is Chrome's
+    // call, since the site-level grant lives in its settings rather than in ours.
     async wsForgetRecent(id) {
       try {
+        const handle = recentHandles.get(id);
         const list = await recentsRead();
         await recentsWrite(list.filter((e) => e.id !== id));
         recentHandles.delete(id);
-      } catch { /* nothing to do: the list is a convenience, not state anything depends on */ }
+        if (!handle) return;
+        // Same folder as the remembered one? Then the remembered one goes too.
+        const stored = storedHandle ?? await idbGet();
+        if (stored) {
+          let same = false;
+          try { same = await stored.isSameEntry(handle); } catch { same = false; }
+          if (same) await window.studioInterop.wsForget();
+        }
+        // And if it is somehow the open one, stop holding it.
+        if (root) {
+          let sameRoot = false;
+          try { sameRoot = await root.isSameEntry(handle); } catch { sameRoot = false; }
+          if (sameRoot) root = null;
+        }
+      } catch { /* the list is a convenience; a failed tidy-up is not worth failing the click */ }
     },
 
     async wsStoredName() {
@@ -566,24 +619,6 @@ window.studioInterop = {
     },
   });
 })();
-
-// Forget the stored workspace handle (added after the pick/restore block).
-window.studioInterop.wsForget = async function () {
-  try {
-    window.studioInterop.wsClearStoredCache();
-    const req = indexedDB.open("texture-studio", 1);
-    await new Promise((resolve, reject) => {
-      req.onupgradeneeded = () => req.result.createObjectStore("handles");
-      req.onsuccess = () => {
-        const tx = req.result.transaction("handles", "readwrite");
-        tx.objectStore("handles").delete("workspace");
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      };
-      req.onerror = () => reject(req.error);
-    });
-  } catch { /* best effort */ }
-};
 
 // Write probe: proves the workspace handle can actually create files in this browser
 // context (some embedded/restored-handle contexts grant "readwrite" but refuse writes).
