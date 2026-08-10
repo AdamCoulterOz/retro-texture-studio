@@ -534,6 +534,13 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .main-tab.active .tab-glyph { opacity: 1; }
 .main-tab .tab-glyph { color: var(--job-ink); font-size: 16px; }
 .main-tab .tab-close { padding: 0; }
+/* The × takes the tab's own colour on hover rather than the neutral grey, for the same reason
+   the update pill's dismiss takes the darker yellow: a grey fill inside a tinted shape reads as
+   a hole punched in it rather than as part of it. --job-ink is the tab's active outline, so
+   hovering the × previews the ring the tab wears when it is open.
+   White glyph, not --btn-fg-strong: --job-ink is one of the --st-* values, and those are chosen
+   as fills to sit under white — --btn-fg-strong is near-black in light, which is not that pair. */
+.main-tab .tab-close:hover { background: var(--job-ink); color: #fff; }
 .main-tab .tab-glyph { display: inline-flex; align-items: center; }
 /* Platter and group prompt share a row when there's space; the prompt wraps below
    on narrow panes. */
