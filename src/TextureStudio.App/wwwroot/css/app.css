@@ -224,13 +224,21 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        badges, thumbnails, the cell labels, the revision row and box, the kbd chip — and it went
        unnoticed while they sat at 3px and 4px, where nobody can tell an arc from a superellipse.
        Making the pill the default is what exposed them. */
-    --r-md: 8px;      /* two kinds of box. Anything holding a picture — the cell, the thumbnail,
-                         the frame around either — because a pill radius on a square makes it a
-                         circle and crops the art. And anything large enough that a pill stops
-                         reading as a rounded corner and starts reading as a stadium: the
-                         lightbox and the popup menus. A pill clamps to half the shorter side,
-                         so a 200x180 menu would draw a 90px curve, not a corner. */
-    --r-pill: 999px;  /* everything else */
+    --r-md: 8px;      /* one kind of box: anything holding a picture — the cell, the thumbnail,
+                         the frame around either, and the textarea. A large corner on a square
+                         eats into the art, and at the limit turns it into a circle. This is the
+                         only reason to leave the default now that --r-pill is capped; size on
+                         its own is no longer one. */
+    --r-pill: 32px;   /* everything else.
+
+                         Not 999px, and the difference is only visible on big boxes. A radius
+                         clamps to half the shorter side, so every control this applies to —
+                         a 28px button, a 20px pill, a 16px capsule, a 13px badge — already drew
+                         far less than 32 and is completely unchanged by the cap. What the cap
+                         removes is the far end: at 999px a 300px-tall card drew a 150px sweep
+                         and the browser gate 210px, which is a stadium rather than a corner.
+                         One value now covers both, so there is no second "rounded" token to
+                         choose between. */
     --corner: superellipse(1.6);
     /* ---- Control geometry ----
        28px is the standard height for anything you can click or type into, and it was restated
@@ -600,7 +608,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 /* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
 .cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner);
+    border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); white-space: nowrap; }
 .cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
     padding: 8px; border-radius: var(--r-pill); corner-shape: var(--corner);
@@ -796,7 +804,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    highlight is a second, smaller shape floating inside it. */
 .settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner);
+    border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); }
 /* justify-content: flex-start overrides the base button rule's own :center — that rule centres
    a pill's text on itself, which is right there but wrong here: these rows stretch to the full
@@ -810,7 +818,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .new-group-wrap { position: relative; }
 .new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: var(--r-md); corner-shape: var(--corner); padding: 8px; box-shadow: var(--e-2); }
+    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 8px; box-shadow: var(--e-2); }
 .new-group-menu input { width: 190px; }
 /* Same outlined-pill language as .seg and select: one border/corner-shape around the whole
    group, the two halves inside borderless and unfilled until interacted with — not two
@@ -1031,7 +1039,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
    "every row after the first", which is where the dividers go. */
 .settings-card { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: var(--r-md); corner-shape: var(--corner); padding: 0 18px;
+    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 0 18px;
     display: flex; flex-direction: column; align-items: stretch; }
 .settings-card > * { padding: 16px 0; }
 .settings-card > .hint { padding-top: 0; }
@@ -1208,7 +1216,7 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .frame-remove { color: var(--ink-body); cursor: pointer; padding: 2px 6px; font-size: 16px; flex: none; }
 .frame-remove:hover { color: var(--danger-ink); }
 .lightbox-backdrop { position: fixed; inset: 0; background: #000a; z-index: var(--z-overlay-back); }
-.lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
+.lightbox { position: fixed; inset: 4vh 8vw; z-index: var(--z-overlay); background: var(--panel); border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner); display: flex; flex-direction: column; padding: 14px; outline: none; box-shadow: var(--e-4); }
 .lightbox-header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
 .lightbox-image { flex: 1; min-height: 0; object-fit: contain; image-rendering: pixelated; width: 100%; }
 .lightbox.split .lightbox-body { display: flex; gap: 14px; flex: 1; min-height: 0; }

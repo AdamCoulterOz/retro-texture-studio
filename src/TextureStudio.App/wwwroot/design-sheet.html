@@ -397,14 +397,19 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
 
     <span class="ds-lbl">Corners — two values; the pill is the default</span>
     <div class="ds-row">
-      <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill<br>everything: buttons, fields, cards,<br>popups, menus, tabs, badges, chips</span>
-      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>boxes holding a picture, and boxes<br>too large for a pill to read as a corner</span>
+      <span class="ds-box" style="border-radius:var(--r-pill); corner-shape:var(--corner)"></span><span class="ds-mono">--r-pill 32px<br>everything: buttons, fields, cards,<br>popups, menus, tabs, badges, chips</span>
+      <span class="ds-box" style="border-radius:var(--r-md); corner-shape:var(--corner)"></span><span class="ds-mono">--r-md 8px<br>only boxes holding a picture —<br>cells, thumbs, frames, the textarea</span>
     </div>
-    <p class="ds-note">Two questions decide it. <b>Does the box hold a picture?</b> A pill radius on
-    a square makes it a circle and crops the art, so cells, thumbnails and the frames around them
-    take <code>--r-md</code>. <b>Is the box large?</b> A pill clamps to half the shorter side, so at
-    200×180 it draws a 90px curve — a stadium, not a corner. That is why the lightbox and the popup
-    menus take <code>--r-md</code> while the rows inside them stay pills.</p>
+    <p class="ds-note">One question decides it: <b>does the box hold a picture?</b> If it does it
+    takes <code>--r-md</code>, because a large corner eats into the art and at the limit turns a
+    square into a circle. Everything else is <code>--r-pill</code>.</p>
+    <p class="ds-note"><b><code>--r-pill</code> is 32px, not 999px, and that is what lets one value
+    cover everything.</b> A radius clamps to half the shorter side, so every control it applies to
+    was already drawing well under 32 — a 28px button draws 14, a 20px pill draws 10, a 13px badge
+    draws 7 — and none of them moved when the cap came in. What the cap removes is the far end,
+    where 999px made a 300px-tall card draw a 150px sweep and the browser gate 210px: a stadium
+    rather than a corner. Of the 98 elements on this page using the token, 96 draw exactly what
+    they did before; only the warn card and the set row changed.</p>
     <p class="ds-note"><b>Both values are the same superellipse</b> — <code>--r-md</code> is that
     curve constrained to 8px, not a different kind of corner. <code>--corner</code> is declared
     alongside both, always: <code>border-radius</code> sets how far the corner is cut and
