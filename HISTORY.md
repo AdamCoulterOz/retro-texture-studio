@@ -629,10 +629,12 @@ Three changes that each pick one job for one mark.
 - **`frame 2/6` became numbered chips.** A hint could report the position but not
   change it. They are the same control a group's revisions use, closed to 4px
   from 6px and set 8px in from each chevron, so the run reads as one object with
-  a control on either end. The current one is outlined and its numeral goes to
-  full-strength ink; deliberately unfilled, because `button.active` also hands
-  out `--btn-active` and three simultaneous markers on one chip is one more than
-  the job needs. The `Hint` parameter went with it.
+  a control on either end. The current one is a toggled button drawn as one —
+  `button.active` supplies the `--btn-active` fill and the full-strength ink,
+  the same as every other held-on control in the app, and only the outline is
+  added locally. Re-specifying "selected" on the chip would have been a second
+  definition of a thing the app already has one of. The `Hint` parameter went
+  with it.
 - **The chevrons were already in the app.** The two Fluent SVGs supplied for this
   were byte-identical to `IconChevron`'s `left` and `right` paths, so the buttons
   are `<IconChevron Dir="…" />` in a 28×28 `.icon-btn` — and the

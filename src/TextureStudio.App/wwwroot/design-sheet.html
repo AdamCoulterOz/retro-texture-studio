@@ -691,10 +691,12 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <p class="ds-note">The nav itself is <code>‹ frames ›</code>: two 28×28 <code>.icon-btn</code>
     holding the Fluent chevrons, with the frames between them as the same numbered chips a group's
     revisions use — closed up to 4px against their 6px, and 8px out to each chevron so the run
-    reads as one object with a control on either end. The current frame is outlined in
-    <code>--btn-outline</code> and its numeral goes to full-strength ink; the others rest at
-    <code>--btn-fg</code> grey. That replaced a <code>frame 2/6</code> hint, which could report the
-    position but not change it.</p>
+    reads as one object with a control on either end. The current frame is a toggled button and is
+    drawn as one: <code>button.active</code> gives it the <code>--btn-active</code> fill and
+    full-strength ink, exactly as it does the Preview toggle and an open set button, and only the
+    <code>--btn-outline</code> border is added on top. The others rest at <code>--btn-fg</code>
+    grey. That replaced a <code>frame 2/6</code> hint, which could report the position but not
+    change it.</p>
     <p class="ds-note">Arrow keys and <code>Esc</code> are handled on the panel itself, which takes
     focus when it opens — though it has no focus trap yet, and its arrow handler competes with
     typing in the side column's own fields.</p>

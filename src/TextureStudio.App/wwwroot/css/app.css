@@ -1341,12 +1341,12 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
    already occupies — nothing beside it shifts by the 2px a border would otherwise add. */
 .frame-chip { box-sizing: border-box; border: 1px solid transparent;
     font-size: 16px; padding: 2px 8px; }
-/* The current frame is outlined and its numeral goes to full-strength ink, against the grey
-   its siblings rest at. Explicitly unfilled: `button.active` hands out --btn-active, and a
-   third simultaneous marker on one chip is one more than the job needs. */
-.frame-chip.active { border-color: var(--btn-outline); color: var(--btn-fg-strong);
-    background: none; }
-.frame-chip.active:hover { background: var(--btn-hover); }
+/* The current frame is a toggled button and is drawn as one: the --btn-active fill and the
+   full-strength ink both come from `button.active`, exactly as they do for every other held-on
+   control in the app, and only the outline is added here. Nothing about "selected" is
+   re-specified locally, so a chip cannot drift from the Preview toggle or an open set button —
+   and `button.active:hover` already covers the hover, so there is no rule for it here. */
+.frame-chip.active { border-color: var(--btn-outline); }
 .lightbox-close { grid-column: 3; margin-left: auto; }
 /* Floats over the artwork, so it keeps a resting fill for the same reason the platter's × does:
    an unfilled label is unreadable against whatever pixels happen to sit behind it. Set as
