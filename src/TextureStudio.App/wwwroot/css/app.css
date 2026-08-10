@@ -229,6 +229,22 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
                          eats into the art, and at the limit turns it into a circle. This is the
                          only reason to leave the default now that --r-pill is capped; size on
                          its own is no longer one. */
+    /* ---- Nesting ----
+       A rounded box inside a rounded box shares its centre only when
+
+           outer radius = inner radius + the gap between them
+
+       and the gap is the container's padding PLUS its border, not the padding alone. Get it
+       wrong and the gap pinches at the corners: too small an outer radius and the inner shape
+       crowds it, too large and the corner runs away from the content.
+
+       Both radii have to be known numbers for that sum to mean anything, and a radius that
+       CLAMPS is not a known number — the same declaration draws 14 on a 28px row and 20 on a
+       40px one. So anything that nests states its radius outright, and its container derives
+       its own with calc rather than being told a second literal that can drift. */
+    --r-row: calc(var(--ctl-h) / 2);  /* a menu row: a pill at control height, stated not clamped */
+    --nest-menu: 7px;                 /* a popup's 6px padding + its 1px border */
+    --nest-card: 19px;                /* a settings card's 18px padding + its 1px border */
     --r-pill: 32px;   /* everything else.
 
                          Not 999px, and the difference is only visible on big boxes. A radius
@@ -608,10 +624,14 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 /* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
 .cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner);
+    border: 1px solid var(--edge); border-radius: calc(var(--r-row) + var(--nest-menu)); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); white-space: nowrap; }
+/* Same object as a .settings-menu row, so it takes the same height: this is a <label> rather
+   than a <button> only because it wraps a file input, and without the height it sized itself to
+   its content and came out 11px taller than the identical-looking row in the other menu. */
 .cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
-    padding: 8px; border-radius: var(--r-pill); corner-shape: var(--corner);
+    height: var(--ctl-h); box-sizing: border-box;
+    padding: 0 8px; border-radius: var(--r-row); corner-shape: var(--corner);
     cursor: pointer; font-size: 16px; color: var(--ink); }
 .cta-menu-item:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .cta-menu-item.disabled { opacity: 0.45; pointer-events: none; }
@@ -804,21 +824,21 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    highlight is a second, smaller shape floating inside it. */
 .settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner);
+    border: 1px solid var(--edge); border-radius: calc(var(--r-row) + var(--nest-menu)); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); }
 /* justify-content: flex-start overrides the base button rule's own :center — that rule centres
    a pill's text on itself, which is right there but wrong here: these rows stretch to the full
    width of the popup (flex column parent), and centering within that stretched width put each
    icon+label group wherever the row's own content happened to be wide, not flush left. */
 .settings-menu button { display: flex; align-items: center; justify-content: flex-start;
-    border: none; background: none; border-radius: var(--r-pill);
+    border: none; background: none; border-radius: var(--r-row);
     corner-shape: var(--corner); text-align: left; padding: 8px; font-size: 16px; }
 .settings-menu button svg { flex: none; }
 .settings-menu button:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .new-group-wrap { position: relative; }
 .new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
-    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 8px; box-shadow: var(--e-2); }
+    border-radius: calc(var(--r-row) + var(--nest-menu)); corner-shape: var(--corner); padding: 6px; box-shadow: var(--e-2); }
 .new-group-menu input { width: 190px; }
 /* Same outlined-pill language as .seg and select: one border/corner-shape around the whole
    group, the two halves inside borderless and unfilled until interacted with — not two
@@ -1039,7 +1059,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    the row above it, so it must not start a new one. ":not(.hint) ~ :not(.hint)" is exactly
    "every row after the first", which is where the dividers go. */
 .settings-card { background: var(--panel2); border: 1px solid var(--edge);
-    border-radius: var(--r-pill); corner-shape: var(--corner); padding: 0 18px;
+    border-radius: calc(var(--r-pill) + var(--nest-card)); corner-shape: var(--corner); padding: 0 18px;
     display: flex; flex-direction: column; align-items: stretch; }
 .settings-card > * { padding: 16px 0; }
 .settings-card > .hint { padding-top: 0; }
@@ -1054,7 +1074,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     corner-shape: var(--corner); color: var(--ink);
     font: 400 var(--body-size)/1.5 var(--font); }
 .warn-card > svg { color: var(--warn-icon); margin-top: 1px; flex: none; }
-.settings-card > .warn-card { padding: 14px 16px; margin: 16px 0; }
+.settings-card > .warn-card { padding: 14px 16px; margin: 18px 0; }
 /* A button is as wide as its content — the card stretches its children so that fields span
    the row, which would otherwise pull a lone button full width. The row rhythm has to be
    margin here, not the padding the other rows use: padding on a button lands inside it,

@@ -419,6 +419,41 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     out as rounded rects around a squircle fill, which is why active states use a transparent border
     at rest and colour it, or an <em>inset</em> shadow.</p>
 
+    <span class="ds-lbl">Nesting — a rounded box inside a rounded box</span>
+    <p class="ds-note">Two rounded rectangles share a centre only when
+    <b>outer radius = inner radius + the gap between them</b>, and the gap is the container's
+    padding <em>plus its border</em>. Any other pair pinches: too small an outer and the inner
+    shape crowds the corner, too large and the corner runs away from the content.</p>
+    <div class="ds-row" style="align-items:flex-start">
+      <span class="settings-menu" style="position:relative">
+        <button>Game</button><button>Model API</button><button>Style</button>
+      </span>
+      <span class="cta-menu" style="position:relative">
+        <label class="cta-menu-item"><svg width="16" height="16" viewBox="0 0 20 20"><path d="M4 10h12M11 5l5 5-5 5" stroke="currentColor" stroke-width="1.5" fill="none"/></svg>Import</label>
+      </span>
+      <span class="ds-mono">row 14 + gap 7 = <b>21</b><br>menu rows are one height<br>so one sum serves both</span>
+    </div>
+    <p class="ds-note">Both radii have to be known numbers for that sum to mean anything, and
+    <b>a radius that clamps is not a known number</b> — the same declaration draws 14 on a 28px row
+    and 20 on a 40px one. So anything that nests states its radius outright and its container
+    derives its own with <code>calc()</code>, rather than being told a second literal that can
+    drift from the first.</p>
+    <table class="ds-tbl">
+      <thead><tr><th>Container</th><th>Inner</th><th>Gap</th><th>Outer</th></tr></thead>
+      <tbody>
+        <tr><td>.cta-menu · .settings-menu · .new-group-menu</td>
+          <td class="ds-mono">--r-row 14px</td><td class="ds-mono">--nest-menu 7px<br>(6 padding + 1 border)</td>
+          <td class="ds-mono">calc(--r-row + --nest-menu) = 21px</td></tr>
+        <tr><td>.settings-card</td>
+          <td class="ds-mono">--r-pill 32px<br>(the warn card)</td><td class="ds-mono">--nest-card 19px<br>(18 padding + 1 border)</td>
+          <td class="ds-mono">calc(--r-pill + --nest-card) = 51px</td></tr>
+      </tbody>
+    </table>
+    <p class="ds-note"><code>--r-row</code> is <code>calc(--ctl-h / 2)</code> — a pill at control
+    height, written down rather than left to clamp. That is also what forced the two menus' rows to
+    agree: one was a <code>&lt;button&gt;</code> at 28px and the other a <code>&lt;label&gt;</code>
+    sized by its content at 39px, so no single sum could have served both.</p>
+
     <span class="ds-lbl">Drop feedback — one token, one geometry</span>
     <div class="ds-row">
       <div class="ds-box set-row drop-indicator" style="width:120px"></div><span class="ds-mono">rows: inset top edge</span>
