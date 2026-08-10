@@ -534,3 +534,45 @@ exact URL.
   paints the overlay strips in the theme colour and a page cannot read it back,
   so the bar names the same literal. They had drifted when the palette went
   neutral.
+
+## 2026-08-10: Audit the UI, Then Act On It
+
+A full sweep of every control, token, surface and layout, published as a design
+sheet that renders through the app's own stylesheet rather than describing it —
+so it cannot drift — and then the reconciliation the sheet argued for.
+
+- **The control system was already the strong part.** One base button rule with
+  palette swaps, a real token palette, a documented dark theme. What had drifted
+  was everything around it: colour that never reached the palette, geometry that
+  was never tokenised, and a file ordered by the week code was written.
+- **Six things were broken rather than uneven.** `RegionStyle` interpolated
+  doubles without `FormattableString.Invariant` while both its siblings in the
+  same file used it, so every revision overlay vanished under a comma-decimal
+  locale. `container-type` on `.group-pane` made it the containing block for its
+  own `position: fixed` descendants, trapping two menu backdrops inside a
+  scrolling pane so neither menu could be dismissed by clicking away.
+  `.set-column` and `.set-frame-row.drop-indicator` had no rule at all. The
+  light-mode `theme-color` matched neither the bar nor the manifest. `.wide` was
+  applied 36 times and inert at 29 of them, because its only width rule was
+  `.settings .wide` and nothing has ever carried `class="settings"`.
+- **Bootstrap was 8.4 MB of nothing.** Zero of its classes were used; only the
+  reboot was doing anything, invisibly. Removing it and removing the 115-line
+  template block at the top of app.css are the same job, since the second existed
+  to fight the first. One real collision had to be handled rather than
+  discovered: `.badge` is both ours and Bootstrap's, and `.badge.frames` was
+  being stretched between an inherited `top: -1px` and its own `bottom: 20px`.
+- **The pills and the cards had disagreed for a while**, under a comment saying
+  they matched. The tell is that `--accent` and `--cta` are the same hex in
+  light and only diverge in dark — the drift was invisible in the scheme most
+  likely to be reviewed in. The same trap had already caught the newest drop
+  indicators, which reached for `--cta` where the older five used `--accent`.
+- **Keyboard focus existed nowhere.** The reasoning for removing it was sound but
+  too broad: `:focus-visible` really is "would keystrokes go here", so a clicked
+  field matches it — but a clicked button does not, which is the case it was
+  designed for. Buttons had given up their ring to a problem they never had, and
+  they are most of the app's tab stops. Buttons use `:focus-visible`; fields gate
+  on a `.kbd` class set at the first Tab and cleared on any pointerdown.
+- **A computed-style probe over 87 control families in both schemes** was the
+  safety net for all of it — run before and after each change, so every commit
+  could state exactly what moved and what did not. Removing a CSS framework from
+  under a live app is not a thing to do on screenshots.

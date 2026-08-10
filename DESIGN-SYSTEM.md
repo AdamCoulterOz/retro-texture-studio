@@ -17,6 +17,36 @@ symptoms. Where that happens it is called out.
 
 ---
 
+## Status
+
+Most of this has now landed. Each change was verified against a computed-style probe covering 87
+control families in both schemes, run before and after, so every commit could state exactly what
+moved — and the design sheet renders through the real stylesheet, so it tracks the result.
+
+| | Change | State |
+|---|---|---|
+| 1 | Defects — locale bug, menu containment, missing rules, theme-color, `.wide` | **done** |
+| 2 | Own the reset; delete Bootstrap | **done** |
+| 3 | One drop-indicator rule | **done** |
+| 4 | One status palette | **done** |
+| 5 | Token gaps — stacking + elevation | **done** |
+| 5 | Token gaps — radius + spacing | *open* |
+| 6 | Keyboard focus | **done** |
+| 7 | Colour roles onto the fixed points | **done** |
+| 8 | Layer the ink tokens | **done** |
+| 9 | `.cta2-btn` as a palette swap | **done** |
+| 10 | Dead `border-color`; block chips | **done** |
+| 11 | Reorganise the file | *open* |
+| — | Control text at 16px | *question, see Open questions* |
+
+**Why the two open items are open.** Radius and spacing are mechanical but touch ~100 call sites
+and shift some corners by 1–3px, so they want their own pass with the sheet open alongside. The
+file reorganisation is the highest-churn change of the set and the one where equal-specificity
+source order can silently change which rule wins — a probe over 87 families is good evidence but
+not proof across 1400 lines, so it deserves to land alone rather than buried under everything else.
+
+---
+
 ## Fixed points
 
 Values chosen deliberately, not accreted. Consolidation should preserve these exactly — tokenise

@@ -423,11 +423,38 @@ files for a few minutes after that.
 - Icon `<svg>`s inside flex buttons need `flex: none`; icon-only buttons need
   `padding: 0` or the glyph gets crushed.
 - Standard control height across the app is **28px**; dismiss buttons are square.
+- **Focus: `:focus-visible` for buttons, a `.kbd` class for fields.** No ring ever
+  appears from a mouse click, which is what the old blanket `outline: none` was
+  protecting — but it also left keyboard use with no visible position anywhere.
+  `:focus-visible` is "would keystrokes go here", so a clicked *field* matches it
+  immediately; a clicked *button* does not, which is the case it was designed for.
+  So buttons and `[tabindex]` targets use it directly, and fields gate on
+  `:root.kbd`, set by `interop.js` at the first Tab and cleared on any
+  `pointerdown`. Do not put a ring back on plain `:focus`.
+- **Drop feedback is one token and one geometry**: `inset` shadows in `--accent`,
+  rows on the top edge and strip cells on the leading edge. Inset because it
+  cannot reflow the target as the cursor crosses it; `--accent` because this is
+  selection feedback, not a call to action. `--cta` is identical in light and only
+  parts company in dark, which is how a split survived being written.
 - **The design system lives in `:root`.** Surfaces (`--bg`/`--panel`, `--panel2`,
   `--edge`), ink (`--ink`, `--ink-body`), controls (`--btn-rest/-hover/-active/
-  -fg/-fg-strong/-outline`), fields (`--field`), and the three semantic colours
-  (`--cta`, `--danger-*`, `--warn-*`). Every value has a light and a dark entry;
+  -fg/-fg-strong/-outline`), fields (`--field`), the semantic colours (`--cta`,
+  `--danger-*`, `--warn-*`), status (`--st-*`), regions (`--block-*`), stacking
+  (`--z-*`) and elevation (`--e-*`). Every value has a light and a dark entry;
   nothing hardcodes a hex outside that block.
+- **Ink is written twice and aliased everywhere else.** `--ink` and `--ink-body`
+  are the only place those two hexes appear; `--label-setting-ink`,
+  `--label-field-ink` and `--st-cancelled` alias them. There used to be three
+  spellings per role — `--text`/`--dim` as well — which is twelve literals for
+  four values, each pair kept in step by hand. `--text` and `--dim` are retired;
+  do not reintroduce them. An alias is still re-pointable the day a role should
+  diverge, it just cannot drift there by accident.
+- **Two tokens are mirrors, not sources.** `--chevron-ink` and `--titlebar-fill`
+  name values that are baked as literals somewhere CSS cannot reach — inside
+  `select`'s two chevron data-URIs (a `url()` SVG is a separate resource and
+  cannot read a variable) and in `index.html`'s two `theme-color` metas (the
+  browser paints the overlay strips before any CSS exists). Change the token and
+  its twin together.
 - `--cta` is **not** `--accent`. A link needs a light blue to read as text on dark;
   a filled button needs a deep one to carry white. `--accent` at `#4f9dde` gives
   white text 2.9:1, `--cta` gives 4.7:1.
@@ -448,10 +475,13 @@ files for a few minutes after that.
 - **A border follows `corner-shape`; a box-shadow's spread does not.** Rings drawn
   with `box-shadow: 0 0 0 Npx` render as rounded rects around squircle fills. Use a
   transparent border at rest and colour it for the active state.
-- Job status has one palette, shared by `.job` cards and `.main-tab` tabs via
-  `--job-ink`, with the fill derived as `color-mix(--job-ink 16%, --panel)`. The
-  Jobs pills use the same hues at darker shades, because a pill is a fill under
-  white text rather than text on a tint.
+- Job status has one palette — the `--st-*` list — read by `.job` cards,
+  `.main-tab` tabs (both via `--job-ink`) and the `.pill-*` counts alike, with the
+  card fill derived as `color-mix(--job-ink 16%, --panel)`. The cards and the pills
+  were two independent lists before, under a comment claiming they matched, and
+  three of five had drifted. Where they disagreed the value with the better
+  contrast under white won, because a pill is a fill behind white numerals and card
+  ink is not — except for done, where the card's `--ok` was the better of the two.
 - `input[type="checkbox"]` is a **switch**, drawn on the input itself
   (`appearance: none`, `::after` as the thumb). The shared `input` rule's
   `min-height: 28px` has to be undone with `min-height: 0`.
@@ -463,14 +493,29 @@ files for a few minutes after that.
   and no stretched art. Never re-solve seams with image bleed/stretch.
 - `.badge` is `position: absolute` — it exists to overlay grid tiles. A new badge
   used as inline text must say `position: static`, or it renders on top of its
-  neighbour instead of beside it.
+  neighbour instead of beside it. It also spells out `display`, `font-weight`,
+  `text-align` and `white-space`, which used to arrive from Bootstrap's `.badge`
+  by name collision.
+- **There is no CSS framework.** Bootstrap was linked but unused — zero of the 271
+  class tokens in the .razor files were its — and only its reboot was doing
+  anything. The app owns its reset now, at the top of `app.css`. `box-sizing:
+  border-box` is the load-bearing line: several rules note that they set it
+  "explicit rather than assumed", and they were only redundant because the reboot
+  set it globally.
 - `.drawer-body label` is a full-width stacked field, so a `.file-button` label
   in a drawer stretches into a bar unless it opts out
   (`.drawer-body label.file-button` restores `inline-flex` + row).
-- Bottom-right surfaces share one corner and are layered: drawer 40/41, backdrop
-  59, menus and the jobs popup 60, lightbox 60/61, **job toasts 65**. The toasts
-  sit above the jobs popup on purpose, which is why the popup hides them rather
-  than fighting the z-index.
+- **The stacking order is a token ladder**, `--z-drawer-back` (40) through
+  `--z-gate` (91), and it is the only place layering is decided. Menus and the
+  jobs popup share `--z-menu`; the lightbox sits above them, which used to be
+  undefined because both were literal 60 and DOM order broke the tie. Toasts sit
+  above the jobs popup on purpose, which is why the popup hides them rather than
+  fighting the z-index. Values below 40 stay plain numbers — that is local
+  stacking inside one pane, not an app layer.
+- **Elevation is four steps** (`--e-1`..`--e-4`, plus `--e-drawer` for the one
+  shadow thrown sideways) with alpha rising as the layer does. It did not before:
+  nine unrelated recipes had the loading card above the lightbox in the stack but
+  casting a lighter shadow.
 
 ### Prompting
 

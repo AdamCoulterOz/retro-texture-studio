@@ -544,6 +544,19 @@ spelled-out commands, which differ per platform and go stale here.
 
 ## UI composition
 
+- **Styling is one file, `wwwroot/css/app.css`, and it owns its own reset.** No CSS
+  framework: Bootstrap was linked but every one of the 271 class tokens used across
+  the .razor files was the app's own, so only its reboot was in play and the top of
+  app.css was largely written to fight it. Both were removed together. The layers,
+  top to bottom, are the reset, the `:root` token block, then the control
+  primitives, compounds, surfaces and shell.
+- **Everything visual resolves through a token.** Colour, ink, status, region
+  identity, stacking and elevation each have one list in `:root`, restated per
+  scheme only where the value genuinely differs. Two tokens are mirrors rather
+  than sources — the select chevron's fill and the title-bar colour are baked into
+  a data-URI and into `index.html`'s `theme-color` metas respectively, neither of
+  which can read a variable.
+
 - **Shell** (`Home.razor`) — topbar (update pill, Preview toggle, Settings cog),
   up to three collapsible columns left of the main pane, statusbar
   (game chip, workspace split button, busy ring, Jobs button with status pills),
