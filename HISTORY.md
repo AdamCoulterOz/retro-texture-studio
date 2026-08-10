@@ -679,3 +679,21 @@ Three changes that each pick one job for one mark.
   than one frame at import, and the button only appears above one frame — so it
   is on by default almost everywhere it is visible, and its unfilled state is
   the rarer one.
+- **Toggled-on grew its own ink, `--btn-fg-on`, and the Fluent icons grew a
+  second face.** The toggled state had been sharing `--btn-fg-strong` with
+  hover; those mean different things ("you are pointing at this" versus "this is
+  on") and one value could not say both once one of them wanted a hue. It is an
+  alias of `--update-fill-hover` rather than a copy of the hex, so the two cannot
+  drift. Only the plain family takes it — Generate, Secondary, destructive and
+  Update each re-point `--btn-fg-on` alongside the rest of their triad, which is
+  the same palette-swap mechanism the base rule already documents.
+  The icon swap is CSS, not a component parameter: both faces ship in the markup
+  and `.ic-regular`/`.ic-filled` are chosen by `:hover, .active`. `:hover` has no
+  component state to bind to, so a parameter would have meant a mouseover
+  round-trip through the renderer for something the stylesheet already knows.
+  Colour is untouched by the swap — both faces are `currentColor`.
+  **Open:** `--update-fill-hover` is one value across both schemes. As a
+  background under near-black ink on the Update pill that is fine; as a
+  foreground on light `--btn-active` it measures 1.67:1. Dark is 5.86:1. The
+  scheme split has to happen on that token or on `--btn-fg-on`, and the value is
+  not mine to pick.

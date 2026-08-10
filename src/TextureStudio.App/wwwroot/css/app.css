@@ -132,6 +132,17 @@ pre { display: block; margin: 0 0 1rem; overflow: auto; }
        separate one for controls that keep a visible border at rest (select, .seg, .ws-split). */
     --btn-fg: #878787; --btn-fg-strong: #0d0d0d;
     --btn-hover: #e6e6e6; --btn-active: #f3f3f3; --btn-outline: #ececec;
+    /* Toggled-on ink for the plain button family only. Split from --btn-fg-strong because that
+       one is also the HOVER ink, and hover is "you are pointing at this" where toggled is "this
+       is on" — one value could not say both once one of them wanted a hue. Each coloured family
+       re-points it the same way it re-points the rest of the triad, so only the plain family is
+       yellow and Generate, Secondary, destructive and Update are untouched.
+
+       An alias, not a literal: it is the Update pill's hover yellow, so the two cannot drift and
+       a future dark value for that token reaches here on its own. Note --update-fill-hover is
+       currently ONE value across both schemes — this inherits that, and the scheme split has to
+       happen there rather than here if it is ever wanted. */
+    --btn-fg-on: var(--update-fill-hover);
     /* Type scale. Helvetica Neue with the system stack behind it — Segoe/system-ui carry
        Windows and Linux, where Neue does not ship. "Medium" is weight 500; Neue exposes it as
        a real cut, and the fallbacks synthesise it rather than jumping to bold. */
@@ -407,8 +418,10 @@ button:hover, .file-button:hover, .icon-btn:hover, .close-btn:hover, .cta-btn:ho
 .cta2-btn:hover, .danger-btn:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 button:disabled, .cta-btn:disabled, .cta2-btn:disabled, .danger-btn:disabled { opacity: 0.45; cursor: default; }
 button.active, .file-button.active, .icon-btn.active, .close-btn.active {
-    background: var(--btn-active); color: var(--btn-fg-strong); }
-button.active:hover, .file-button.active:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
+    background: var(--btn-active); color: var(--btn-fg-on); }
+/* Still --btn-fg-on, not the hover ink: pointing at a button that is on does not turn it off,
+   so the mark that says "on" has no reason to leave while the cursor is over it. */
+button.active:hover, .file-button.active:hover { background: var(--btn-hover); color: var(--btn-fg-on); }
 /* ---- Focus ----
    The browser's default ring is an OS-accent outline (gold on this Mac) that clashes with the
    palette, so it is suppressed on :focus for everything and replaced per control kind below.
@@ -707,7 +720,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .sheet-actions { display: flex; gap: 6px; }
 .cta-actions { display: flex; gap: 6px; margin-left: auto; align-items: center; }
 /* Accent palette swap of the base button rule — see it for the state model. */
-.cta-btn { --btn-rest: var(--cta); --btn-fg: #fff; --btn-fg-strong: #fff;
+.cta-btn { --btn-rest: var(--cta); --btn-fg: #fff; --btn-fg-strong: #fff; --btn-fg-on: #fff;
     --btn-hover: color-mix(in srgb, var(--cta) 85%, #000);
     --btn-active: color-mix(in srgb, var(--cta) 85%, #000); }
 .cta-btn:disabled, .cta-btn.disabled { opacity: 0.45; pointer-events: none; cursor: default; }
@@ -718,6 +731,31 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    Marked with an explicit class, NOT a :has() selector: `button:has(> svg):not(:has(> :not(svg)))`
    looks like it means "contains only an icon", but text nodes are not elements, so a button
    holding an icon AND a text label still matches it — that squashed Settings to 28px wide. */
+/* ---- Fluent icons: two faces, one shape ----
+   Fluent ships every icon as a regular/filled pair drawn on the same grid — same ring, same
+   weight, same optical size — so swapping between them changes the icon's WEIGHT without moving
+   or resizing anything. A button wears the regular face at rest and the filled one whenever it
+   is being pointed at or is held on.
+
+   Both paths ship in the markup and CSS chooses, rather than the component taking a parameter.
+   :hover has no Blazor state behind it to bind to, so a parameter would mean a mouseover
+   round-trip through the renderer for something the stylesheet already knows — and it keeps the
+   hover face and the toggled face decided in one place, where they cannot disagree.
+
+   Colour is deliberately NOT touched here: the two faces are both currentColor, so a button
+   keeps whatever ink its family and state already gave it. This is a weight change only.
+
+   An icon with no filled path simply has no .ic-filled, and these rules find nothing to swap —
+   so an icon can gain its second face later without anything here changing. */
+.ic-filled { display: none; }
+:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn,
+    .seg-btn, .alias-toggle):is(:hover, .active) .ic-regular { display: none; }
+:is(button, .file-button, .icon-btn, .close-btn, .cta-btn, .cta2-btn, .danger-btn,
+    .seg-btn, .alias-toggle):is(:hover, .active) .ic-filled { display: inline; }
+/* A disabled button is not being pointed at in any sense that matters — it cannot respond — so
+   it keeps the resting face even under the cursor. */
+:is(button, .cta-btn, .cta2-btn, .danger-btn):disabled:hover .ic-regular { display: inline; }
+:is(button, .cta-btn, .cta2-btn, .danger-btn):disabled:hover .ic-filled { display: none; }
 .icon-btn { width: 28px; height: var(--ctl-h); padding: 0; }
 .icon-btn:disabled, .icon-btn.disabled { opacity: 0.45; cursor: default; pointer-events: none; }
 .icon-btn svg { display: block; }
@@ -962,12 +1000,14 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    so a matching 14px there read as a visible gap mid-pill. 6px + the halo's 4px lands at the
    10px the two sides actually look even at. */
 .update-btn { --btn-rest: none; --btn-fg: var(--update-ink); --btn-fg-strong: var(--update-ink);
+    --btn-fg-on: var(--update-ink);
     --btn-hover: none; height: 100%; padding: 0 6px 0 14px; }
 .update-offer:has(.update-btn:hover) { background: var(--update-fill-hover); }
 /* The dismiss × sits inside the same yellow pill, not beside it, so its halo is the darker
    yellow rather than the neutral grey nested-close uses elsewhere — grey would read as a hole
    punched in the yellow rather than part of it. */
 .update-dismiss { --btn-rest: none; --btn-fg: var(--update-ink-dim); --btn-fg-strong: var(--update-ink);
+    --btn-fg-on: var(--update-ink);
     --btn-hover: none; height: 100%; }
 .update-dismiss.nested-close:hover::before { background: var(--update-fill-hover); }
 @media (prefers-reduced-motion: no-preference) {
@@ -1473,6 +1513,7 @@ which is why the split went unnoticed. */
    came out in the global grey with --btn-fg-strong ink, identical to a plain toggled button
    except for a leftover accent border. The border is the only thing this variant actually adds. */
 .cta2-btn { --btn-rest: none; --btn-fg: var(--accent); --btn-fg-strong: var(--accent);
+    --btn-fg-on: var(--accent);
     --btn-hover: color-mix(in srgb, var(--accent) 12%, transparent);
     --btn-active: color-mix(in srgb, var(--accent) 20%, transparent);
     border: 1px solid var(--accent); }
@@ -1481,7 +1522,7 @@ which is why the split went unnoticed. */
    text colour. Rest and hover are given per scheme; toggled continues the same direction from
    hover, since a destructive control is rarely a toggle and never needed its own value. */
 .danger-btn { --btn-rest: var(--danger-fill); --btn-fg: var(--danger-ink);
-    --btn-fg-strong: var(--danger-ink);
+    --btn-fg-strong: var(--danger-ink); --btn-fg-on: var(--danger-ink);
     --btn-hover: var(--danger-hover);
     --btn-active: color-mix(in srgb, var(--danger-hover) 88%, var(--danger-ink));
     padding: 0 8px; }
