@@ -304,21 +304,31 @@ button.active, .file-button.active, .icon-btn.active, .close-btn.active {
     background: var(--btn-active); color: var(--btn-fg-strong); }
 button.active:hover, .file-button.active:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 /* ---- Focus ----
-   No control draws a ring. The browser's default is an OS-accent outline (gold on this Mac)
-   that clashes with the palette, and every attempt to keep a "keyboard only" version of it
-   failed the same way: :focus-visible is not mouse-versus-keyboard, it is "would keystrokes
-   go here". A clicked select qualifies the moment it opens; a clicked text field qualifies
-   immediately. So every rule scoped to :focus-visible still fired on plain mouse use — first
-   as an outline, then, after that was removed, as a border-colour swap doing the same job.
+   The browser's default ring is an OS-accent outline (gold on this Mac) that clashes with the
+   palette, so it is suppressed on :focus for everything and replaced per control kind below.
+   Nothing here should reintroduce a ring, a border-colour change or a box-shadow on plain
+   :focus — a mouse click must never paint one.
 
-   Fields carry their own affordances instead: a text field shows a caret, a select opens its
-   list, and both fill on hover. Nothing here should reintroduce an outline, a border-colour
-   change or a box-shadow on :focus or :focus-visible for these controls. */
-button:focus, select:focus, input:focus, textarea:focus, [tabindex]:focus,
-button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible,
-[tabindex]:focus-visible { outline: none; }
-select:focus, select:focus-visible { border-color: var(--btn-outline); box-shadow: none; }
-input:focus, input:focus-visible, textarea:focus, textarea:focus-visible { box-shadow: none; }
+   The old rule suppressed :focus-visible too, on the grounds that it "is not mouse-versus-
+   keyboard, it is would-keystrokes-go-here": a clicked select qualifies the moment it opens, a
+   clicked text field qualifies immediately. That is true, and it is why fields are handled
+   separately below — but it does not hold for BUTTONS, which are the case :focus-visible was
+   designed for and which never match it from a mouse click. Buttons were giving up their ring
+   to a problem they did not have, and since they are most of the app's tab stops, keyboard use
+   had no visible position anywhere.
+
+   So: buttons and roving-tabindex targets use :focus-visible, which is correct for them.
+   Fields, where it genuinely cannot tell the two apart, gate on a real keyboard signal instead
+   — interop.js sets .kbd on <html> at the first Tab press and clears it on any pointerdown. */
+button:focus, select:focus, input:focus, textarea:focus, [tabindex]:focus { outline: none; }
+select:focus { border-color: var(--btn-outline); box-shadow: none; }
+input:focus, textarea:focus { box-shadow: none; }
+button:focus-visible, .file-button:focus-visible, .icon-btn:focus-visible,
+.close-btn:focus-visible, .cta-btn:focus-visible, .cta2-btn:focus-visible,
+.danger-btn:focus-visible, .seg-btn:focus-visible, [tabindex]:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
+:root.kbd input:focus, :root.kbd textarea:focus, :root.kbd select:focus {
+    outline: 2px solid var(--accent); outline-offset: 2px; }
 .file-button input[type=file] { display: none; }
 /* Borderless: the fill alone marks the field. Squircle to match every other control, and a
    28px min-height so a single-line input lines up with the buttons beside it — textarea keeps

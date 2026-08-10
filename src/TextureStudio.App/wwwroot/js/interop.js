@@ -682,3 +682,21 @@ window.studioInterop.autoSizePrompt = function (el, force) {
     console.info("[live-css] stylesheet changed, swapped without reloading");
   }, 1000);
 })();
+
+/* Keyboard-focus signal for the field rules in app.css.
+
+   :focus-visible is the right test for buttons — a mouse click never matches it — but for text
+   fields and selects it matches on a plain click too, because keystrokes really would go there.
+   That is what made a blanket :focus-visible ring fire on ordinary mouse use, and why the ring
+   was removed from everything rather than just from fields.
+
+   Tab is the signal that actually distinguishes the two, so it is the one used: the class goes
+   on at the first Tab press and comes off at the next pointerdown. Capture phase, so a handler
+   that stops propagation cannot suppress it. */
+(() => {
+  const root = document.documentElement;
+  addEventListener("keydown", e => {
+    if (e.key === "Tab") root.classList.add("kbd");
+  }, { capture: true });
+  addEventListener("pointerdown", () => root.classList.remove("kbd"), { capture: true });
+})();
