@@ -12,6 +12,63 @@ Ordered by value, not by effort.
 
 ---
 
+## 0 · Fix first — these are defects, not inconsistency
+
+A second pass over the Razor and JS layers turned up eight items that are broken rather than
+merely uneven. They don't belong in a design-system cleanup and shouldn't wait for one. Each was
+re-verified against the source.
+
+**`RegionStyle` breaks under comma-decimal locales.** `GroupPane.razor:1245` builds the revision
+overlay geometry with a plain interpolated string. Its two siblings in the same file —
+`PlacementStyle:606` and `Pct:885` — both wrap in `FormattableString.Invariant`; this one doesn't.
+Blazor WASM takes `CurrentCulture` from the browser, so under de-DE/fr-FR/es-ES it emits
+`left:12,345%`, which the browser drops. Every revision region overlay silently disappears.
+→ Wrap in `FormattableString.Invariant`, and add a shared `CssPct(double)` so a fourth emitter
+can't drift.
+
+**Two menus can't be dismissed by clicking away.** `.group-pane` is `container-type: inline-size`
+(`app.css:1295`). Inline-size containment makes that element the containing block for
+`position: fixed` descendants — and both of GroupPane's `.menu-backdrop` divs live inside it. So
+`inset: 0` resolves against the pane, not the viewport, and is clipped by `.pane`'s `overflow-y`.
+→ Hoist the menus to shell level, or move `container-type` onto an inner wrapper.
+
+**`.set-column` has no CSS rule.** `Home.razor:662` renders it with an inline width, but nothing
+defines it. Its sibling `.props-column` gets `flex: none` (`app.css:571`); `.side-section` doesn't,
+so it inherits `flex-shrink: 1`. The set column is the only one of the three whose width is a
+suggestion rather than a floor. → Add the rule, or fold both into one `.side-column`.
+
+**SetPane's drop indicator is invisible.** `SetPane.razor:22` and `:100` apply `drop-indicator` to
+`.set-frame-row`. `app.css` defines that state for `.frame-row`, `.style-ref-row` and
+`.frame-drop-tail` — not for `.set-frame-row`. The state is computed and tracked correctly and
+then paints nothing. → One selector, or collapse all four onto a shared rule.
+
+**The light-mode title bar mismatches its `theme-color`.** `index.html:37` declares `#e9ebef`;
+the WCO topbar paints `--panel2` = `#fbfbfb`. The comment above the meta states these must match,
+and the dark pair does (`#262a31` both sides) — only light is broken, so an installed app in light
+mode shows grey blocks at both ends of a near-white bar. The manifest is a third value again
+(`#16181c`), which governs the pre-CSS paint. → One literal per scheme, mirrored in both files.
+
+**The select chevron is an undocumented third grey.** The comment at `app.css:292` says the fill is
+"the `--dim` hex baked in twice". It isn't: light bakes `#878787` (that's `--btn-fg`, not `--dim`
+`#616161`) and dark bakes `#9d9d9d`, which matches no token at all. → Bake `--btn-fg` `#878787`
+into both; it's scheme-independent, so the dark `background-image` override can then be deleted
+outright.
+
+**`.wide` is 80% inert.** 36 uses across the Razor files. The only rule giving it a width is
+`.settings .wide` — and no element anywhere carries `class="settings"`. Seven uses match
+`.drawer-body > .wide:has(> .ref-heading)` and do something; the other 29 do nothing.
+→ Rename the seven to a semantic class, delete the rest with the orphaned `.settings` rules.
+
+**Accessibility beyond the focus ring (§4).** The audit found the missing focus indicator is the
+visible symptom of a broader pattern: job cards, tabs, grid cells and splitters are clickable
+`<div>`s with no `role`, `tabindex` or key handler; file-picker controls are keyboard-unreachable;
+the toggle switch has no focus or hover state; `select`, `input` and `textarea` have no disabled
+styling; the lightbox has no focus trap or focus restore, and its arrow-key handler hijacks typing
+in its own side-panel fields; `BrowserGate` sets `aria-modal` but never takes focus or blocks the
+background. → Its own workstream, sequenced after §4.
+
+---
+
 ## 1 · Close the token gaps
 
 Four scales exist in the app as repeated literals. Promote them to tokens. This is the change the

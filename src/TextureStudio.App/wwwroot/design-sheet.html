@@ -410,6 +410,50 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     </table>
   </section>
 
+  <!-- ============================ 12. DEFECTS ============================ -->
+  <section class="ds-sec">
+    <h2>12 · Defects — broken, not just uneven</h2>
+    <p class="ds-note">Found in the Razor and JS layers, which a stylesheet audit doesn't reach.
+    These are bugs; they shouldn't wait for a design-system cleanup. Each re-verified against source.</p>
+    <table class="ds-tbl">
+      <thead><tr><th>Where</th><th>Defect</th></tr></thead>
+      <tbody>
+        <tr><td>GroupPane.razor:1245</td><td><b>Revision overlays break under comma-decimal locales.</b>
+          <code>RegionStyle</code> interpolates without <code>FormattableString.Invariant</code>, while
+          its siblings <code>PlacementStyle</code>:606 and <code>Pct</code>:885 both use it. Blazor WASM
+          takes culture from the browser, so de-DE/fr-FR emit <code>left:12,345%</code> — dropped by the
+          browser, overlay invisible.</td></tr>
+        <tr><td>app.css:1295 + GroupPane.razor:71, 164</td><td><b>Two menus can't be dismissed by clicking
+          away.</b> <code>.group-pane</code> is <code>container-type: inline-size</code>, which makes it
+          the containing block for <code>position: fixed</code> descendants — and both
+          <code>.menu-backdrop</code> divs are inside it. <code>inset: 0</code> resolves against the
+          pane, then gets clipped by <code>.pane</code>'s overflow.</td></tr>
+        <tr><td>Home.razor:662</td><td><b><code>.set-column</code> has no CSS rule at all.</b> Sibling
+          <code>.props-column</code> gets <code>flex: none</code>; this one inherits
+          <code>flex-shrink: 1</code>, so its inline width is a suggestion, not a floor.</td></tr>
+        <tr><td>SetPane.razor:22, 100</td><td><b>Drop indicator is invisible.</b>
+          <code>.set-frame-row.drop-indicator</code> is never defined — only <code>.frame-row</code>,
+          <code>.style-ref-row</code> and <code>.frame-drop-tail</code> are. State computed, nothing painted.</td></tr>
+        <tr><td>index.html:37</td><td><b>Light title bar mismatches its theme-color.</b> Meta says
+          <code>#e9ebef</code>, the WCO topbar paints <code>--panel2 #fbfbfb</code>, the manifest says
+          <code>#16181c</code>. Three values. The dark pair matches correctly — only light is broken,
+          giving grey blocks at both ends of the bar in an installed app.</td></tr>
+        <tr><td>app.css:292, 304, 311</td><td><b>The select chevron is an undocumented third grey.</b>
+          The comment says it's "<code>--dim</code> baked in twice". Light bakes <code>#878787</code>
+          (that's <code>--btn-fg</code>); dark bakes <code>#9d9d9d</code>, which matches no token.</td></tr>
+        <tr><td>36 sites across .razor</td><td><b><code>.wide</code> is 80% inert.</b> Its only width rule
+          is <code>.settings .wide</code>, and no element anywhere carries <code>class="settings"</code>.
+          7 of 36 uses match a real rule; 29 do nothing.</td></tr>
+        <tr><td>throughout</td><td><b>Keyboard access beyond §6.</b> Job cards, tabs, grid cells and
+          splitters are clickable <code>&lt;div&gt;</code>s with no role, tabindex or key handler;
+          file pickers are keyboard-unreachable; the toggle has no focus or hover state; select/input/
+          textarea have no disabled styling; the lightbox has no focus trap or restore and its arrow keys
+          hijack typing in its own fields; BrowserGate claims <code>aria-modal</code> but never takes
+          focus or blocks the background.</td></tr>
+      </tbody>
+    </table>
+  </section>
+
 </div>
 </body>
 </html>
