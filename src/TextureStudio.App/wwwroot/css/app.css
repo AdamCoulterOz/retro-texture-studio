@@ -135,6 +135,17 @@ code {
        a real cut, and the fallbacks synthesise it rather than jumping to bold. */
     --font: "Helvetica Neue", -apple-system, "Segoe UI", system-ui, sans-serif;
     --h1-size: 26px; --h2-size: 16px; --h3-size: 15px; --body-size: 14px;
+    /* Labels name two different things, so they are two roles rather than two weights of
+       one. A setting label is the subject of its row — it is what the row is about and the
+       control answers it, so it keeps the heading scale and the heading ink. A field label
+       only names the box beneath it, where the value is the thing being read: it sits on its
+       own size below the body scale, regular, in body ink, so the eye lands on the value
+       first and the label is there when looked for. Deliberately not --h3-size — a field
+       label is not a heading, and tying it to that scale moved it whenever headings moved. */
+    --label-field: 400 13px/1.35 var(--font);
+    --label-field-ink: #616161;
+    --label-setting: 500 var(--h3-size)/1.35 var(--font);
+    --label-setting-ink: #0d0d0d;
     --ink: #0d0d0d; --ink-body: #616161;
     --warn-bg: #fdf8f4; --warn-edge: #f2e7dd; --warn-icon: #d9600b;
     --danger-fill: #fceae9; --danger-hover: #f5d9d7; --danger-ink: #e12c22;
@@ -146,6 +157,7 @@ code {
         --text: #ffffff; --dim: #b2b2b2; --accent: #4f9dde; --ok: #59c96d;
         --overlay: #000000aa; --overlay-text: #ffffff;
         --ink: #ffffff; --ink-body: #b2b2b2;
+        --label-field-ink: #b2b2b2; --label-setting-ink: #ffffff;
         /* Rest stays #878787: it is the one value that reads as muted against both grounds.
            Hover and toggled lift off the section background rather than dropping onto it. */
         --btn-fg: #878787; --btn-fg-strong: #ffffff;
@@ -311,6 +323,14 @@ select:hover { background-color: var(--btn-hover); }
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' width='16' height='16'%3E%3Cpath fill='%239D9D9D' d='M15.8537 7.64582C16.0493 7.84073 16.0499 8.15731 15.855 8.35292L10.39 13.8374C10.1751 14.0531 9.82574 14.0531 9.6108 13.8374L4.14582 8.35292C3.9509 8.15731 3.95147 7.84073 4.14708 7.64582C4.34269 7.4509 4.65927 7.45147 4.85418 7.64708L10.0004 12.8117L15.1466 7.64708C15.3415 7.45147 15.6581 7.4509 15.8537 7.64582Z'/%3E%3C/svg%3E"); }
 }
 label { display: inline-flex; gap: 6px; align-items: center; }
+/* Every label in the app takes its type from one of these two lists and nowhere else. The
+   declaration used to be copied to each site, and the site that got missed rendered bold
+   against the rest — the failure mode is silent, so the list is the fix, not the token. */
+.item-props label,
+.field-row .row-label,
+.item-description .field-head .row-label { font: var(--label-field); color: var(--label-field-ink); }
+.setting-row .row-label,
+.drawer-body label { font: var(--label-setting); color: var(--label-setting-ink); }
 .settings { display: flex; gap: 12px; padding: 8px 10px; background: var(--panel); border-bottom: 1px solid var(--edge); flex-wrap: wrap; align-items: flex-start; }
 .settings .wide { flex: 1 1 100%; }
 .settings textarea { width: 100%; }
@@ -869,8 +889,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Field labels take the Heading3 role, the same as the settings drawers. Without this they
    fell through to Body and read as descriptions — which is why Animation, added later with
    the role applied, looked like a different kind of label to Name and Category. */
-.item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px;
-    font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
+.item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
 .frame-list { display: flex; flex-direction: column; gap: 4px; }
 .frame-row { display: flex; gap: 6px; align-items: flex-start; }
@@ -938,7 +957,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .setting-row { display: grid; grid-template-columns: minmax(0, 1fr) auto;
     align-items: center; gap: 9px; }
 .setting-row .row-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.setting-row .row-label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
 .setting-row .row-controls { display: inline-flex; align-items: center; gap: 8px;
     justify-content: flex-end; flex: none; }
 /* The route that actually loaded the data shows the file in place of its button. */
@@ -1021,7 +1039,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Label left, control right — the same row shape the settings drawers use. */
 .field-row { display: flex; align-items: center; justify-content: space-between; gap: 9px;
     min-height: 28px; }
-.field-row .row-label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
 
 /* ---- Set detail column ---- */
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
@@ -1032,7 +1049,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Headings breathe against the card above them, and the drawer's own gap handles the rest. */
 .drawer-body > .wide:has(> .ref-heading) { margin-top: 34px; }
 .drawer-body > .wide:has(> .ref-heading):first-child { margin-top: 0; }
-.drawer-body label { font: 500 var(--h3-size)/1.35 var(--font); color: var(--ink); }
 .drawer-body .hint, .hint { font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); }
 .drawer-body { padding: 0 28px 40px; display: flex;
     flex-direction: column; gap: 16px; }
@@ -1128,8 +1144,6 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 .item-description textarea { width: 100%; }
 .item-description .field-head { display: flex; align-items: center; justify-content: space-between;
     gap: 9px; min-height: 28px; }
-.item-description .field-head .row-label { font: 500 var(--h3-size)/1.35 var(--font);
-    color: var(--ink); }
 /* Collapsed fields sit under Animation, side by side when the column is wide enough and
    wrapping to their own lines when it is not — they are short affordances, so a row of them
    costs nothing horizontally and a stack costs a line each. */
