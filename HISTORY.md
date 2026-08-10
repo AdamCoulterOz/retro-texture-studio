@@ -723,3 +723,10 @@ Three changes that each pick one job for one mark.
   decision; it predated the base rule. It is a plain `.icon-btn` now, its
   `.alias-toggle.active { color: var(--accent) }` is gone because the base rule
   says that already, and the class no longer exists.
+- **The icon set got a named map, and half of it could be wired.** Ten of the
+  twenty-two functions now have a complete regular/filled pair behind a
+  component: add, arrow-import, the four chevrons, copy, info, play-circle-hint
+  and settings. The other twelve have a filled face and no regular, and one —
+  dismiss — has the reverse: the app draws it on the 12 grid and only a 16 filled
+  exists, which is a different glyph weight rather than the same icon, so it
+  cannot be paired by scaling. The gap is a list of files, not a design question.
