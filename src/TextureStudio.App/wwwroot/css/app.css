@@ -503,6 +503,9 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .field-row .row-label,
 .item-description .field-head .row-label { font: var(--label-field); color: var(--label-field-ink); }
 .setting-row .row-label,
+/* Reference images labels the rows under it exactly as Description labels the field under it —
+   same card, same job, so it joins the list rather than keeping <strong>'s browser bold. */
+.ref-header strong,
 .drawer-body label { font: var(--label-setting); color: var(--label-setting-ink); }
 .pane { overflow-y: auto; padding: 10px; border-right: 1px solid var(--edge); min-height: 0; }
 .pane-header { display: flex; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; align-items: center; }
@@ -907,12 +910,18 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .placement-stage:focus { outline: none; }
 
 /* ---- Per-frame versions + character reference ---- */
-.ref-header { display: flex; gap: 4px; align-items: center; margin-bottom: 12px; }
-.ref-header strong { flex: 1; }
-.ref-header button, .ref-header .file-button {
-    padding: 0 6px; font-size: 11px; line-height: 1.4; height: 20px;
-    display: inline-flex; align-items: center; justify-content: center; }
-.ref-add { width: 20px; padding: 0; line-height: 1; }
+/* Both controls here used to be shrunk to 20px and 11px by rules that existed only for this
+   one header — a second, smaller size of button that nothing else in the app draws. They are
+   an add and a mode toggle, the same two jobs the panel headers do at full size, so they are
+   the standard button and the standard 28px icon button now and the overrides are gone. */
+.ref-header { display: flex; gap: var(--ctl-gap); align-items: center;
+    margin-bottom: var(--ctl-gap); }
+/* flex-basis 0, so the heading absorbs the free space and gives it all back first. */
+.ref-header strong { flex: 1; min-width: 0; }
+/* The controls do not shrink. An icon button's stated 28px is a square, not a preference, and
+   with no padding left to squeeze its automatic minimum is the 16px glyph — a narrow enough
+   floor that a cramped header would quietly deform it rather than overflow. */
+.ref-header button, .ref-header .file-button { flex: none; }
 .style-ref-thumb-wrap.clickable { cursor: pointer; }
 /* .settings-wrap and .settings-menu are gone with the dropdown they positioned: the five
    groups are tabs inside the drawer now. .menu-backdrop stays — the CTA and new-group popups
@@ -1499,7 +1508,11 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .drawer-body > :has(> .ref-heading) { margin-top: 34px; }
 .drawer-body > :has(> .ref-heading):first-child { margin-top: 0; }
 .drawer-body .hint, .hint { font: 400 var(--body-size)/1.45 var(--font); color: var(--ink-body); }
-.drawer-body { padding: 0 28px 40px; display: flex;
+/* Same inset on three sides; the deeper bottom is scroll runout, not a bigger margin. The top
+   was 0 back when the drawer opened straight onto its own title — now it opens onto a tab
+   strip with its own fill and hairline, and content starting flush against that read as
+   attached to the tabs rather than as the page they switch between. */
+.drawer-body { padding: 28px 28px 40px; display: flex;
     flex-direction: column; gap: 16px; }
 /* Label left, field right. A two-column grid rather than a row of flex items: the label text
    is a bare text node inside <label>, so it has no element to size — grid wraps it in an
@@ -1509,6 +1522,12 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .drawer-body label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 58%);
     align-items: center; gap: 9px; }
 .drawer-body label.toggle { display: flex; flex-direction: row; align-items: center; }
+/* A textarea stacks under its label instead of sitting in the right-hand track. The two-column
+   row is built for a control one line tall: a four-row field in 58% of the width is a narrow
+   well beside a short word, and the prose it holds is the point of the row, not an answer to
+   it. One column and the grid's own gap, so the label keeps its 9px whichever way it sits.
+   Matched on the control, not a class — every multi-line field wants this, not just this one. */
+.drawer-body label:has(> textarea) { grid-template-columns: minmax(0, 1fr); }
 /* Slider rows get a third track so the readout sits in its own column immediately left of a
    shorter bar — trailing the label text instead put every number at a different x. */
 .drawer-body label.range-row { grid-template-columns: minmax(0, 1fr) auto 46%; }
@@ -1542,6 +1561,10 @@ input[type="checkbox"]:disabled { opacity: 0.45; cursor: default; }
 /* File-picker labels are buttons, not fields — size them to their text. */
 .drawer-body label.file-button { display: inline-flex; flex-direction: row; align-items: center;
     justify-content: center; height: var(--ctl-h); padding: 0 8px; }
+/* Except an icon one, which has no text to size to. As a flex item its automatic minimum is
+   its content — icon plus that padding — so the 8px sides were holding the 28px square open
+   at 32 rather than being absorbed by the stated width. */
+.drawer-body label.file-button.icon-btn { padding: 0; }
 .side-section h5 { display: flex; align-items: center; gap: 4px; }
 .size-controls { margin-left: auto; display: inline-flex; gap: 8px; align-items: center; }
 .size-controls button { font-size: 16px; height: var(--ctl-h); }
