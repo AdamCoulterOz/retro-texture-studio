@@ -307,6 +307,24 @@
                                         <strong>@located.Edition.Name</strong>
                                         <span class="badge">@located.StoreLabel</span>
                                     </span>
+                                    @* The release, checked before the choice rather than after
+                                       it. Two copies of one edition are otherwise told apart
+                                       only by where they sit, which says nothing about which
+                                       one you want. *@
+                                    @if (State.FoundIdentities.TryGetValue(located.AssetPath, out var found2))
+                                    {
+                                        @if (found2.Version is { } release)
+                                        {
+                                            <span class="found-release ok">
+                                                <IconCheckmarkCircle />@release.Name</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="found-release warn"
+                                                  title="SHA-1 @found2.Sha1">
+                                                <IconErrorCircle />Unrecognised release</span>
+                                        }
+                                    }
                                     <span class="found-choice-path" title="@located.AssetPath">
                                         @PathUnderRoot(located)@located.AssetFileName</span>
                                 </span>
@@ -316,8 +334,13 @@
                 </ul>
                 @if (found.Exhausted)
                 {
-                    <span class="hint">The search stopped at its limit, so there may be more.
-                        Search somewhere close to the game if it&rsquo;s not listed.</span>
+                    @* The same box the other two outcomes use. A caveat that changes what you
+                       should do next is not a footnote, and as a bare hint it read as one. *@
+                    <div class="warn-card">
+                        <IconErrorCircle />
+                        <span>The search stopped at its limit, so there may be more. Search
+                            somewhere close to the game if it&rsquo;s not listed.</span>
+                    </div>
                 }
             }
             else

@@ -926,3 +926,17 @@ Three changes that each pick one job for one mark.
   at the folder, then turn on a video option the port's own mod documentation
   does not mention. Each is a page now, the one that takes time has the progress
   bar rather than a promise, and the drawer keeps a button that opens it.
+- **The browser blocklist is per-browser, so the app stopped claiming to know it.**
+  Chrome refuses `~/Library` and `/Applications` with "contains system files" and
+  no prompt; the Claude browser grants both. Two guesses at that list were wrong,
+  so the static hints now say some browsers refuse this rather than this is
+  refused, and the thing that actually works needs no list at all: a folder pick
+  that returns nothing explains what a refusal means and points at the file
+  picker. `<input type="file">` predates the File System Access API and is not
+  governed by it, so it reads a blocked path perfectly well.
+- **The search list says which release each copy is.** Every candidate is hashed
+  as the results come in, so a row carries "Aliens of Gold v2.0–3.0" with a tick
+  rather than only a path. Two copies of one edition were otherwise tellable
+  apart only by where they sat, which says nothing about which one is wanted. It
+  costs one import's worth of reading per copy offered and is capped at eight,
+  past which the reading outweighs the telling.

@@ -73,13 +73,16 @@ public sealed class BlakeStoneGame : IGame
         // offered — being wrong about this should cost a sentence, not a working path.
         (GameStore.Steam, HostOs.Windows) => new(
             @"C:\Program Files (x86)\Steam\steamapps\common",
-            "If the browser refuses this one, use Pick the file and paste the path into the " +
-            "dialog's name box. A Steam library on another drive is worth trying as a folder."),
+            "Some browsers refuse anything under Program Files. If yours does, use Pick the file " +
+            "and paste the path into the dialog's name box. A Steam library on another drive is " +
+            "worth trying as a folder."),
+        // Chrome refuses this one; other browsers on the same machine do not. So it is a note
+        // about what MAY happen rather than a claim about what will, and the folder route stays
+        // offered — the runtime warning covers the refusal wherever it actually occurs.
         (GameStore.Steam, HostOs.MacOs) => new(
             "~/Library/Application Support/Steam/steamapps/common",
-            "Chrome will not grant anything under ~/Library, so use Pick the file and press " +
-            "Shift-Cmd-G in the dialog to type this path.",
-            PickerBlocked: true),
+            "Some browsers refuse anything under ~/Library. If yours does, use Pick the file and " +
+            "press Shift-Cmd-G in the dialog to type this path."),
         (GameStore.Steam, HostOs.Linux) => new(
             "~/.local/share/Steam/steamapps/common",
             "Older or packaged installs use ~/.steam/steam, or a path under ~/.var/app for " +

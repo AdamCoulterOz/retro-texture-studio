@@ -114,6 +114,38 @@ public sealed class StudioState(
         SetStatus($"Edition: {Edition.Name}{(EditionIsAuto ? " (detected)" : "")}.", "Workspace");
     }
 
+    /// <summary>Hash each copy the search found, so the list can say which release each one is
+    /// rather than only where it sits.
+    ///
+    /// It reads every candidate in full, which is the same read the import would do — so the
+    /// cost is one import's worth per copy offered, paid once, to turn a list of paths into a
+    /// list of answers. Capped: past a handful the reading outweighs the telling, and a search
+    /// that returned thirty copies has a folder problem the list cannot fix.</summary>
+    private async Task IdentifyFoundAsync()
+    {
+        _foundIdentities.Clear();
+        if (FoundSources is not { Sources.Count: > 0 and <= 8 } found)
+        {
+            return;
+        }
+        foreach (var source in found.Sources)
+        {
+            try
+            {
+                var bytes = await content.ReadAsync(source.AssetPath);
+                if (bytes is { Length: > 0 })
+                {
+                    _foundIdentities[source.AssetPath] = IdentifyAssets(bytes);
+                }
+            }
+            catch
+            {
+                // Unreadable here is not fatal: the row simply says nothing about its version,
+                // and picking it will fail with a real message from the import.
+            }
+        }
+    }
+
     /// <summary>Drop what the last search turned up. The results were filtered for the game and
     /// edition in force when it ran, so once either moves they answer a question nobody asked —
     /// and a copy still listed from the old answer is one click from being imported into a
@@ -123,6 +155,7 @@ public sealed class StudioState(
     {
         FoundSources = null;
         OtherEditionsFound = 0;
+        _foundIdentities.Clear();
     }
 
     // ---- Packing ----
@@ -276,6 +309,13 @@ public sealed class StudioState(
     /// from the pinned one. Zero on auto, where nothing is set aside.</summary>
     public int OtherEditionsFound { get; private set; }
 
+    /// <summary>What each found copy turned out to be, by asset path. Two copies of one edition
+    /// are otherwise distinguishable only by where they sit, and where they sit says nothing
+    /// about which release they are — this is the thing worth knowing before choosing.</summary>
+    public IReadOnlyDictionary<string, GameAssetIdentity> FoundIdentities => _foundIdentities;
+
+    private readonly Dictionary<string, GameAssetIdentity> _foundIdentities = [];
+
     public bool Searching { get; private set; }
 
     /// <summary>Grant a folder to search, then scan it. Needs a user gesture for the picker.</summary>
@@ -309,6 +349,7 @@ public sealed class StudioState(
             FoundSources = EditionIsAuto
                 ? all
                 : all with { Sources = [.. all.Sources.Where(s => s.Edition.Id == Project.EditionId)] };
+            await IdentifyFoundAsync();
             var found = FoundSources.Sources.Count;
             SetStatus(found == 0
                 ? $"No {Game.Name} game data under '{content.Name}'" +
