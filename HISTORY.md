@@ -888,3 +888,15 @@ Three changes that each pick one job for one mark.
   It also turned up `--btn-fg-on` being blocked: `.found-choice-name strong` pins
   `--ink` for the resting state and was quietly beating `button.active`, so the
   chosen row had a fill and a filled icon but kept white text.
+- **A pinned edition is an answer, not a preference.** The search returned every
+  edition it found whatever the workspace was set to, so choosing Planet Strike
+  on step two still offered Aliens of Gold on step three. Results are filtered to
+  the pinned edition now, the file picker only offers that edition's extension,
+  and a hand-picked file is opened and checked before it is committed — the
+  extension only hints, so a renamed file has to be read to be told apart.
+  Copies of other editions are counted rather than dropped silently, so the
+  empty case can say "no Planet Strike here, though two copies of another edition
+  are" instead of "nothing found", which would be true of the edition and a lie
+  about the folder.
+  On auto, choosing a found copy now pins that edition rather than leaving the
+  workspace to re-derive it from the file every time it is asked.

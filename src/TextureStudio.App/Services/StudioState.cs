@@ -60,6 +60,15 @@ public sealed class StudioState(
     /// <summary>The file to ask the user for. Once an edition is chosen outright there is one
     /// answer, and listing the other two is noise the reader has to filter. On auto the edition
     /// is whatever the file turns out to be, so every option still applies.</summary>
+    /// <summary>What the file picker offers. Pinned to an edition, that is the one file's
+    /// extension: a picker that lets you choose a file the app will then refuse is a worse way
+    /// of saying no than not offering it.</summary>
+    public string ImportAccept =>
+        !EditionIsAuto && Edition.ImportFile is { Length: > 0 } pinned &&
+        Path.GetExtension(pinned) is { Length: > 0 } ext
+            ? $"{ext.ToLowerInvariant()},{ext.ToUpperInvariant()}"
+            : Game.ImportAccept;
+
     public string ImportHint =>
         !EditionIsAuto && Edition.ImportFile is { Length: > 0 } file
             ? file
@@ -240,6 +249,10 @@ public sealed class StudioState(
     /// <summary>Copies of the game found by the last search; null before one has run.</summary>
     public GameSearchResult? FoundSources { get; private set; }
 
+    /// <summary>Copies the last search found and set aside because they are a different edition
+    /// from the pinned one. Zero on auto, where nothing is set aside.</summary>
+    public int OtherEditionsFound { get; private set; }
+
     public bool Searching { get; private set; }
 
     /// <summary>Grant a folder to search, then scan it. Needs a user gesture for the picker.</summary>
@@ -262,7 +275,17 @@ public sealed class StudioState(
         SetStatus($"Searching '{content.Name}' for {Game.Name} game data…", "Progress");
         try
         {
-            FoundSources = await locator.FindAsync(content);
+            var all = await locator.FindAsync(content);
+            // A pinned edition is an answer, not a preference: copies of the other editions are
+            // not near-misses to choose between, they are the wrong game for this workspace.
+            // Counted rather than dropped silently, so "nothing found" can say whether the
+            // folder held nothing or held the wrong editions.
+            OtherEditionsFound = EditionIsAuto
+                ? 0
+                : all.Sources.Count(source => source.Edition.Id != Project.EditionId);
+            FoundSources = EditionIsAuto
+                ? all
+                : all with { Sources = [.. all.Sources.Where(s => s.Edition.Id == Project.EditionId)] };
             var found = FoundSources.Sources.Count;
             SetStatus(found == 0
                 ? $"No {Game.Name} game data under '{content.Name}'" +
@@ -314,11 +337,13 @@ public sealed class StudioState(
                 Fail($"Could not read {source.AssetPath}, re-grant the search folder.");
                 return;
             }
-            if (!EditionIsAuto && Project.EditionId != source.Edition.Id)
+            // Choosing a copy on auto answers the edition question outright: the user has just
+            // pointed at one release, so record it rather than leaving the workspace to keep
+            // re-deriving it from the file. Search no longer offers the other editions when one
+            // is pinned, so the mismatch branch this replaces cannot arise from here.
+            if (EditionIsAuto)
             {
-                Project.EditionId = "";
-                SetStatus($"Edition un-pinned, {source.AssetFileName} is " +
-                          $"{source.Edition.Name}.", "Workspace");
+                Project.EditionId = source.Edition.Id;
             }
             LoadGameData(bytes, source.AssetFileName);
         }
@@ -829,6 +854,12 @@ public sealed class StudioState(
 
     /// <summary>Import the workspace game's asset container: enumerate its non-empty tiles,
     /// then decode and mirror them into the workspace in the background.</summary>
+    /// <summary>Whether a file is the edition this workspace is pinned to. Always true on auto,
+    /// where the file decides. Opening the archive is the only way to ask — the extension is a
+    /// strong hint and the detector uses it, but a renamed file has to be read.</summary>
+    public bool MatchesPinnedEdition(IGameArchive archive) =>
+        EditionIsAuto || Game.DetectEdition(archive).Id == Project.EditionId;
+
     public void LoadGameData(byte[] bytes, string fileName,
                              GameDataRoute via = GameDataRoute.Search)
     {

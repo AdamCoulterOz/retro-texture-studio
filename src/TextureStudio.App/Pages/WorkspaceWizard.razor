@@ -192,7 +192,11 @@
             }
             else if (State.FoundSources is { Sources.Count: > 0 } found)
             {
-                <span class="hint">Found in @State.ContentSearch.Name:</span>
+                <span class="hint">
+                    @(State.EditionIsAuto
+                        ? $"Found in {State.ContentSearch.Name}:"
+                        : $"{State.Edition.Name} found in {State.ContentSearch.Name}:")
+                </span>
                 <ul class="found-list">
                     @foreach (var source in found.Sources)
                     {
@@ -230,11 +234,29 @@
                     <div class="warn-card">
                         <IconErrorCircle />
                         <span>
-                            Nothing under <strong>@State.ContentSearch.Name</strong>, after
-                            @empty.DirectoriesVisited folder(s).
-                            @(empty.Exhausted
-                                ? "The search stopped at its limit, so try somewhere closer to the game."
-                                : "Try a folder further up, or pick the file yourself.")
+                            @if (State.OtherEditionsFound > 0)
+                            {
+                                @* Found the game, wrong release. Saying "nothing" here would be
+                                   true of the edition and a lie about the folder, and would send
+                                   the user hunting for files that are already under their cursor. *@
+                                <text>
+                                    No <strong>@State.Edition.Name</strong> under
+                                    <strong>@State.ContentSearch.Name</strong>, though
+                                    @State.OtherEditionsFound cop@(State.OtherEditionsFound == 1 ? "y" : "ies")
+                                    of another edition @(State.OtherEditionsFound == 1 ? "is" : "are") there.
+                                    Change the edition in step two to use @(State.OtherEditionsFound == 1 ? "it" : "one of them").
+                                </text>
+                            }
+                            else
+                            {
+                                <text>
+                                    Nothing under <strong>@State.ContentSearch.Name</strong>, after
+                                    @empty.DirectoriesVisited folder(s).
+                                    @(empty.Exhausted
+                                        ? "The search stopped at its limit, so try somewhere closer to the game."
+                                        : "Try a folder further up, or pick the file yourself.")
+                                </text>
+                            }
                         </span>
                     </div>
                 }
@@ -264,7 +286,7 @@
                     <span class="wizard-tools-spacer"></span>
                     <label class="file-button" title="import @State.ImportHint">
                         <span class="btn-label">Pick the file</span>
-                        <InputFile OnChange="OnGameDataSelected" accept="@State.Game.ImportAccept" />
+                        <InputFile OnChange="OnGameDataSelected" accept="@State.ImportAccept" />
                     </label>
                 </div>
             }
@@ -465,7 +487,19 @@
             using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024 * 1024);
             using var buffer = new MemoryStream();
             await stream.CopyToAsync(buffer);
-            State.LoadGameData(buffer.ToArray(), e.File.Name, StudioState.GameDataRoute.File);
+            var bytes = buffer.ToArray();
+            // Read it before committing. A workspace pinned to one edition cannot take another's
+            // data — the tile set differs — and the extension only hints, so a renamed file has
+            // to be opened to be told apart.
+            var probe = State.Game.OpenArchive(bytes, e.File.Name);
+            if (!State.MatchesPinnedEdition(probe))
+            {
+                State.Fail($"{e.File.Name} is {State.Game.DetectEdition(probe).Name}, but this " +
+                           $"workspace is set to {State.Edition.Name}. Change the edition in " +
+                           "Game settings, or pick that edition's file.");
+                return;
+            }
+            State.LoadGameData(bytes, e.File.Name, StudioState.GameDataRoute.File);
         }
         catch (Exception ex)
         {
