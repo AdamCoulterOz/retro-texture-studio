@@ -450,11 +450,13 @@ files for a few minutes after that.
   do not reintroduce them. An alias is still re-pointable the day a role should
   diverge, it just cannot drift there by accident.
 - **Two tokens are mirrors, not sources.** `--chevron-ink` and `--titlebar-fill`
-  name values that are baked as literals somewhere CSS cannot reach — inside
-  `select`'s two chevron data-URIs (a `url()` SVG is a separate resource and
-  cannot read a variable) and in `index.html`'s two `theme-color` metas (the
-  browser paints the overlay strips before any CSS exists). Change the token and
-  its twin together.
+  name values that are baked as literals somewhere CSS cannot reach — inside the
+  chevron data-URI (a `url()` SVG is a separate resource and cannot read a
+  variable) and in `index.html`'s two `theme-color` metas (the browser paints the
+  overlay strips before any CSS exists). Change the token and its twin together.
+  A variable cannot be read from *inside* a URI but it can hold one, so the
+  chevron artwork itself is `--chevron-img`, written once per scheme and pointed
+  at by both `select` and `input[list]`.
 - `--cta` is **not** `--accent`. A link needs a light blue to read as text on dark;
   a filled button needs a deep one to carry white. `--accent` at `#4f9dde` gives
   white text 2.9:1, `--cta` gives 4.7:1.

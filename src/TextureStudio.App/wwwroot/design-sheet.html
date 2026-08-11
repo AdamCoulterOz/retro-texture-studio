@@ -271,12 +271,39 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
     <div class="ds-row">
       <input placeholder="Text input" />
       <select><option>Select</option></select>
+      <input list="ds-cats" placeholder="Combobox" />
+      <datalist id="ds-cats"><option value="Walls"></option><option value="Weapons"></option><option value="Doors"></option></datalist>
       <label class="toggle"><input type="checkbox" checked /> Switch on</label>
       <label class="toggle"><input type="checkbox" /> Switch off</label>
       <label class="toggle"><input type="checkbox" disabled /> Disabled</label>
       <input type="range" value="60" />
     </div>
     <div class="ds-row"><textarea placeholder="Textarea" rows="2" style="width:320px"></textarea></div>
+    <p class="ds-note"><b>The combobox is a dropdown you can also type into, and it draws as
+    one.</b> Same box as the select beside it, same chevron from the same
+    <code>--chevron-img</code>, same 8px inset — an <code>&lt;input list&gt;</code> is a select
+    with one extra power, and it used to draw as neither: the flat filled field, plus the UA's
+    own little triangle from no icon set. The chevron is painted on the input rather than given
+    to the picker indicator, because Chromium draws that triangle as foreground content and an
+    author background sits under it; <code>display:none</code> is the only thing that removes it
+    and that takes the click target away too. So the indicator stays as an invisible 16px hit
+    target laid over the painted chevron, and clicking it still opens the list.</p>
+
+    <span class="ds-lbl">Setting rows — label left, field right; a textarea stacks instead</span>
+    <div class="drawer-body" style="padding:0; max-width:440px">
+      <div class="settings-card">
+        <label>Row label<input value="the field" /></label>
+        <label>Description<textarea rows="3">A textarea is the one field that stacks. The row's right-hand track is sized for a control one line tall.</textarea></label>
+      </div>
+    </div>
+    <p class="ds-note"><b>A multi-line field takes the whole row and its label sits above it.</b>
+    The two-column grid is built for a control one line tall; a four-row field squeezed into 58%
+    of a drawer is a narrow well beside a short word, and the prose it holds is the point of the
+    row rather than an answer to it. The rule matches on the control — <code>label:has(&gt;
+    textarea)</code> — not on a class, so every multi-line field stacks and none has to remember
+    to. Collapsing to one column keeps the grid's own 9px gap, so the label sits the same
+    distance from its field whichever way the row runs. <span class="ds-mono">the drawer's own
+    28px inset is dropped here so the card sits flush in the sheet</span></p>
     <p class="ds-note"><b>Focus is visible for the keyboard and invisible to the mouse.</b> Buttons
     and <code>[tabindex]</code> targets use <code>:focus-visible</code>, which is correct for them —
     a mouse-clicked button does not match it. Fields, where <code>:focus-visible</code> genuinely
@@ -337,6 +364,19 @@ table.ds-tbl td:first-child { color: var(--ink); white-space: nowrap; }
       <div class="settings-card" style="min-width:280px"><div class="setting-row"><span class="row-text"><span class="row-label">Settings card row</span><span class="hint">A description under the label.</span></span><span class="row-controls"><button>Action</button></span></div><div class="setting-row"><span class="row-text"><span class="row-label">Second row</span></span><span class="row-controls"><label class="toggle"><input type="checkbox" checked /></label></span></div></div>
       <div class="warn-card" style="max-width:300px"><svg width="16" height="16" viewBox="0 0 20 20"><path fill="currentColor" d="M10 2l8 15H2z"/></svg><span>Warning card — a caveat to read before acting.</span></div>
     </div>
+
+    <span class="ds-lbl">Verdict blocks — an outcome that has already happened, good or bad</span>
+    <div class="ds-row" style="align-items: stretch">
+      <div class="wizard-verdict ok" style="max-width:330px;margin-top:0"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M5.2 8.2l2 2 3.6-4" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round"/></svg><span><strong>Verified.</strong> Aliens of Gold, v2.0/v3.0.</span></div>
+      <div class="wizard-verdict bad" style="max-width:330px;margin-top:0"><svg width="16" height="16" viewBox="0 0 16 16" fill="none"><circle cx="8" cy="8" r="6.5" stroke="currentColor"/><path d="M8 4.5v4M8 10.6v.4" stroke="currentColor" stroke-linecap="round"/></svg><span><strong>This browser can&rsquo;t run it.</strong> The studio needs capabilities this one doesn&rsquo;t provide.</span></div>
+    </div>
+    <p class="ds-note"><b>The outcome is a colour and nothing else.</b> Tint, edge and icon are
+    one hue at three strengths, so a variant sets <code>--verdict</code> and the three
+    declarations stay written once — <code>.ok</code> is <code>--st-done</code>, <code>.bad</code>
+    is <code>--st-failed</code>, both already in the status palette rather than new reds and
+    greens invented for a box. This is <b>not</b> the warn card above: a warning is a caveat
+    about something you are <em>about</em> to do, a verdict reports something that already
+    happened. The browser gate is the whole page built around one of these.</p>
 
     <span class="ds-lbl">Frame-set rows — one per set, the strip scrolling on its own axis</span>
     <div class="set-rows" style="max-width:300px">

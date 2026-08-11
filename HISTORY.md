@@ -964,3 +964,35 @@ Three changes that each pick one job for one mark.
   Switching tabs flushes the tab being left, the same as closing did. Without
   that, an edit the user had visibly finished with was relying on the autosave
   debounce, which is the bug the flush-on-close rule exists to prevent.
+- **Drawer content got a top inset, and Description stopped sharing its row.**
+  The body was inset 28px on the sides and 0 at the top, which was fine when a
+  drawer opened onto its own title and wrong now that it opens onto a tab strip
+  with its own fill and hairline: the first card sat welded to the tabs. A
+  textarea also now stacks under its label instead of taking the right-hand
+  track — that track is sized for a control one line tall, and the prose a
+  description holds is the point of the row rather than an answer to it. Matched
+  on `label:has(> textarea)`, so every multi-line field gets it without a class
+  to remember.
+- **Reference images stopped being a second, smaller size of button.** Its `＋`
+  and Edit were pinned to 20px and 11px by rules that existed for that one
+  header and nothing else in the app draws. They are an add and a mode toggle,
+  the same two jobs a pane header does at full size. Its heading joined the
+  settings-label list too, so it and Description read as the pair of labels they
+  are.
+- **The browser gate is shaped like the wizard's fork page.** Same opening — the
+  app's name as an H1, no chrome around it — because it is the same moment from
+  the other side: the studio is not usable yet and this is the first thing anyone
+  sees. What it cannot share is a way forward, which is what makes the verdict an
+  error block rather than a step. The verdict block's outcome is now a colour and
+  nothing else (`--verdict`), so `.bad` is one declaration against `.ok` instead
+  of a second rule overriding the first's hardcoded green.
+- **The category field draws as the dropdown it is.** An `<input list>` is a
+  select with one extra power and it was drawing as neither — the flat filled
+  field, plus the UA's own triangle from no icon set at a size and colour nothing
+  else uses. Same box, same chevron, same inset as `select` now, off a shared
+  `--chevron-img` that also ended the duplicated data-URI. The chevron is painted
+  on the input rather than handed to the picker indicator: Chromium draws that
+  triangle as foreground content, so an author background sits under it even with
+  `!important`, and `display:none` is the only thing that removes it — which
+  takes the click target with it. The indicator stays as an invisible hit target
+  laid over the painted chevron, so clicking it still opens the list.

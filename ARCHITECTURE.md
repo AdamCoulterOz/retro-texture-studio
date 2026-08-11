@@ -553,9 +553,10 @@ spelled-out commands, which differ per platform and go stale here.
 - **Everything visual resolves through a token.** Colour, ink, status, region
   identity, stacking and elevation each have one list in `:root`, restated per
   scheme only where the value genuinely differs. Two tokens are mirrors rather
-  than sources — the select chevron's fill and the title-bar colour are baked into
-  a data-URI and into `index.html`'s `theme-color` metas respectively, neither of
-  which can read a variable.
+  than sources — the chevron's fill and the title-bar colour are baked into a
+  data-URI and into `index.html`'s `theme-color` metas respectively, neither of
+  which can read a variable. The chevron URI itself is a token (`--chevron-img`),
+  so the dropdown and the combobox share one copy per scheme.
 
 - **Shell** (`Home.razor`) — topbar (update pill, Preview toggle, Settings cog),
   up to three collapsible columns left of the main pane, statusbar
