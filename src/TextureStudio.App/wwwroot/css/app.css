@@ -1010,10 +1010,15 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 }
 @keyframes update-in { from { opacity: 0; transform: translateY(-4px); } }
 
-/* Unsupported-browser gate. Above every other layer (toasts are the highest at 65) and
-   pointer-blocking, because nothing behind it can actually be used. */
-.gate-backdrop { position: fixed; inset: 0; z-index: var(--z-gate-back); background: var(--bg);
-    opacity: 0.82; backdrop-filter: saturate(0.25) blur(1.5px); }
+/* Backdrop for the three windows that mean the studio cannot be used yet: the unsupported-
+   browser gate, the project wizard and the pack wizard. Above every other layer (toasts are the
+   highest at 65) and pointer-blocking, because nothing behind it can be used.
+
+   Opaque, not a scrim. It was 82% with a blur, which showed a greyed-out shell through it —
+   and the shell is not information: there is no workspace, or no browser support, so nothing
+   back there is real yet. A scrim implies "this is temporarily over your work"; these three
+   windows are the work until they are done. */
+.gate-backdrop { position: fixed; inset: 0; z-index: var(--z-gate-back); background: var(--bg); }
 .gate { position: fixed; z-index: var(--z-gate); top: 50%; left: 50%; translate: -50% -50%;
     width: min(560px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto;
     background: var(--panel); color: var(--ink); border: 1px solid var(--edge);
@@ -1032,11 +1037,6 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    shadow, z-tier — is inherited from .gate rather than restated, so the two windows are the same
    window and cannot drift apart. Only what a wizard needs beyond an alert lives here. */
 .wizard { width: min(620px, calc(100vw - 32px)); }
-/* Opaque, not a scrim. The wizard is not covering a usable app: without a workspace there is
-   nothing behind it to glimpse, and a see-through backdrop only offered a greyed-out shell to
-   read through. The gate keeps its own translucency — that one IS showing you the studio you
-   cannot have. */
-.wizard-backdrop { opacity: 1; backdrop-filter: none; }
 .wizard-app { font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink); margin: 0; }
 
 .wizard-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 10px; }
