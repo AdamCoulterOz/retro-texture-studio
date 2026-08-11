@@ -93,7 +93,7 @@
             }
             @* Edit mode adds the handle and the ×; at rest the row is just the frame and its
                label, so the common case stays uncluttered. *@
-            @foreach (var (frameKey, index) in frameSet.TileKeys.Select((k, i) => (k, i)))
+            @foreach (var (frameKey, index) in State.SetFrames(frameSet).Select((k, i) => (k, i)))
             {
                 var frameRefKey = frameKey;
                 var dropIndex = index;
@@ -120,6 +120,22 @@
                                 @onclick="() => State.AssignFrame(item, frameRefKey, null)"><IconDismiss /></button>
                     }
                 </div>
+                @* A paired frame gets its own row under the frame it belongs to — the stack in
+                   the item column says one cell, one position; this says which form it is and
+                   offers the way out. It is deliberately not draggable: its position is its
+                   base's. *@
+                @foreach (var variantKey in State.VariantsOf(frameRefKey))
+                {
+                    var pairedKey = variantKey;
+                    <div class="set-frame-row paired-row">
+                        <img class="frame-thumb" src="@State.GetUrl(pairedKey)" alt="@pairedKey"
+                             style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                             title="@pairedKey" />
+                        <span class="frame-label paired-label">@(State.VariantForm(pairedKey)?.Label ?? pairedKey)</span>
+                        <button class="icon-btn" title="unpair this frame"
+                                @onclick="() => State.UnpairFrame(pairedKey)"><IconDismiss /></button>
+                    </div>
+                }
             }
             @if (State.FrameEditMode && frameSet.TileKeys.Count > 0)
             {

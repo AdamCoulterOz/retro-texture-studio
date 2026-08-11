@@ -996,3 +996,37 @@ Three changes that each pick one job for one mark.
   `!important`, and `display:none` is the only thing that removes it — which
   takes the click target with it. The indicator stays as an invisible hit target
   laid over the painted chevron, so clicking it still opens the list.
+
+## 2026-08-12: Frames Pair, and an Item's Own Frames Are a Grouping
+
+Two model changes that came out of looking at real items: a wall called "Blue
+Metal" hand-modelled as two seven-frame sets called Light and Dark, and a crate
+whose three finishes had nowhere to go that was not either three sets of one
+frame or one set duplicating the item's name.
+
+- **`PairRole` is gone, replaced by variants.** Its five values were Wolf3D's
+  taxonomy sitting in the shared model: that engine draws north/south wall faces
+  from one texture and east/west from a darker one, so the format ships wall art
+  in pairs. Doom fakes the same effect with sector light levels and has no pairs
+  at all. The evidence it was in the wrong layer was already in the code — Core's
+  pipelines never read `PairRole` once, only the model that defined it, `IGame`,
+  the Blake Stone plugin and the UI.
+- **Five values reduced to two facts.** Everything `PlanPack` did with roles was
+  decide where a frame's pixels come from and what runs on them on the way out.
+  That is now `VariantValue.DerivesFromBase` and `.Transform`, declared by the
+  game. `Unique` was read by nothing while sitting on 665 tiles; `Unclassified`
+  was a sentinel; `Light` only meant "something may point at me", which is now
+  simply being pointed at.
+- **A variant holds no position of its own.** It is in no ordered list, cannot be
+  dragged or assigned, and renders stacked inside its base's cell. That is what
+  makes "travels together" structural rather than a rule to remember — the two
+  forms are one cell, one drag, one set membership. `LightSourceKey` is gone with
+  it: the pairing *is* the link.
+- **An item's own frames carry a kind and labels.** They needed a `FrameSet`
+  around them purely to get those, which meant a name and description that
+  repeated the item's. Naming is now what promotes a grouping to a set, and the
+  crate is one item with three labelled frames.
+- **The legacy role was an int, not a string.** No string enum converter was ever
+  configured, so the migration reads numbers. Worth stating because a shim
+  written against the enum's *name* would have bound nothing and silently dropped
+  every pairing in the workspace — there is a test for exactly that.

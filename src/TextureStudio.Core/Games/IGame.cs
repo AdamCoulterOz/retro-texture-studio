@@ -61,12 +61,16 @@ public interface IGame
     /// <c>redraws/</c>). Stable forever: changing it orphans every file already written.</summary>
     string WorkspaceFileName(string tileId);
 
-    /// <summary>The tile whose (redrawn) art is darkened to produce <paramref name="tileId"/>
-    /// under the engine's own convention, or null when there is no default pairing.</summary>
-    string? DefaultLightSource(string tileId);
+    /// <summary>The game's variant axis, or null when its art has no second form. Null hides
+    /// the pairing affordance entirely rather than showing one with nothing to choose.</summary>
+    VariantAxis? Variants { get; }
 
-    /// <summary>Role Auto-pair assigns to an unclassified tile; null leaves it alone.</summary>
-    PairRole? AutoPairRole(string tileId);
+    /// <summary>The pairing the engine's own convention implies for a tile: which tile it is a
+    /// variant of, and which form it takes. Null when the engine pairs nothing with it.
+    ///
+    /// This is the default Auto-pair applies, not a constraint — a pairing the user makes by
+    /// hand overrides it and is never recomputed.</summary>
+    (string BaseTileId, string VariantId)? DefaultVariant(string tileId);
 
     /// <summary>Category Auto-pair moves newly paired tiles into.</summary>
     string AutoPairCategory { get; }

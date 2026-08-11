@@ -580,6 +580,17 @@ spelled-out commands, which differ per platform and go stale here.
     when empty, so an item that uses neither shows neither. The flags are keyed
     by item id, not booleans, or opening a second item would inherit the first
     one's disclosure state.
+  - **A paired frame is drawn stacked inside its base's cell**, never as a cell of
+    its own. That is the whole of "travels together": there is one position, one
+    drag and one set membership, so the two forms cannot be separated by any
+    gesture. A pairing is made by dragging a frame onto another frame's pair
+    badge — which only appears mid-drag, and only when the game has an axis to
+    pair on — and undone by clicking the stacked image or its row in the Set
+    column.
+  - **The item's own row carries a kind and labels**, so an item whose frames need
+    no name never has to become a set to get them. The kind sits inline on the row
+    rather than in the third column, because opening a column to set one field on
+    a grouping that has no name is the ceremony this removes.
   - **Each column has its own Edit**, because they edit different things: the Item
     column's reveals a set row's drag handle and delete, the Set column's reveals
     a frame's handle and ×. One shared flag would put handles in a column the

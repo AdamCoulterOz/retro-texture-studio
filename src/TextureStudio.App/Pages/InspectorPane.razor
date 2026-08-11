@@ -113,34 +113,6 @@
                            placeholder="Prompt alias to provide safer alternate terms which might get blocked"
                            @onchange="e => { soloMeta.GenerationAlias = string.IsNullOrWhiteSpace((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }" />
                 }
-                <label>Role
-                    <select value="@soloMeta.Role.ToString()"
-                            @onchange="e => SetRole(soloKey, soloMeta, (string?)e.Value)">
-                        <option value="@nameof(PairRole.Unclassified)">unclassified</option>
-                        <option value="@nameof(PairRole.Light)">light (pair source)</option>
-                        <option value="@nameof(PairRole.DerivedDark)">derived dark</option>
-                        <option value="@nameof(PairRole.AlternateDark)">alternate dark</option>
-                        <option value="@nameof(PairRole.Unique)">unique</option>
-                    </select>
-                </label>
-                @if (soloMeta.Role is PairRole.DerivedDark or PairRole.AlternateDark)
-                {
-                    <label>@(soloMeta.Role == PairRole.DerivedDark ? "Light source" : "Based on light (brightness reference)")
-                        <select value="@(soloMeta.LightSourceKey ?? string.Empty)"
-                                @onchange="e => { soloMeta.LightSourceKey = string.IsNullOrEmpty((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }">
-                            <option value="">auto (@(State.DefaultLightSource(soloKey) ?? "sibling"))</option>
-                            @foreach (var lightKey in LightSourceOptions(item, soloKey))
-                            {
-                                <option value="@lightKey">@LightOptionLabel(lightKey)</option>
-                            }
-                            @if (soloMeta.LightSourceKey is { Length: > 0 } soloCurrent &&
-                                 !LightSourceOptions(item, soloKey).Contains(soloCurrent))
-                            {
-                                <option value="@soloCurrent">@LightOptionLabel(soloCurrent) (@soloCurrent)</option>
-                            }
-                        </select>
-                    </label>
-                }
             </div>
         }
         </div>
@@ -217,6 +189,25 @@
             @* Two drags share these rows and never overlap, because each starts somewhere
                different: a frame drags from its image, a set only from the handle Edit
                reveals. Which one is live decides what a drop means. *@
+            @if (_pairing is { } pairing)
+            {
+                @* Rendered inline rather than in a fixed-position menu on purpose: this pane is
+                   a size container, which makes it the containing block for fixed descendants,
+                   so a popup here would resolve against the pane and get clipped by it. *@
+                <div class="pair-chooser">
+                    <span class="row-label">Pair @Quoted(pairing.VariantKey) with
+                        @Quoted(pairing.BaseKey) as</span>
+                    <div class="pair-choices">
+                        @foreach (var form in State.Game.Variants!.Values)
+                        {
+                            var chosen = form;
+                            <button @onclick="() => ConfirmPair(chosen.Id)">@form.Label</button>
+                        }
+                        <button class="close-btn" title="cancel"
+                                @onclick="() => _pairing = null"><IconDismiss /></button>
+                    </div>
+                </div>
+            }
             @foreach (var (frameSet, setIndex) in item.FrameSets.Select((s, i) => (s, i)))
             {
                 var rowSet = frameSet;
@@ -234,7 +225,7 @@
                                 title="open this set"
                                 @onclick="() => State.SelectSet(rowSet)">
                             <span class="set-name-text">@(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")</span>
-                            <FramePills Keys="rowSet.TileKeys" />
+                            <FramePills Keys="State.SetFrames(rowSet)" />
                         </button>
                         @if (rowSet.Kind == FrameSetKind.Join)
                         {
@@ -248,26 +239,11 @@
                         }
                     </div>
                     <div class="frame-strip @(rowSet.Kind == FrameSetKind.Join ? "joined" : "")">
-                        @foreach (var (frameKey, frameIndex) in rowSet.TileKeys.Select((k, i) => (k, i)))
+                        @foreach (var (frameKey, frameIndex) in State.SetFrames(rowSet).Select((k, i) => (k, i)))
                         {
-                            var stripKey = frameKey;
-                            var cellIndex = frameIndex;
-                            <div class="frame-cell @FrameDropClass(rowSet, cellIndex)"
-                                 title="@State.FrameLabel(rowSet, stripKey)"
-                                 @ondragover:preventDefault @ondragover:stopPropagation
-                                 @ondragover="() => DragOverFrame(rowSet, rowIndex, cellIndex)"
-                                 @ondrop:stopPropagation
-                                 @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
-                                <img src="@State.GetUrl(stripKey)" alt="@stripKey"
-                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
-                                     draggable="true"
-                                     @onclick="() => OpenLightbox(item, stripKey)"
-                                     @ondragstart="() => BeginFrameDrag(stripKey)"
-                                     @ondragend="ResetDrag" />
-                                <span class="frame-cell-label">@State.FrameLabel(rowSet, stripKey)</span>
-                            </div>
+                            @FrameCell(item, rowSet, rowIndex, frameKey, frameIndex)
                         }
-                        @if (rowSet.TileKeys.Count == 0)
+                        @if (State.SetFrames(rowSet).Count == 0)
                         {
                             <span class="hint">@(_dragFrameKey is null ? "empty" : "drop a frame here")</span>
                         }
@@ -278,8 +254,11 @@
             @{
                 var spare = State.UnassignedFrames(item);
             }
-            @* The spare row appears while a frame is in flight even when empty: it is the only
-               place to drop a frame to take it out of a set, so it has to exist to be a target. *@
+            @* The item's own row. It carries a kind and per-frame labels exactly like a named
+               set, and needs no name because the item already has one — which is the whole
+               reason three crate finishes do not have to become three sets of one frame. It
+               also appears while a frame is in flight even when empty, being the only place to
+               drop a frame to take it out of a set. *@
             @if (spare.Count > 0 || _dragFrameKey is not null)
             {
                 <div class="set-row spare-row @RowDropClass(null, -1)"
@@ -290,25 +269,21 @@
                             <span class="set-name-text">@(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")</span>
                             <FramePills Keys="spare" />
                         </span>
-                    </div>
-                    <div class="frame-strip">
-                        @foreach (var key in spare)
+                        @if (item.FrameSets.Count == 0 && spare.Count > 1)
                         {
-                            var spareKey = key;
-                            <div class="frame-cell" title="@spareKey">
-                                <img src="@State.GetUrl(spareKey)" alt="@spareKey"
-                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
-                                     draggable="true"
-                                     @onclick="() => OpenLightbox(item, spareKey)"
-                                     @ondragstart="() => BeginFrameDrag(spareKey)"
-                                     @ondragend="ResetDrag" />
-                                @if (State.SelectedSet is { } target && item.FrameSets.Contains(target))
-                                {
-                                    <button class="frame-cell-add"
-                                            title="move into '@(target.Name is { Length: > 0 } ? target.Name : "the open set")'"
-                                            @onclick="() => State.AssignFrame(item, spareKey, target)"><IconAdd /></button>
-                                }
-                            </div>
+                            <select class="frames-kind" title="what these frames are to each other"
+                                    value="@item.FramesKind.ToString()"
+                                    @onchange="e => SetFramesKind(item, (string?)e.Value)">
+                                <option value="@nameof(FrameSetKind.Action)">Action</option>
+                                <option value="@nameof(FrameSetKind.Variant)">Variants</option>
+                                <option value="@nameof(FrameSetKind.Join)">Joined</option>
+                            </select>
+                        }
+                    </div>
+                    <div class="frame-strip @(item.FrameSets.Count == 0 && item.FramesKind == FrameSetKind.Join ? "joined" : "")">
+                        @foreach (var (key, spareIndex) in spare.Select((k, i) => (k, i)))
+                        {
+                            @FrameCell(item, null, -1, key, spareIndex)
                         }
                         @if (spare.Count == 0)
                         {
@@ -355,16 +330,6 @@
                        placeholder="Prompt alias to provide safer alternate terms which might get blocked"
                        @onchange="e => { lightboxMeta.GenerationAlias = string.IsNullOrWhiteSpace((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }" />
             }
-            <label>Role
-                <select value="@lightboxMeta.Role.ToString()"
-                        @onchange="e => SetRole(lightboxKey, lightboxMeta, (string?)e.Value)">
-                    <option value="@nameof(PairRole.Unclassified)">unclassified</option>
-                    <option value="@nameof(PairRole.Light)">light (pair source)</option>
-                    <option value="@nameof(PairRole.DerivedDark)">derived dark</option>
-                    <option value="@nameof(PairRole.AlternateDark)">alternate dark</option>
-                    <option value="@nameof(PairRole.Unique)">unique</option>
-                </select>
-            </label>
             @if (State.VersionsFor(lightboxKey) is { Count: > 1 } lightboxVersions)
             {
                 @* Numbered chips, same design as a group's revisions. Forward order so they read
@@ -486,17 +451,103 @@
         _lightboxIndex = (_lightboxIndex + direction + count) % count;
     }
 
-    /// <summary>Light-marked sibling frames of the same item — the candidates a derived dark
-    /// can source from.</summary>
-    private List<string> LightSourceOptions(TileItem item, string exceptKey) =>
-        item.TileKeys
-            .Where(k => k != exceptKey && State.GetMeta(k).Role == PairRole.Light)
-            .ToList();
 
-    private string LightOptionLabel(string key)
+    // ---- One frame cell, and pairing ----
+
+    /// <summary>A frame as it is drawn in any strip: the frame, whatever is paired to it
+    /// stacked underneath, and its label. <paramref name="set"/> is null in the item's own row.
+    ///
+    /// Defined once and used by both strips. They were separate markup that had already drifted
+    /// — the item's own row never grew the label the set rows have — which is the same reason
+    /// the job card became one component.</summary>
+    private RenderFragment FrameCell(TileItem item, FrameSet? set, int rowIndex, string key, int index) =>
+        @<div class="frame-cell @FrameDropClass(set, index)" title="@State.FrameLabel(item, set, key)"
+              @ondragover:preventDefault @ondragover:stopPropagation
+              @ondragover="() => DragOverFrame(set, rowIndex, index)"
+              @ondrop:stopPropagation
+              @ondrop="() => DropOnFrame(item, set, rowIndex, index)">
+            @* The stack IS the pairing: one cell, one position, both forms of the art. A paired
+               frame has no cell of its own anywhere, so it cannot be dragged, ordered or
+               assigned apart from this one. *@
+            <div class="frame-stack">
+                <img src="@State.GetUrl(key)" alt="@key"
+                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                     draggable="true"
+                     @onclick="() => OpenLightbox(item, key)"
+                     @ondragstart="() => BeginFrameDrag(key)"
+                     @ondragend="ResetDrag" />
+                @foreach (var variantKey in State.VariantsOf(key))
+                {
+                    var paired = variantKey;
+                    <img class="frame-variant" src="@State.GetUrl(paired)" alt="@paired"
+                         title="@(State.VariantForm(paired)?.Label ?? paired) — click to unpair"
+                         style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                         @onclick="() => State.UnpairFrame(paired)" />
+                }
+            </div>
+            <span class="frame-cell-label">@State.FrameLabel(item, set, key)</span>
+            @if (State.SelectedSet is { } target && set is null && item.FrameSets.Contains(target))
+            {
+                <button class="frame-cell-add"
+                        title="move into '@(target.Name is { Length: > 0 } ? target.Name : "the open set")'"
+                        @onclick="() => State.AssignFrame(item, key, target)"><IconAdd /></button>
+            }
+            @* Only while a frame is in flight, and only on frames it could pair with: the badge
+               is the difference between "drop here to reorder" and "drop here to pair", which a
+               single drop target could not say. *@
+            @if (_dragFrameKey is { } dragged && dragged != key && State.Game.Variants is not null)
+            {
+                <span class="pair-target @(_pairHover == key ? "over" : "")"
+                      title="drop here to pair as a variant of this frame"
+                      @ondragover:preventDefault @ondragover:stopPropagation
+                      @ondragover="() => _pairHover = key"
+                      @ondrop:stopPropagation
+                      @ondrop="() => BeginPairing(key, dragged)">⇵</span>
+            }
+        </div>;
+
+    /// <summary>The frame being paired onto, and the frame being paired to it.</summary>
+    private (string BaseKey, string VariantKey)? _pairing;
+    private string? _pairHover;
+
+    private string Quoted(string key) => State.GetMeta(key).Label is { Length: > 0 } label
+        ? label
+        : State.FrameLabelPlaceholder(key);
+
+    /// <summary>A drop on a pair badge. With one form on the axis there is nothing to ask, so
+    /// the pairing is made immediately; with more, the chooser names them.</summary>
+    private void BeginPairing(string baseKey, string variantKey)
     {
-        var meta = State.GetMeta(key);
-        return meta.Label.Length > 0 ? meta.Label : State.FrameLabelPlaceholder(key);
+        var forms = State.Game.Variants?.Values;
+        ResetDrag();
+        if (forms is not { Count: > 0 })
+        {
+            return;
+        }
+        if (forms.Count == 1)
+        {
+            State.PairFrames(baseKey, variantKey, forms[0].Id);
+            return;
+        }
+        _pairing = (baseKey, variantKey);
+    }
+
+    private void ConfirmPair(string formId)
+    {
+        if (_pairing is { } pairing)
+        {
+            State.PairFrames(pairing.BaseKey, pairing.VariantKey, formId);
+        }
+        _pairing = null;
+    }
+
+    private void SetFramesKind(TileItem item, string? value)
+    {
+        if (Enum.TryParse<FrameSetKind>(value, out var kind))
+        {
+            item.FramesKind = kind;
+            State.Notify();
+        }
     }
 
     // ---- Dragging frames between sets, and sets within the item ----
@@ -527,6 +578,7 @@
         _dropIsSpare = false;
         _dropFrameIndex = -1;
         _dropSetIndex = -1;
+        _pairHover = null;
         StateHasChanged();
     }
 
@@ -631,16 +683,4 @@
         }
     }
 
-    private void SetRole(string key, TileMeta meta, string? roleName)
-    {
-        if (!Enum.TryParse<PairRole>(roleName, out var role))
-        {
-            return;
-        }
-        meta.Role = role;
-        meta.LightSourceKey = role is PairRole.DerivedDark or PairRole.AlternateDark
-            ? meta.LightSourceKey ?? State.DefaultLightSource(key)
-            : null;
-        State.Notify();
-    }
 }

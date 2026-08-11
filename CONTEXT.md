@@ -201,11 +201,31 @@ files for a few minutes after that.
   plugin) and one `Project.EditionId` (empty = detected from the archive). The
   game owns tile decoding, the light/dark convention, the mod-dir layout and the
   engine reference table; nothing downstream of decoding knows which game it is.
-- **Category → Item → Frame set → Frame.** `TileItem` owns
-  Name/Category/Description/IsAnimation, an ordered list of frame keys, its
-  `FrameSets` and its `References`; per-frame `TileMeta` holds Label (the
-  differentiator only, once called Purpose), Role, LightSourceKey, and prompt
-  alias.
+- **Category → Item → Frame set → Frame → Variant.** `TileItem` owns
+  Name/Category/Description/IsAnimation/FramesKind, an ordered list of frame keys,
+  its `FrameSets` and its `References`; per-frame `TileMeta` holds Label (the
+  differentiator only, once called Purpose), its variant pairing, and prompt alias.
+- **Variants** are the same subject in another form, and they are the game's
+  concept, not the model's. A frame with `VariantOf`/`VariantId` set hangs off
+  another frame: it appears in no ordered list, is never dragged or assigned by
+  itself, and travels with its base everywhere. One cell, one position, both
+  forms of the art.
+- **The pipelines know only the mechanism**: a frame's art can come from another
+  frame's, and a transform can run on the way out. Which forms exist, what they
+  are called and which transform each implies is `IGame.Variants`. A game that
+  declares no axis has no variants and never shows the pairing affordance.
+- **This replaced a five-value `PairRole`** whose taxonomy was Wolf3D's, not
+  tiles' in general — that engine draws north/south wall faces from one texture
+  and east/west from a darker one, so the format ships wall art in pairs. Doom
+  fakes the same effect with sector light levels and has none. Of the five values,
+  `Unique` was read by nothing (665 tiles carried it), `Unclassified` was a
+  sentinel, `Light` only meant "something may point at me", and the two dark
+  values reduced to the two facts above.
+- **An item's own frames are a grouping already.** They carry `FramesKind` and
+  per-frame labels without a `FrameSet` around them, because the item supplies
+  the name a set would. Three crate finishes are one item with three frames, not
+  three sets of one frame and not a set whose name repeats the item's. **Naming
+  is what promotes a grouping to a set.**
 - **Frame sets** (`FrameSet`) are the semantic grouping *inside* an item: a name,
   a `FrameSetKind` (Action / Variant / Join), a description, and an ordered slice
   of the item's frame keys. A frame belongs to at most one set, so membership is
@@ -237,9 +257,9 @@ files for a few minutes after that.
   cap 50).
 - **Versions**: every applied slice records a `TileVersionInfo` per tile, so
   frames can be cherry-picked across runs independently.
-- **Dark model**: all redraws are drawn light. `DerivedDark` = darken(light
-  source's redraw). `AlternateDark` = darken(its *own* redraw); its
-  `LightSourceKey` is a brightness *reference* only. Derived darks never go on
+- **Dark model**: all redraws are drawn light. A variant that derives from its
+  base = darken(base's redraw). A variant with its own art = darken(that art);
+  its base is a brightness *reference* only. Derived variants never go on
   sheets. `LightenParams` brightens AlternateDark originals *into* sheets so the
   model redraws them as light art (dark inputs come back as noise). Which tiles
   pair by default is the *game's* call (`IGame.DefaultLightSource`); Blake Stone
@@ -327,7 +347,14 @@ files for a few minutes after that.
 - `ItemLayerBuilder` is **not** a migration despite its history — items are
   derived from tiles, so it runs on every fresh import. Same for
   `ReconcileDuplicateItems` and `ValidateRuns`: invariants, not compatibility.
-- Two set-only shims read the old keys and are due for deletion once both
+- `TileMeta.LegacyRole` / `LegacyLightSourceKey` convert the five-value role into
+  a pairing, once per workspace. The role was written as an **int**, never a
+  string — nothing ever configured a string enum converter — so the shim reads
+  numbers: 2 and 3 become variants, and 0/1/4 said only "not paired". In
+  `bstone-textures` that converts 73 of 1016 tiles and drops 665 `Unique` marks
+  that no code ever read. The conversion lives in `StudioState.MigrateVariants`
+  rather than the model, because resolving a missing partner needs the game.
+- Two more set-only shims read older keys and are due for deletion once both
   workspaces are converted: `TileItem.LegacyReferenceFiles` (bare paths →
   `References`) and `TileMeta.LegacyPurpose` (`"Purpose"` → `Label`). Set-only
   properties deserialise without ever being written back, so the old key
