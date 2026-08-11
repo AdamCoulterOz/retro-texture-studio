@@ -43,9 +43,14 @@ public sealed class BlakeStoneGame : IGame
     public string ImportHint =>
         "VSWAP.BS6 (Aliens of Gold), VSWAP.BS1 (shareware) or VSWAP.VSI (Planet Strike)";
 
-    /// <summary>Steam app ids 358190 (Aliens of Gold) and 358310 (Planet Strike); GOG products
-    /// 1207658728 and 1207658729. Both sets are bstone's, the same ids its launcher uses to find
-    /// an installation, so they are as good as the engine's own.</summary>
+    /// <summary>Steam takes its app id in a store URL, so 358190 and 358310 — bstone's own ids,
+    /// the ones its launcher looks for — serve for both finding an install and linking to the
+    /// shop.
+    ///
+    /// GOG does not. Its product ids (1207658728 and 1207658729) identify an installation, which
+    /// is what bstone reads them for and all this file should ever use them for; the store is
+    /// addressed by slug, and /game/&lt;id&gt; is simply a dead URL. The two look alike enough
+    /// that reaching for the id here is the obvious mistake, which is why this says so.</summary>
     public IReadOnlyList<GamePurchaseLink> PurchaseLinks { get; } =
     [
         new(GameStore.Steam, "Aliens of Gold on Steam",
@@ -53,9 +58,9 @@ public sealed class BlakeStoneGame : IGame
         new(GameStore.Steam, "Planet Strike on Steam",
             "https://store.steampowered.com/app/358310/"),
         new(GameStore.Gog, "Aliens of Gold on GOG",
-            "https://www.gog.com/game/1207658728"),
+            "https://www.gog.com/en/game/blake_stone_aliens_of_gold"),
         new(GameStore.Gog, "Planet Strike on GOG",
-            "https://www.gog.com/game/1207658729"),
+            "https://www.gog.com/en/game/blake_stone_planet_strike"),
     ];
 
     /// <summary>The folders bstone's launcher would have searched, turned into instructions.
@@ -67,13 +72,18 @@ public sealed class BlakeStoneGame : IGame
     /// all, and the search walks down from wherever it is given.</summary>
     public StoreGuidance? GuidanceFor(GameStore store, HostOs os) => (store, os) switch
     {
+        // UNVERIFIED: inferred from the same blocklist that refuses ~/Library, not observed.
+        // Worded so it holds either way, and left un-blocked so the folder route is still
+        // offered — being wrong about this should cost a sentence, not a working path.
         (GameStore.Steam, HostOs.Windows) => new(
             @"C:\Program Files (x86)\Steam\steamapps\common",
-            "Grant the whole common folder. If the game is in another Steam library, grant that " +
-            @"library's steamapps\common instead."),
+            "If the browser refuses this one, use Pick the file and paste the path into the " +
+            "dialog's name box. A Steam library on another drive is worth trying as a folder."),
         (GameStore.Steam, HostOs.MacOs) => new(
             "~/Library/Application Support/Steam/steamapps/common",
-            "Reachable with Shift-Cmd-G in the file picker, which takes a typed path."),
+            "Chrome will not grant anything under ~/Library, so use Pick the file and press " +
+            "Shift-Cmd-G in the dialog to type this path.",
+            PickerBlocked: true),
         (GameStore.Steam, HostOs.Linux) => new(
             "~/.local/share/Steam/steamapps/common",
             "Older or packaged installs use ~/.steam/steam, or a path under ~/.var/app for " +

@@ -185,10 +185,28 @@
             @if (_store != GameStore.Unknown && State.Game.GuidanceFor(_store, _os) is { } guide)
             {
                 <div class="settings-card wizard-guide">
-                    <span class="row-label">Grant this folder on the next step</span>
+                    <span class="row-label">
+                        @(guide.PickerBlocked ? "Your copy is here" : "Grant this folder on the next step")
+                    </span>
                     <code class="wizard-guide-path">@guide.Folder</code>
                     <span class="hint">@guide.Note</span>
                 </div>
+                @if (guide.PickerBlocked)
+                {
+                    @* Not a warning about the app: the browser refuses this folder outright, and
+                       the next step's folder button cannot do anything about it. Said here rather
+                       than after the refusal, because the refusal is a dead end with no advice
+                       in it. *@
+                    <div class="warn-card">
+                        <IconErrorCircle />
+                        <span>
+                            Chrome refuses to grant that folder &mdash; it is on the browser&rsquo;s
+                            list of system locations, and the folder picker will say so rather than
+                            asking. <strong>Pick the file</strong> on the next step works: it uses
+                            the ordinary file dialog, which is not restricted the same way.
+                        </span>
+                    </div>
+                }
             }
             @* Offered on every route, because "I don't own it" is a real answer to "where is
                your copy" and the step would otherwise dead-end for the one person it cannot
@@ -331,6 +349,19 @@
                 {
                     <span class="hint">@locator.SearchHint</span>
                 }
+                @if (_folderRefused && !State.ContentSearch.IsOpen)
+                {
+                    <div class="warn-card">
+                        <IconErrorCircle />
+                        <span>
+                            No folder was granted. If the browser said it <em>contains system
+                            files</em>, that folder is on its blocklist and no amount of retrying
+                            will help &mdash; Program Files and <code>~/Library</code> are the
+                            usual ones. <strong>Pick the file</strong> below reads those
+                            perfectly well.
+                        </span>
+                    </div>
+                }
             }
 
             @* The ways to change the answer, in one line under it, whatever state the page is
@@ -414,6 +445,10 @@
     private GameSource? _selected;
 
     private bool _importing;
+
+    /// <summary>The last attempt to grant a search folder produced nothing. Cleared as soon as
+    /// one is granted, so it never outlives the situation it describes.</summary>
+    private bool _folderRefused;
 
     /// <summary>The pick, but only while it is still one of the results on screen. Stepping back
     /// to change the game and returning leaves a choice standing, which is what going back is
@@ -579,6 +614,10 @@
     {
         _selected = null;
         await State.PickAndSearchAsync();
+        // Nothing granted: either cancelled, or the browser refused the folder outright. The two
+        // are indistinguishable from here — showDirectoryPicker rejects identically for both —
+        // so the note covers the case it can help with and stays quiet about which it was.
+        _folderRefused = !State.ContentSearch.IsOpen;
     }
 
     private async Task ForgetSearchAsync()
