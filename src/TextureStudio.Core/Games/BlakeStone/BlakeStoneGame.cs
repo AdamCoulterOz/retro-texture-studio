@@ -53,14 +53,10 @@ public sealed class BlakeStoneGame : IGame
     /// that reaching for the id here is the obvious mistake, which is why this says so.</summary>
     public IReadOnlyList<GamePurchaseLink> PurchaseLinks { get; } =
     [
-        new(GameStore.Steam, "Aliens of Gold on Steam",
-            "https://store.steampowered.com/app/358190/"),
-        new(GameStore.Steam, "Planet Strike on Steam",
-            "https://store.steampowered.com/app/358310/"),
-        new(GameStore.Gog, "Aliens of Gold on GOG",
-            "https://www.gog.com/en/game/blake_stone_aliens_of_gold"),
-        new(GameStore.Gog, "Planet Strike on GOG",
-            "https://www.gog.com/en/game/blake_stone_planet_strike"),
+        new(GameStore.Steam, "aog_full", "https://store.steampowered.com/app/358190/"),
+        new(GameStore.Gog, "aog_full", "https://www.gog.com/en/game/blake_stone_aliens_of_gold"),
+        new(GameStore.Steam, "ps", "https://store.steampowered.com/app/358310/"),
+        new(GameStore.Gog, "ps", "https://www.gog.com/en/game/blake_stone_planet_strike"),
     ];
 
     /// <summary>The folders bstone's launcher would have searched, turned into instructions.

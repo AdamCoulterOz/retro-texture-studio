@@ -42,7 +42,11 @@ public sealed record StoreGuidance(string Folder, string Note, bool PickerBlocke
 
 /// <summary>Where to buy it, for someone who does not own it yet.</summary>
 /// <param name="Store">Which storefront.</param>
-/// <param name="Label">Its name, for the link.</param>
-/// <param name="Url">Product page. Ids are bstone's, from its Steam manifest and GOG Galaxy
-/// lookups, so they are the same ones the engine uses to find an install.</param>
-public sealed record GamePurchaseLink(GameStore Store, string Label, string Url);
+/// <param name="EditionId">The <see cref="GameEdition"/> this buys, so a workspace already
+/// pinned to one release is not offered the others.</param>
+/// <param name="Url">Product page.
+///
+/// Steam's is its app id, which doubles as a store URL. GOG's is a slug: its numeric product id
+/// identifies an INSTALLATION, which is all bstone reads it for, and putting it in a store URL
+/// yields a dead link. The two storefronts look like the same trick and only one of them is.</param>
+public sealed record GamePurchaseLink(GameStore Store, string EditionId, string Url);

@@ -210,20 +210,28 @@
             }
             @* Offered on every route, because "I don't own it" is a real answer to "where is
                your copy" and the step would otherwise dead-end for the one person it cannot
-               help. The studio needs the original art; there is no version of this that works
-               without a copy of the game. *@
-            @if (State.Game.PurchaseLinks.Count > 0)
+               help. Grouped by edition and filtered to the pinned one: having just answered
+               "Planet Strike" on the step before, being offered Aliens of Gold is the same
+               noise the search used to make. *@
+            @if (Buyable.Count > 0)
             {
                 <div class="wizard-buy">
-                    <span class="hint">Don&rsquo;t own it? The studio redraws your own copy&rsquo;s
-                        art, so it needs one:</span>
-                    <span class="wizard-buy-links">
-                        @foreach (var link in State.Game.PurchaseLinks)
-                        {
-                            <a class="cta2-btn" href="@link.Url" target="_blank"
-                               rel="noopener noreferrer">@link.Label</a>
-                        }
-                    </span>
+                    <span class="hint">Don&rsquo;t own it? The studio redraws your own copy, so
+                        you will need one:</span>
+                    @foreach (var group in Buyable)
+                    {
+                        <div class="buy-row">
+                            <span class="buy-what">@group.Key</span>
+                            <span class="buy-stores">
+                                @foreach (var link in group)
+                                {
+                                    <a class="cta2-btn" href="@link.Url" target="_blank"
+                                       rel="noopener noreferrer"
+                                       title="@group.Key on @StoreName(link.Store)">@StoreName(link.Store)</a>
+                                }
+                            </span>
+                        </div>
+                    }
                 </div>
             }
             break;
@@ -433,6 +441,33 @@
     /// and asking again next time costs one click.</summary>
     private GameStore _store = GameStore.Unknown;
     private HostOs _os = HostOs.Unknown;
+
+    private static string StoreName(GameStore store) => store switch
+    {
+        GameStore.Steam => "Steam",
+        GameStore.Gog => "GOG",
+        _ => "elsewhere",
+    };
+
+    /// <summary>Where to buy, by edition, narrowed to the pinned one when there is one. The
+    /// shareware release is not sold, so a workspace pinned to it still sees everything —
+    /// someone on shareware who wants more is shopping for the full game.</summary>
+    private List<IGrouping<string, GamePurchaseLink>> Buyable
+    {
+        get
+        {
+            var links = State.Game.PurchaseLinks.AsEnumerable();
+            if (!State.EditionIsAuto &&
+                State.Game.PurchaseLinks.Any(l => l.EditionId == State.Project.EditionId))
+            {
+                links = links.Where(l => l.EditionId == State.Project.EditionId);
+            }
+            return links
+                .GroupBy(l => State.Game.Editions.FirstOrDefault(e => e.Id == l.EditionId)?.Name
+                              ?? State.Game.Name)
+                .ToList();
+        }
+    }
 
     private static readonly (GameStore Store, string Label, string Detail)[] Stores =
     [
