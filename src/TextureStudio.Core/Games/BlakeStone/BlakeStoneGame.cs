@@ -130,8 +130,20 @@ public sealed class BlakeStoneGame : IGame
             "Planet Strike v1.0", "ps", "v1.0"),
     ];
 
-    public IGameArchive OpenArchive(byte[] bytes, string fileName) =>
-        new VswapArchive(bytes, fileName);
+    /// <summary>One VSWAP is the whole game as far as art goes, so the listing is not consulted
+    /// — the locator already decided which file this copy's is.</summary>
+    public IReadOnlyList<string> AssetPathsFor(GameEdition edition, IReadOnlyList<string> listing) =>
+        [edition.ImportFile];
+
+    public IGameArchive OpenArchive(IReadOnlyList<GameAssetFile> files)
+    {
+        if (files.Count != 1)
+        {
+            throw new InvalidDataException(
+                $"Blake Stone reads one VSWAP file; got {files.Count}.");
+        }
+        return new VswapArchive(files[0].Bytes, files[0].Path);
+    }
 
     /// <summary>The file extension names the release outright (BS6 = six episodes, BS1 = the
     /// one-episode shareware, VSI = Planet Strike), so it decides whenever it is one we know.

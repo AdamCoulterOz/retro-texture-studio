@@ -44,18 +44,40 @@ Everything a *source game* dictates sits behind `Games/IGame`; everything after
 the tiles are decoded is game-agnostic. One workspace targets one game
 (`Project.GameId`) and one edition (`Project.EditionId`, empty = detect).
 
-| Concern | Interface member | Blake Stone |
-| --- | --- | --- |
-| Asset container | `OpenArchive` → `IGameArchive` | `VswapArchive` over `VswapFile` + `TileDecoders` + `BlakeStonePalette` |
-| Tile identity | `IGameArchive.Tiles` (`GameTile`), `KindOf` | `w22` walls (Full), `s53` sprites (Cutout) |
-| Workspace file names | `WorkspaceFileName` | `w12` → `wall_00012.png` |
-| Which release | `Editions`, `DetectEdition` | extension: `.BS6` full, `.BS1` shareware, `.VSI` Planet Strike |
-| Import UI | `ImportAccept`, `ImportHint` | `.BS6,.BS1,.VSI` |
-| Light/dark convention | `DefaultLightSource`, `AutoPairRole`, `AutoPairCategory`, `AutoPairDescription` | odd wall ← even sibling |
-| Pack contents | `PlanPack(project, edition, redrawKeys)` → `PackPlan` | `aog/wall_00000012.png`, darks synthesized |
-| Install steps | `InstallGuide` | links to BStone + its addon and external-texture docs |
-| Engine reference data | `Metadata` → `IGameMetadata` | `canonical-sprites.json`, `SPR_*` constant parsing |
-| Finding installed copies | `Locator` → `IGameLocator` | bounded walk for `AUDIOHED.*` markers, `VSWAP.*` art |
+| Concern | Interface member | Blake Stone | Stardew Valley |
+| --- | --- | --- | --- |
+| Which files to read | `AssetPathsFor(edition, listing)` | `VSWAP.<ext>` | every catalogued `Content/**.xnb` |
+| Asset container | `OpenArchive(files)` → `IGameArchive` | `VswapArchive` over `VswapFile` + `TileDecoders` + `BlakeStonePalette` | `StardewArchive` over `XnbFile` + `LzxDecoder` |
+| Tile identity | `IGameArchive.Tiles` (`GameTile`), `KindOf` | `w22` walls (Full), `s53` sprites (Cutout) | `ch-abigail.0007` frames (Cutout), `ts-…` terrain (Full) |
+| Workspace file names | `WorkspaceFileName` | `w12` → `wall_00012.png` | `ch-abigail.0007.png` |
+| Which release | `Editions`, `DetectEdition` | extension: `.BS6` full, `.BS1` shareware, `.VSI` Planet Strike | one edition |
+| Import UI | `ImportAccept`, `ImportHint` | `.BS6,.BS1,.VSI` | folder only — a lone `.xnb` is refused |
+| Light/dark convention | `DefaultLightSource`, `AutoPairRole`, `AutoPairCategory`, `AutoPairDescription` | odd wall ← even sibling | none; the engine tints at draw time |
+| Sheet grids | `IGameArchive.SheetLayouts` → `Project.SheetLayouts` | none | one per sliced XNB |
+| Pack contents | `PlanPack(project, edition, redrawKeys)` → `PackPlan` | `aog/wall_00000012.png`, darks synthesized | `assets/Characters/Abigail.png`, stitched at 2× |
+| Install steps | `InstallGuide` | links to BStone + its addon and external-texture docs | links to HD Sprites |
+| Engine reference data | `Metadata` → `IGameMetadata` | `canonical-sprites.json`, `SPR_*` constant parsing | none |
+| Finding installed copies | `Locator` → `IGameLocator` | bounded walk for `AUDIOHED.*` markers, `VSWAP.*` art | bounded walk for a `Content/` holding Characters+Portraits+Maps |
+
+### One texture per file, or sheets
+
+The two shipped games sit at opposite ends of one axis, and most of the game
+layer's shape comes from spanning it.
+
+**Blake Stone** is one texture per file both ways in: VSWAP hands out one chunk
+per tile, and bstone probes for one PNG per texture. Nothing has to be cut up or
+put back together.
+
+**Stardew Valley** is sheets at both ends. Its Content folder is ~3,550 XNBs,
+each holding one big sprite sheet, and where one sprite ends and the next begins
+is not in the file — it is in the game's own C#. So `StardewArchive` **slices**
+on import against a hand-written catalogue (`StardewSheets`), and `PlanPack`
+**stitches** on the way out. Between those two points every stage of the studio
+sees ordinary small tiles and never learns a sheet was involved.
+
+Slicing and stitching must be exact inverses. A test stitches a real sliced
+sheet straight back and requires the source bytes, because an off-by-one row in
+a 14-row walk sheet is not something a looser check would catch.
 
 ### Tile identity and tile kind
 
@@ -127,8 +149,12 @@ trips and is not worth doing on a session that already has its art.
 ### Adding a game
 
 1. Implement `IGame` and `IGameArchive` under `Core/Games/<YourGame>/`. Reuse
-   `Core/Formats` if the game is Wolfenstein-family — the VSWAP container and
-   tile codecs are shared; only the palette is per-game.
+   `Core/Formats` where it fits — the VSWAP container and tile codecs are shared
+   by the whole Wolfenstein family (only the palette is per-game), and
+   `XnbFile`/`LzxDecoder` read any XNA-built content, not just Stardew's.
+   If the game's art is sprite sheets, slice in the archive and stitch in
+   `PlanPack`; record the grids in `Project.SheetLayouts` so packing works
+   without the game's files.
 2. Optionally implement `IGameMetadata` and ship its table in
    `App/wwwroot/`.
 3. Optionally implement `IGameLocator` so users need not hunt for their install
@@ -517,9 +543,14 @@ region coordinates stay exact regardless of how the responsive preview is sized.
 ## Packing
 
 `IGame.PlanPack` decides what a pack contains: one `PackEntry` per file, naming
-where it goes, **which tile's redraw supplies its pixels** (not always the tile
-the file is for — a derived dark is made from its light source's art) and what
-transform to apply. Planning is pure, so the same plan drives both callers:
+where it goes and the `PackPlacement`s that supply its pixels. A placement names
+**which tile's art** (not always the tile the file is for — a derived dark is
+made from its light source's), **which copy** of it (`PackSource.Redraw` or
+`.Original`), what transform to apply, and optionally where it lands. A file
+with one placement and no canvas simply *is* that redraw, which is every file a
+one-texture-per-file game produces; a file with a canvas and many placements is
+a stitched sheet. `PackComposer` turns either into an image, so the two callers
+below cannot drift. Planning is pure, so the same plan drives both:
 
 - **In the app** — the *Pack* button in the Game drawer, under "Installing a
   pack", writes `<workspace>/pack/…` straight through the workspace handle, reading redraws
@@ -541,6 +572,27 @@ bstone's hardware renderer probes inside any VFS search path — so pointing it 
 the folder plus the External Textures option is the whole install story, and no
 engine changes are needed. `IGame.InstallGuide` supplies those links rather than
 spelled-out commands, which differ per platform and go stale here.
+
+For Stardew Valley the result is `pack/assets/<Content path>.png` at exactly 2×,
+which is what the HD Sprites mod loads. Two consequences fall out of the engine
+replacing a sheet *whole*:
+
+- **Every cell is placed, not just the redrawn ones.** A cell nobody has drawn
+  yet is planned from `PackSource.Original` and enlarged by whole-number
+  nearest-neighbour. Leaving it out would be a transparent hole in game rather
+  than the original sprite, so a partly redrawn pack would be a broken one.
+- **Only sheets with at least one redraw are written.** The mod falls back to the
+  game's own art for anything the pack does not contain, so shipping untouched
+  sheets would cost megabytes to change nothing.
+
+The grids needed to stitch are recorded at import into `Project.SheetLayouts`,
+because packing has to work from `project.json` alone — the CLI never opens the
+game's files, and a workspace outlives the install it came from.
+
+Content Patcher would be the more obvious target, and it cannot do this job:
+Stardew indexes sheets by base-resolution rectangles, so a 2× sheet handed to it
+draws the wrong quarter of every sprite. Scaling that indexing is precisely what
+HD Sprites exists for.
 
 ## UI composition
 

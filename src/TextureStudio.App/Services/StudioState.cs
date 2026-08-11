@@ -26,7 +26,7 @@ public sealed class StudioState(
     private readonly Dictionary<string, RgbaImage> _derivedDarks = [];
     private readonly Dictionary<string, string> _urlCache = [];
     private readonly HashSet<string> _urlPending = [];
-    private byte[]? _sourceBytes;
+    private IReadOnlyList<GameAssetFile> _sourceFiles = [];
     private CancellationTokenSource? _autoSaveCts;
     private Task? _autoSaveTask;
 
@@ -240,13 +240,14 @@ public sealed class StudioState(
                 {
                     break;
                 }
-                if (!_redraws.TryGetValue(entry.SourceTileKey, out var art))
+                var art = PackComposer.Compose(entry, (tileKey, source) =>
+                    source == PackSource.Original
+                        ? _originals.GetValueOrDefault(tileKey)
+                        : _redraws.GetValueOrDefault(tileKey),
+                    Project.DarkParams);
+                if (art is null)
                 {
-                    continue; // planned from a redraw that has since been dropped
-                }
-                if (entry.Transform == PackTransform.Darken)
-                {
-                    art = DarkGenerator.Apply(art, Project.DarkParams);
+                    continue; // planned from art that has since been dropped
                 }
                 // Each encode is a browser round trip, which yields on its own — so the UI
                 // stays responsive without an explicit delay; only the status is throttled.
@@ -395,8 +396,8 @@ public sealed class StudioState(
         {
             Busy = true;
             SetStatus($"Reading {source.AssetFileName} from {source.DisplayPath}…", "Progress");
-            var bytes = await content.ReadAsync(source.AssetPath);
-            if (bytes is null or { Length: 0 })
+            var files = await ReadAssetFilesAsync(source);
+            if (files.Count == 0)
             {
                 Fail($"Could not read {source.AssetPath}, re-grant the search folder.");
                 return;
@@ -409,7 +410,7 @@ public sealed class StudioState(
             {
                 Project.EditionId = source.Edition.Id;
             }
-            LoadGameData(bytes, source.AssetFileName);
+            LoadGameData(files);
         }
         catch (Exception ex)
         {
@@ -929,19 +930,113 @@ public sealed class StudioState(
             Game.KnownAssetVersions.FirstOrDefault(v => v.Sha1 == sha1), sha1);
     }
 
+    /// <summary>Read every file the game wants out of a located copy.
+    ///
+    /// The game names the files and the app fetches them, because only the app can read a
+    /// directory. For a single-file game that is one named read; for Stardew Valley it is a walk
+    /// of the copy's tree followed by a few hundred.</summary>
+    private async Task<IReadOnlyList<GameAssetFile>> ReadAssetFilesAsync(GameSource source)
+    {
+        var listing = await ListContentFilesAsync(source.DirectoryPath);
+        var wanted = Game.AssetPathsFor(source.Edition, listing);
+        var files = new List<GameAssetFile>(wanted.Count);
+        var read = 0;
+        foreach (var relative in wanted)
+        {
+            var full = source.DirectoryPath.Length == 0 ? relative : $"{source.DirectoryPath}/{relative}";
+            var bytes = await content.ReadAsync(full);
+            if (bytes is { Length: > 0 })
+            {
+                files.Add(new GameAssetFile(relative, bytes));
+            }
+            if (++read % 50 == 0)
+            {
+                SetStatus($"Reading game data… {read}/{wanted.Count}", "Progress");
+            }
+        }
+        return files;
+    }
+
+    /// <summary>Every file at or below a directory in the granted search root, root-relative.
+    /// Bounded the same way the locators are, so a mis-aimed grant gives up instead of
+    /// hanging.</summary>
+    private async Task<IReadOnlyList<string>> ListContentFilesAsync(string root)
+    {
+        const int maxDirectories = 4096;
+        var files = new List<string>();
+        var queue = new Queue<string>([root]);
+        var visited = 0;
+        while (queue.Count > 0 && visited < maxDirectories)
+        {
+            var path = queue.Dequeue();
+            visited++;
+            var entries = await ((IDirectoryTree)content).ListAsync(path, CancellationToken.None);
+            foreach (var file in entries.Files)
+            {
+                files.Add(path.Length == 0 ? file : $"{path}/{file}");
+            }
+            foreach (var directory in entries.Directories)
+            {
+                queue.Enqueue(path.Length == 0 ? directory : $"{path}/{directory}");
+            }
+        }
+        // Paths come back relative to the granted root; the game wants them relative to the copy.
+        return root.Length == 0
+            ? files
+            : [.. files.Select(path => path.StartsWith(root + "/", StringComparison.Ordinal)
+                ? path[(root.Length + 1)..]
+                : path)];
+    }
+
+    /// <summary>Workspace mirrors are one flat directory — <c>wsList</c> reads a single level —
+    /// so a nested asset path is folded into the file name and unfolded on the way back. A
+    /// single-file game's name contains no separator, so its mirror is untouched by this and old
+    /// workspaces keep loading.</summary>
+    private const string SourcePathSeparator = "__";
+
+    private static string FlattenSourcePath(string path) =>
+        path.Replace("/", SourcePathSeparator);
+
+    private static string UnflattenSourcePath(string name) =>
+        name.Replace(SourcePathSeparator, "/");
+
+    /// <summary>Identity of a whole import. One file hashes to itself, so a single-file game's
+    /// digest is unchanged and its <c>KnownAssetVersions</c> table keeps matching. Several files
+    /// hash as a digest of their own path/digest pairs, which identifies the <i>set</i> — no
+    /// published table names such a thing today, so it serves as a fingerprint the user can
+    /// compare rather than a version claim.</summary>
+    private GameAssetIdentity IdentifyAssets(IReadOnlyList<GameAssetFile> files)
+    {
+        if (files.Count == 1)
+        {
+            return IdentifyAssets(files[0].Bytes);
+        }
+        var lines = files
+            .OrderBy(file => file.Path, StringComparer.Ordinal)
+            .Select(file =>
+                $"{file.Path} {Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(file.Bytes))}");
+        return IdentifyAssets(System.Text.Encoding.UTF8.GetBytes(string.Join('\n', lines)));
+    }
+
     /// <summary>Whether a file is the edition this workspace is pinned to. Always true on auto,
     /// where the file decides. Opening the archive is the only way to ask — the extension is a
     /// strong hint and the detector uses it, but a renamed file has to be read.</summary>
     public bool MatchesPinnedEdition(IGameArchive archive) =>
         EditionIsAuto || Game.DetectEdition(archive).Id == Project.EditionId;
 
-    public void LoadGameData(byte[] bytes, string fileName,
+    public void LoadGameData(IReadOnlyList<GameAssetFile> files,
                              GameDataRoute via = GameDataRoute.Search)
     {
-        Archive = Game.OpenArchive(bytes, fileName);
+        Archive = Game.OpenArchive(files);
         GameDataVia = via;
-        _sourceBytes = bytes;
-        AssetIdentity = IdentifyAssets(bytes);
+        _sourceFiles = files;
+        AssetIdentity = IdentifyAssets(files);
+        // A sheet-stitching game can only rebuild its sheets at pack time from grids recorded
+        // now, while the game's own files are in reach. Written into the project so the Pack CLI
+        // — which never sees them — can plan the same pack.
+        Project.SheetLayouts = Archive.SheetLayouts.Count == 0
+            ? []
+            : Archive.SheetLayouts.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         TileKeys.Clear();
         _originals.Clear();
         _urlCache.Clear();
@@ -954,9 +1049,10 @@ public sealed class StudioState(
             _fileToTile[Game.WorkspaceFileName(tile.Id)] = tile.Id;
             TileKeys.Add(tile.Id);
         }
-        SetLoadingOrStatus($"{Game.Name}, {Edition.Name} game data from {fileName}: " +
+        var label = files.Count == 1 ? files[0].Path : $"{files.Count} files";
+        SetLoadingOrStatus($"{Game.Name}, {Edition.Name} game data from {label}: " +
                   $"{TileKeys.Count} tiles.");
-        _ = DecodeAllAndPersistAsync(fileName);
+        _ = DecodeAllAndPersistAsync(label);
     }
 
     /// <summary>Where a tile's art lives inside the workspace — the game decides, so the
@@ -965,7 +1061,7 @@ public sealed class StudioState(
 
     /// <summary>Decode every tile up front; when a workspace is open, persist the decoded
     /// originals (and the source archive itself) so the folder is a self-contained mirror.</summary>
-    private async Task DecodeAllAndPersistAsync(string fileName)
+    private async Task DecodeAllAndPersistAsync(string label)
     {
         var allKeys = TileKeys.ToList();
         var persist = workspace.IsOpen && !workspace.WritesBlocked;
@@ -973,7 +1069,10 @@ public sealed class StudioState(
         {
             try
             {
-                await workspace.WriteAsync($"source/{fileName}", _sourceBytes!);
+                foreach (var file in _sourceFiles)
+                {
+                    await workspace.WriteAsync($"source/{FlattenSourcePath(file.Path)}", file.Bytes);
+                }
                 // Skip re-writing originals when the workspace already holds this set.
                 var existing = await workspace.ListAsync("originals");
                 persist = existing.Length != allKeys.Count;
@@ -1019,7 +1118,7 @@ public sealed class StudioState(
                                    + (persist ? " (writing workspace)" : ""), "Progress");
             }
         }
-        SetLoadingOrStatus(kind: "Progress", message: $"{fileName}: {TileKeys.Count} tiles decoded" +
+        SetLoadingOrStatus(kind: "Progress", message: $"{label}: {TileKeys.Count} tiles decoded" +
                   (workspace.IsOpen ? $", workspace '{workspace.Name}' up to date." : "."));
         await EnsureItemLayerAsync();
     }
@@ -3264,7 +3363,7 @@ public sealed class StudioState(
     {
         Archive = null;
         GameDataVia = GameDataRoute.None;
-        _sourceBytes = null;
+        _sourceFiles = [];
         TileKeys.Clear();
         _originals.Clear();
         _redraws.Clear();
@@ -3344,16 +3443,24 @@ public sealed class StudioState(
         var sources = await workspace.ListAsync("source");
         if (Archive is null && sources.Length > 0)
         {
-            var sourceBytes = await workspace.ReadAsync($"source/{sources[0]}");
-            if (sourceBytes is not null)
+            var mirrored = new List<GameAssetFile>(sources.Length);
+            foreach (var name in sources.OrderBy(n => n, StringComparer.Ordinal))
+            {
+                if (await workspace.ReadAsync($"source/{name}") is { Length: > 0 } bytes)
+                {
+                    mirrored.Add(new GameAssetFile(UnflattenSourcePath(name), bytes));
+                }
+            }
+            if (mirrored.Count > 0)
             {
                 try
                 {
-                    LoadGameData(sourceBytes, sources[0]);
+                    LoadGameData(mirrored);
                 }
                 catch (Exception ex)
                 {
-                    SetStatus($"⚠ '{sources[0]}' is not {Game.Name} game data " +
+                    var what = mirrored.Count == 1 ? $"'{mirrored[0].Path}'" : "the mirrored source";
+                    SetStatus($"⚠ {what} is not {Game.Name} game data " +
                               $"({FirstLine(ex.Message)}), check the workspace's game in " +
                               "Settings → Game.");
                 }

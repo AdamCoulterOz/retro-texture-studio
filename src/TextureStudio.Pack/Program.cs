@@ -49,8 +49,9 @@ static void SavePng(RgbaImage img, string path)
         StbImageWriteSharp.ColorComponents.RedGreenBlueAlpha, stream);
 }
 
-string RedrawPath(string tileId) =>
-    Path.Combine(ws, "redraws", game.WorkspaceFileName(tileId));
+string ArtPath(string tileId, PackSource source) =>
+    Path.Combine(ws, source == PackSource.Original ? "originals" : "redraws",
+                 game.WorkspaceFileName(tileId));
 
 // The redraws on disk are the art available to pack. Only the game can name them, so the
 // mapping is built by asking it for each id it knows rather than parsing the file names.
@@ -69,10 +70,16 @@ var plan = game.PlanPack(project, edition, redrawKeys);
 var packed = 0;
 foreach (var entry in plan.Entries)
 {
-    var image = LoadPng(RedrawPath(entry.SourceTileKey));
-    if (entry.Transform == PackTransform.Darken)
+    // A sheet-stitching game plans placements for art that may not be on disk (an un-redrawn
+    // frame falls back to its original); missing files are a planned outcome, not an error.
+    var image = PackComposer.Compose(entry, (tileId, source) =>
     {
-        image = DarkGenerator.Apply(image, project.DarkParams);
+        var path = ArtPath(tileId, source);
+        return File.Exists(path) ? LoadPng(path) : null;
+    }, project.DarkParams);
+    if (image is null)
+    {
+        continue;
     }
     var packPath = Path.Combine(outDir, entry.Path.Replace('/', Path.DirectorySeparatorChar));
     Directory.CreateDirectory(Path.GetDirectoryName(packPath)!);

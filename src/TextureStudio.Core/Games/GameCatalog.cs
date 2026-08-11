@@ -1,4 +1,5 @@
 using TextureStudio.Core.Games.BlakeStone;
+using TextureStudio.Core.Games.StardewValley;
 
 namespace TextureStudio.Core.Games;
 
@@ -10,7 +11,7 @@ public sealed class GameCatalog
 
     /// <summary>The built-in games, in chooser order. Add new plugins here.</summary>
     public GameCatalog()
-        : this(new BlakeStoneGame())
+        : this(new BlakeStoneGame(), new StardewGame())
     {
     }
 

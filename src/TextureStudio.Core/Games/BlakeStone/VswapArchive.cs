@@ -43,6 +43,11 @@ public sealed class VswapArchive : IGameArchive
     /// heuristic counts addressable chunks, not the ones that happen to have art.</summary>
     internal int RawSpriteCount => _file.SpriteCount;
 
+    /// <summary>None: VSWAP holds one texture per chunk, so there is no sheet to put back
+    /// together at pack time.</summary>
+    public IReadOnlyDictionary<string, SheetLayout> SheetLayouts { get; } =
+        new Dictionary<string, SheetLayout>();
+
     public RgbaImage Decode(string tileId)
     {
         var index = BlakeStoneTiles.IndexOf(tileId);

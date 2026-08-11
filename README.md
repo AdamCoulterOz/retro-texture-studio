@@ -6,11 +6,12 @@ genuinely *redrawn* — composed into sprite sheets, sent to an image model with
 rich per-cell context, then sliced, alpha-keyed, hand-placed and packed — not
 batch-upscaled.
 
-Games are plugins. The first one ships in the box:
+Games are plugins. Two ship in the box:
 
-| Game | Editions | Source port |
+| Game | Editions | Pack loaded by |
 | --- | --- | --- |
-| **Blake Stone** | Aliens of Gold (full + shareware), Planet Strike | [BStone](https://github.com/bibendovsky/bstone) |
+| **Blake Stone** | Aliens of Gold (full + shareware), Planet Strike | [BStone](https://github.com/bibendovsky/bstone) source port |
+| **Stardew Valley** | 1.6 | [HD Sprites](https://www.nexusmods.com/stardewvalley/mods/49679) (SMAPI) |
 
 **Use it here: <https://adamcoulteroz.github.io/retro-texture-studio/>**
 
@@ -24,7 +25,10 @@ the model provider with your own key.
 - A **Chromium browser** (Chrome or Edge) — the workspace uses the File
   System Access API.
 - Your own legally owned **game data** for the game you pick. For Blake Stone
-  that's `VSWAP.BS6` (Aliens of Gold) or `VSWAP.VSI` (Planet Strike).
+  that's `VSWAP.BS6` (Aliens of Gold) or `VSWAP.VSI` (Planet Strike). For
+  Stardew Valley it's the game's `Content` folder — grant the folder it was
+  installed under and the locator finds it, including inside the macOS app
+  bundle.
 - A **Gemini** or **OpenAI** API key for generation.
 
 ## Workflow
@@ -72,5 +76,7 @@ GPL-2.0-or-later — see [LICENSE](LICENSE). The Blake Stone plugin's VSWAP,
 palette and sprite handling is ported from
 [BStone](https://github.com/bibendovsky/bstone) by Boris I. Bendovsky, based on
 the Blake Stone source by JAM Productions, published under the GPL by Apogee
-Software. Blake Stone remains a trademark of its owners; this tool ships no
-game data.
+Software. The LZX decompressor behind the XNB reader follows the format
+description and the semantics of [libmspack](https://www.cabextract.org.uk/libmspack/)
+by Stuart Caie (LGPL-2.1-or-later). Blake Stone and Stardew Valley remain
+trademarks of their owners; this tool ships no game data.

@@ -29,7 +29,7 @@ public class CoreTests
             return; // No game data on this machine; format coverage comes from the real-data run.
         }
         var game = new BlakeStoneGame();
-        var archive = game.OpenArchive(File.ReadAllBytes(VswapPath), "VSWAP.BS6");
+        var archive = game.OpenArchive([new GameAssetFile("VSWAP.BS6", File.ReadAllBytes(VswapPath))]);
         var walls = archive.Tiles.Where(t => t.Kind == TileKind.Full).ToList();
         var cutouts = archive.Tiles.Where(t => t.Kind == TileKind.Cutout).ToList();
         Assert.Equal(202, walls.Count);
@@ -524,19 +524,26 @@ public class CoreTests
         var plan = game.PlanPack(project, BlakeStoneGame.AliensOfGold,
             ["w12", "w20", "s7"]);
 
-        var byPath = plan.Entries.ToDictionary(e => e.Path);
+        // Blake Stone's engine loads one texture per file, so every entry is a lone placement
+        // covering the whole file — no canvas, nothing stitched.
+        (string Key, PackTransform Transform) Only(string path)
+        {
+            var entry = plan.Entries.Single(e => e.Path == path);
+            Assert.Null(entry.Canvas);
+            var placement = Assert.Single(entry.Placements);
+            Assert.Null(placement.Target);
+            Assert.Equal(PackSource.Redraw, placement.Source);
+            return (placement.SourceTileKey, placement.Transform);
+        }
+
         Assert.Equal(4, plan.Entries.Count);
         // The light wall and the plain sprite pack as drawn.
-        Assert.Equal(("w12", PackTransform.None),
-            (byPath["aog/wall_00000012.png"].SourceTileKey, byPath["aog/wall_00000012.png"].Transform));
-        Assert.Equal(("s7", PackTransform.None),
-            (byPath["aog/sprite_00000007.png"].SourceTileKey, byPath["aog/sprite_00000007.png"].Transform));
+        Assert.Equal(("w12", PackTransform.None), Only("aog/wall_00000012.png"));
+        Assert.Equal(("s7", PackTransform.None), Only("aog/sprite_00000007.png"));
         // The derived dark has no art of its own — it is darkened from its light sibling.
-        Assert.Equal(("w12", PackTransform.Darken),
-            (byPath["aog/wall_00000013.png"].SourceTileKey, byPath["aog/wall_00000013.png"].Transform));
+        Assert.Equal(("w12", PackTransform.Darken), Only("aog/wall_00000013.png"));
         // The alternate dark darkens itself.
-        Assert.Equal(("w20", PackTransform.Darken),
-            (byPath["aog/wall_00000020.png"].SourceTileKey, byPath["aog/wall_00000020.png"].Transform));
+        Assert.Equal(("w20", PackTransform.Darken), Only("aog/wall_00000020.png"));
         Assert.Equal(2, plan.TransformedCount);
         // The one with no usable art is reported rather than silently dropped.
         Assert.Equal("w41", Assert.Single(plan.SkippedTileKeys));
@@ -617,6 +624,9 @@ public class CoreTests
             [.. Enumerable.Range(0, spriteCount).Select(i => new GameTile($"s{i}", TileKind.Cutout))];
 
         public RgbaImage Decode(string tileId) => new(64, 64);
+
+        public IReadOnlyDictionary<string, SheetLayout> SheetLayouts { get; } =
+            new Dictionary<string, SheetLayout>();
     }
 
     // ---- Locator ----

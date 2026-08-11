@@ -996,3 +996,52 @@ Three changes that each pick one job for one mark.
   `!important`, and `display:none` is the only thing that removes it — which
   takes the click target with it. The indicator stays as an invisible hit target
   laid over the painted chevron, so clicking it still opens the list.
+
+## 2026-08-12: Add Stardew Valley, and Teach the Game Layer About Sheets
+
+Blake Stone is one texture per file at both ends, so the plugin interface had
+quietly assumed that everywhere. Stardew Valley is sheets at both ends, and
+adding it meant spanning the axis rather than special-casing one game.
+
+- **Wrote an XNB reader with its own LZX decompressor.** Stardew ships 3,550
+  `.xnb` files and no PNGs, LZX-compressed under an XNA 4.0 header, so there was
+  no way in without one. Written against the format description and libmspack's
+  semantics (LGPL-2.1) and explicitly **not** MonoGame's `LzxDecoder.cs`, which
+  is Ms-PL and GPL-incompatible — the obvious copy-paste is the wrong one, so the
+  file says so at the top. Verified by decoding all 1,019 textures in a real
+  install with zero failures; a wrong bit fails the format's own
+  `dataSize == w×h×4` check, so a clean sweep of a thousand files is a real
+  result rather than a smoke test.
+- **Slice on import, stitch on pack.** An XNB holds one big sheet, and where one
+  sprite ends is in the game's C#, not the file — so `StardewSheets` states the
+  grids and `StardewArchive` cuts them up. Everything between the archive and
+  `PlanPack` sees ordinary tiles and never learns a sheet existed. A test
+  stitches a real sliced sheet back and demands the source bytes: the two have to
+  be exact inverses, and an off-by-one row in a 14-row walk sheet would otherwise
+  ship silently.
+- **`OpenArchive` takes a list of files, and the game names them.** Core cannot
+  read a filesystem, so `AssetPathsFor` returns paths and the caller fetches
+  them. Blake Stone returns one and is unchanged.
+- **A `PackEntry` became a file made of placements.** Each names a tile, which
+  copy of it (redraw or original) and where it lands; one placement with no
+  canvas is the old behaviour exactly. `PackComposer` renders either, so the CLI
+  and the browser cannot drift.
+- **Un-redrawn cells pack from the original, enlarged nearest-neighbour.** The
+  engine replaces a sheet whole, so a missing cell is a transparent hole in game,
+  not a gap that falls back. Bilinear would have blurred precisely the tiles
+  nobody had got to yet — the tool smearing the game rather than marking a
+  placeholder.
+- **HD Sprites, not Content Patcher.** Content Patcher is the maintained,
+  universal choice and cannot do this: Stardew indexes sheets by base-resolution
+  rectangles, so a 2× sheet draws the wrong quarter of every sprite. Scaling that
+  indexing is what HD Sprites is for. It is the weakest link here — the original
+  is SMAPI 3.0-era and the 1.6 update is unofficial — and it is the one thing
+  worth re-checking before anyone relies on a pack.
+- **The terrain catalogue is deliberately partial.** All 77 of `Content/Maps`'
+  tilesheets at 16×16 is ~87,000 tiles, and import decodes and mirrors every one.
+  Eight named sheets keep the total near 18,700, which is still an order of
+  magnitude past Blake Stone and the main thing to watch when the import is first
+  run in a browser.
+- **Nothing is claimed about Stardew versions.** `KnownAssetVersions` stays empty:
+  hundreds of independently-moving files cannot be named by a digest the way one
+  VSWAP can.

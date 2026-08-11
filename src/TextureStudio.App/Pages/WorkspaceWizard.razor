@@ -729,7 +729,7 @@
             // Read it before committing. A workspace pinned to one edition cannot take another's
             // data — the tile set differs — and the extension only hints, so a renamed file has
             // to be opened to be told apart.
-            var probe = State.Game.OpenArchive(bytes, e.File.Name);
+            var probe = State.Game.OpenArchive([new GameAssetFile(e.File.Name, bytes)]);
             if (!State.MatchesPinnedEdition(probe))
             {
                 State.Fail($"{e.File.Name} is {State.Game.DetectEdition(probe).Name}, but this " +
@@ -737,7 +737,7 @@
                            "Game settings, or pick that edition's file.");
                 return;
             }
-            State.LoadGameData(bytes, e.File.Name, StudioState.GameDataRoute.File);
+            State.LoadGameData([new GameAssetFile(e.File.Name, bytes)], StudioState.GameDataRoute.File);
         }
         catch (Exception ex)
         {

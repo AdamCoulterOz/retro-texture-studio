@@ -8,10 +8,16 @@ source ports. Textures are genuinely *redrawn* — composed into sprite sheets, 
 to an image model with rich per-cell context, then sliced, alpha-keyed,
 hand-placed and packed — not batch-upscaled.
 
-**Games are plugins** (`Core/Games/IGame`). One ships today: **Blake Stone**
+**Games are plugins** (`Core/Games/IGame`). Two ship today: **Blake Stone**
 (Aliens of Gold full/shareware, Planet Strike) targeting the
-[BStone](https://github.com/bibendovsky/bstone) source port. Each workspace picks
-its game and edition; everything downstream of tile decoding is game-agnostic.
+[BStone](https://github.com/bibendovsky/bstone) source port, and **Stardew
+Valley** (1.6) targeting the [HD Sprites](https://www.nexusmods.com/stardewvalley/mods/49679)
+SMAPI mod. Each workspace picks its game and edition; everything downstream of
+tile decoding is game-agnostic.
+
+The two are deliberately opposite in shape, which is what keeps the abstraction
+honest: Blake Stone is one texture per file at both ends, Stardew is sprite
+sheets at both ends — sliced into tiles on import and stitched back on pack.
 
 - Repo: <https://github.com/AdamCoulterOz/retro-texture-studio> (public, GPL-2.0-or-later)
 - Live: <https://adamcoulteroz.github.io/retro-texture-studio/> (published from `gh-pages`)
@@ -30,8 +36,9 @@ provider with the user's own key.
 1. **Choose the game** for the workspace (*Settings → Game*, or the topbar chip),
    then **import** its data. Grant a folder to search and the game's locator
    finds installed copies inside it — including in macOS application bundles —
-   or pick the file yourself (`VSWAP.BS6`/`.BS1`/`.VSI` for Blake Stone). All
-   tiles eager-decode into `originals/`.
+   or pick the file yourself (`VSWAP.BS6`/`.BS1`/`.VSI` for Blake Stone; Stardew
+   needs the folder, since its art is hundreds of XNBs). All tiles eager-decode
+   into `originals/`.
 2. **Curate** items/frames (names, purposes, roles, categories, prompt aliases).
 3. **Group** tiles into sheets; optionally **join** contiguous cells into seamless
    runs (murals that must flow across cell edges).
@@ -46,9 +53,11 @@ provider with the user's own key.
 7. **Pack** — the *Pack* button in the Game drawer, under "Installing a pack",
    writes `<workspace>/pack/…` in
    whatever layout the game asks for (Blake Stone:
-   `pack/aog/{wall|sprite}_<id:08>.png`, mapped from `w`/`s` ids); `TextureStudio.Pack <workspace>` does
-   the same from the CLI. Point the source port at that folder — the Game drawer
-   links to its download and its own mod-loading docs.
+   `pack/aog/{wall|sprite}_<id:08>.png`, mapped from `w`/`s` ids; Stardew:
+   `pack/assets/<Content path>.png`, whole sheets stitched at 2×);
+   `TextureStudio.Pack <workspace>` does
+   the same from the CLI. Point the source port or loader mod at that folder —
+   the Game drawer links to its download and its own mod-loading docs.
 
 Status at time of writing: ~939 Blake Stone textures packed and played in-game for
 hours. The remaining content gap is non-Goldfire bosses and menus (menus are a
@@ -60,7 +69,8 @@ different engine system, out of scope for external textures).
 | --- | --- |
 | `src/TextureStudio.Core/` | Pure logic, no UI. Game plugins, sheet compose/slice, alpha keying, dark generation, model clients. |
 | `src/TextureStudio.Core/Games/` | `IGame` / `IGameArchive` / `IGameMetadata` / `IGameLocator` / `IDirectoryTree`, plus `GameTile`, `GameEdition`, `PackPlan` and `GameCatalog` — everything a source game dictates. See ARCHITECTURE.md for the member-by-member map. |
-| `src/TextureStudio.Core/Games/BlakeStone/` | The one shipped plugin: `BlakeStoneGame` (editions, pairing, pack plan, install links), `BlakeStoneTiles` (the only place `w`/`s` ids mean anything), `VswapArchive`, `BlakeStonePalette`, `BlakeStoneMetadata`, `BlakeStoneLocator`. Ported from bstone, hence GPL. |
+| `src/TextureStudio.Core/Games/BlakeStone/` | One of two shipped plugins: `BlakeStoneGame` (editions, pairing, pack plan, install links), `BlakeStoneTiles` (the only place `w`/`s` ids mean anything), `VswapArchive`, `BlakeStonePalette`, `BlakeStoneMetadata`, `BlakeStoneLocator`. Ported from bstone, hence GPL. |
+| `src/TextureStudio.Core/Games/StardewValley/` | The sheet-slicing plugin: `StardewGame` (catalogue wiring, 2× stitched pack plan, HD Sprites links), `StardewSheets` (which Content assets are sliced and on what grid — the only place tile ids mean anything), `StardewArchive` (slices XNBs into tiles, one-sheet decode cache), `StardewLocator`. |
 | `src/TextureStudio.App/Services/ContentSearchService.cs` | The read-only folder granted for the locator to search — an `IDirectoryTree` over a second File System Access handle, remembered separately from the workspace. |
 | `src/TextureStudio.App/wwwroot/{manifest.webmanifest,service-worker.js,service-worker.published.js}` | PWA install + offline cache. Dev worker never caches but *does* wait, so the update flow is exercisable locally. |
 | `src/TextureStudio.App/Services/AppUpdateService.cs` | Watches for a waiting service worker and offers the title-bar update button. |
@@ -68,7 +78,8 @@ different engine system, out of scope for external textures).
 | `tools/deploy.sh` | **The only way to deploy.** Publish → base-href rewrite → re-stamp → verify → force-push `gh-pages`. |
 | `tools/sw_manifest.py` | Re-stamps `service-worker-assets.js` for files the deploy edits, and (`--verify`) refuses a tree whose hashes would make the worker's install throw. |
 | `src/TextureStudio.App/Services/BrowserSupport.cs` + `Pages/BrowserGate.razor` | The capability gate: which browser APIs the studio requires, and the blocking overlay shown when one is absent. |
-| `src/TextureStudio.Core/Formats/` | VSWAP container + wall/sprite codecs — shared by the whole Wolfenstein family, so they sit outside any one plugin. |
+| `src/TextureStudio.Core/Formats/` | VSWAP container + wall/sprite codecs (the whole Wolfenstein family shares them), plus `XnbFile` and `LzxDecoder` — XNA's compiled-content container and its compression, which any XNA/MonoGame game needs. Outside any one plugin for that reason. |
+| `src/TextureStudio.Core/Imaging/PackComposer.cs` | Renders one `PackEntry` — a lone redraw, or a sheet stitched from many placements — so the CLI and the browser pack identically. Whole-multiple enlargement is nearest-neighbour, never bilinear. |
 | `src/TextureStudio.Core/Imaging/SheetComposer.cs` | `PlanLayoutRuns` — the layout planner. Seamless runs butt edge-to-edge and never wrap; the grid stays square and at least as wide as the longest run. Returns `PlannedLayout{Manifest, Ghosts, Side}`. |
 | `src/TextureStudio.Core/Imaging/SheetSlicer.cs` | Cuts a returned sheet back into tiles: content-box detection with proportional fallback, per-cell seamless handling, sprite-box erosion, aspect-true sprite tiles on matte. |
 | `src/TextureStudio.Core/Imaging/AlphaKeyer.cs` | `KeyAuto` — alpha-trust for pre-keyed cells, magenta matte key with despill + warm-glow unmix, else border flood. |
@@ -84,7 +95,7 @@ different engine system, out of scope for external textures).
 | `src/TextureStudio.App/wwwroot/js/interop.js` | All pixel work that must not run in C# (`composeSheet`, `composePngGrid`, `pngPreviewDataUrl`, `annotatePng`, `imageSize`, `copyText`, `autoSizePrompt`), plus two File System Access blocks: the read-write workspace (`ws*`) and the read-only content search root (`content*`). |
 | `src/TextureStudio.Pack/` | CLI: workspace → mod dir, from the game's `PlanPack`. `pack <workspace> [out-dir] [--edition <id>]`. |
 | `src/TextureStudio.Rekey/` | CLI: re-slice archived generations against `project.json` manifests. Game-agnostic — it only touches workspace files. |
-| `tests/TextureStudio.Core.Tests/` | 35 tests. The real-data archive test skips when game data is absent (`BSTONE_VSWAP` env override); the locator tests run against an in-memory `IDirectoryTree`. |
+| `tests/TextureStudio.Core.Tests/` | 49 tests. The real-data archive test skips when game data is absent (`BSTONE_VSWAP` env override); the locator tests run against an in-memory `IDirectoryTree`. `StardewTests` builds an uncompressed XNB by hand (no game data may be committed, and nothing here can produce an LZX stream); its slice/stitch round trip needs a real install and skips without one (`STARDEW_CONTENT`). |
 
 ### Workspace layout (user data, not in this repo)
 
@@ -372,7 +383,36 @@ files for a few minutes after that.
   the archive's contents. Sprite count is only the fallback for a renamed file.
 - **Packing is planned, not performed, by the game.** `PlanPack` returns a file
   list; the app and the CLI each read art and write bytes their own way. That is
-  the only reason one packer can serve both a browser and a console app.
+  the only reason one packer can serve both a browser and a console app. The
+  pixel work they share lives in `PackComposer`, so stitching cannot drift
+  between them.
+- **A game's art may be one file or several hundred.** `OpenArchive` takes a list
+  of `GameAssetFile`, and the game names what it wants via `AssetPathsFor` — the
+  caller does the reading, because Core has no filesystem. Handing a
+  folder-shaped game a single file is refused with a message pointing at the
+  folder route; that failure is load-bearing, not an edge case.
+- **Sheet games slice on import and stitch on pack.** Everything between those
+  two points sees plain tiles. The grids are recorded into `Project.SheetLayouts`
+  at import because the Pack CLI only ever has `project.json`.
+- **A stitched sheet is replaced whole, so it must be complete.** Cells with no
+  redraw are packed from the original, enlarged nearest-neighbour. Bilinear
+  would blur exactly the tiles the user has not got to yet, which would read as
+  the tool smearing their game rather than as a placeholder.
+- **Stardew's catalogue is hand-written and deliberately partial.**
+  `StardewSheets` names its terrain sheets one at a time rather than sweeping
+  `Content/Maps`, because 16×16 granularity over all 77 of them is ~87,000 tiles
+  and import decodes and mirrors every tile. The eight named sheets plus
+  characters, portraits and buildings come to ~18,700, which is already large.
+  Adding a sheet is one line; the cost of that line is written next to it.
+- **Nothing is claimed about Stardew asset versions.** `KnownAssetVersions` is
+  empty on purpose: one VSWAP is a whole game and can be named by SHA-1, but
+  Stardew's art is hundreds of files that move independently across point
+  releases, so any table would be a claim the plugin cannot back.
+- **LZX came from libmspack's semantics, not MonoGame's decoder.** MonoGame's
+  `LzxDecoder.cs` is the obvious thing to paste in and is Ms-PL, which is not
+  GPL-compatible. libmspack is LGPL-2.1, which this repo's GPL-2.0-or-later may
+  absorb. There is a comment at the top of the file saying so, because the
+  tempting mistake is a copy-paste away.
 - Install steps are **links, not commands** (`InstallGuide`). Spelled-out command
   lines differ per platform and rot here; the port's own docs do not. The README
   anchors are section-numbered, so re-check them when bumping a port version.
@@ -589,6 +629,27 @@ files for a few minutes after that.
   without granting anything. A dev-only escape hatch (in-memory import, or a
   `?demo` flag opening a bundled read-only workspace) would close the remaining
   gap; that's a product change and needs the owner's call.
+- **Stardew Valley has not been run in the browser yet.** Core is verified against
+  a real 1.6 install — 1,019 textures decoded, 18,764 tiles sliced, slice/stitch
+  round-tripping byte-for-byte — and the whole solution builds and tests green.
+  What has *not* been exercised is the Blazor side of it: granting a folder,
+  walking ~3,550 entries over interop, and decoding plus mirroring ~18,700 tiles
+  in one import. That last number is the risk; Blake Stone's largest import is
+  ~939. If it drags, the fix is the established one — chunk harder, report
+  progress — and the catalogue is the other dial, since terrain is ~14,000 of
+  the 18,700.
+- **HD Sprites' 1.6 support is unverified.** Nexus blocks fetching, so the mod's
+  current state is second-hand. The pack format itself is verified (2×, mirroring
+  `Content/` paths, from the mod's own repo), but whether it still loads on a
+  current SMAPI is worth confirming before relying on a pack. If it has gone
+  stale, the fallback is a 1× Content Patcher pack — redraw without the
+  resolution gain — which is a `PlanPack` and `InstallGuide` change, not an
+  architectural one.
+- **Six villagers are skipped** (Baby, Baby_dark, Dwarf, Grandpa, Krobus, robot):
+  their sheets do not divide by 16×32, and Stardew keeps per-NPC sprite sizes in
+  `Data/Characters`, which the plugin does not read. Reading it would need a
+  non-texture XNB reader; guessing frame heights would slice sprites in half.
+  They are reported by name at import rather than dropped.
 - **No deploy CI** — revisit once the .NET SDK for this app is on a stable
   channel rather than a preview band. Until then every deploy is the manual
   recipe above, so the published build silently lags `main` between releases.

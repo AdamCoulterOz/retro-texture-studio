@@ -45,9 +45,21 @@ public interface IGame
     /// table, in which case nothing can be verified and nothing should be claimed.</summary>
     IReadOnlyList<GameAssetVersion> KnownAssetVersions { get; }
 
-    /// <summary>Open the game's asset container. Throws <see cref="InvalidDataException"/>
-    /// when the bytes are not this game's format.</summary>
-    IGameArchive OpenArchive(byte[] bytes, string fileName);
+    /// <summary>Files this game reads art out of, relative to a located copy's directory.
+    ///
+    /// Single-file games return one path and are done. A game whose art is spread over a content
+    /// tree returns every file it wants, and the caller — which is the only thing that can
+    /// actually read a filesystem — fetches them. Returning paths rather than doing the reading
+    /// is what keeps Core off the File System Access API.</summary>
+    /// <param name="listing">Every file under the copy's directory, root-relative and
+    /// forward-slashed, so a game can filter a content tree it does not have memorised.</param>
+    IReadOnlyList<string> AssetPathsFor(GameEdition edition, IReadOnlyList<string> listing);
+
+    /// <summary>Open the game's asset container. Throws <see cref="InvalidDataException"/> when
+    /// the files are not this game's format — which includes being handed one file by the manual
+    /// "pick it yourself" route when the game needs a folder. That failure is load-bearing: it
+    /// is how the UI learns to offer the folder route instead.</summary>
+    IGameArchive OpenArchive(IReadOnlyList<GameAssetFile> files);
 
     /// <summary>Which edition an opened archive is, for workspaces that have not pinned
     /// one explicitly.</summary>

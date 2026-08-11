@@ -293,6 +293,14 @@ public sealed class Project
     /// generation sheets as light art (the model then redraws them light, and the dark
     /// transform re-darkens the result for display/pack).</summary>
     public DarkParams LightenParams { get; set; } = new(1.55, 0.85, 1.00);
+    /// <summary>Sheet grids recorded at import, keyed by sheet id — how a sheet-stitching game
+    /// rebuilds a full texture out of individual tiles at pack time.
+    ///
+    /// Persisted rather than recomputed because packing must work from <c>project.json</c>
+    /// alone: the Pack CLI never opens the game's own files, and a workspace outlives the
+    /// install it was imported from. Empty for games that pack one texture per file, which is
+    /// why it costs those workspaces nothing.</summary>
+    public Dictionary<string, Games.SheetLayout> SheetLayouts { get; set; } = [];
     public GenerationSettings Generation { get; set; } = new();
     /// <summary>Persisted jobs rail, newest first, capped at 50 — rebuilt from the live
     /// job list on every save so dismissed jobs drop out.</summary>
