@@ -15,9 +15,10 @@ namespace TextureStudio.Core.Games;
 /// where nothing else has named the edition.</param>
 /// <param name="EditionId">The <see cref="GameEdition"/> this art belongs to.</param>
 /// <param name="Release">Just the release part, for use beside an edition name that has already
-/// been said. Empty when the edition has only one known art set and there is nothing to
-/// distinguish: a tick on its own is the whole answer there.</param>
-public sealed record GameAssetVersion(string Sha1, string Name, string EditionId, string Release = "");
+/// been said. Several releases sharing one art file are all named, slash-separated, rather than
+/// given as a range: a range reads as two endpoints and silently drops whatever sits between
+/// them.</param>
+public sealed record GameAssetVersion(string Sha1, string Name, string EditionId, string Release);
 
 /// <summary>What we can say about the file a workspace imported.</summary>
 /// <param name="Version">The release it matched, or null when nothing did.</param>

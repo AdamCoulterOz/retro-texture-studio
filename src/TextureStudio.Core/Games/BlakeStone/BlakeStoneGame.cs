@@ -116,15 +116,18 @@ public sealed class BlakeStoneGame : IGame
     [
         new("37412ca9139562fc31330d72470822de4d9ceb4a",
             "Aliens of Gold shareware v1.0", "aog_sw", "v1.0"),
+        // bstone keeps v2.0, v2.1 and v3.0 apart by their other files; all three ship this same
+        // VSWAP, so all three are named rather than a range that quietly drops the middle one.
         new("dbde907ba1110bef445d6daae283c4520d6951b4",
-            "Aliens of Gold shareware v2.0\u20133.0", "aog_sw", "v2.0\u20133.0"),
+            "Aliens of Gold shareware v2.0/v2.1/v3.0", "aog_sw", "v2.0/v2.1/v3.0"),
         new("0a700732ccbc72f95318a6226a7e1ad78ac713bb",
             "Aliens of Gold v1.0", "aog_full", "v1.0"),
         new("6fcc6e007b02b2e55892cfa7acfd42966ef9c9fb",
-            "Aliens of Gold v2.0\u20133.0", "aog_full", "v2.0\u20133.0"),
-        // Only one VSWAP is known for Planet Strike, so there is no release to name beside it.
+            "Aliens of Gold v2.0/v2.1/v3.0", "aog_full", "v2.0/v2.1/v3.0"),
+        // Planet Strike shipped once, so its single VSWAP is v1.0 outright rather than an
+        // edition with no release named against it.
         new("4113ce83c42e69dc5cb20de79f41971a100f876e",
-            "Planet Strike", "ps"),
+            "Planet Strike v1.0", "ps", "v1.0"),
     ];
 
     public IGameArchive OpenArchive(byte[] bytes, string fileName) =>

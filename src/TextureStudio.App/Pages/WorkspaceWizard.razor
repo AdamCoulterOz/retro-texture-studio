@@ -308,9 +308,14 @@
                                        one. Just the tick and the version — the edition name is
                                        already the first thing on the row, and repeating it made
                                        the check look like a second, longer label. *@
+                                    @* No store badge. It exists to tell a Steam copy from a GOG
+                                       one, and by this point the user has said which they have
+                                       and the path below shows where it sits — so on most rows
+                                       it read "Folder", which is the label for "we could not
+                                       tell", occupying the space the release now uses to say
+                                       something. *@
                                     <span class="found-choice-name">
                                         <strong>@located.Edition.Name</strong>
-                                        <span class="badge">@located.StoreLabel</span>
                                         @if (State.FoundIdentities.TryGetValue(located.AssetPath, out var checked2))
                                         {
                                             @if (checked2.Version is { } release)
