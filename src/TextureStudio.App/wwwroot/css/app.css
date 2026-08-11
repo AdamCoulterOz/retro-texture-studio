@@ -1325,7 +1325,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .drawer-backdrop { position: fixed; inset: 0; top: env(titlebar-area-height, var(--topbar-h, 0px));
     background: #0006; z-index: var(--z-drawer-back); }
 .drawer { position: fixed; top: env(titlebar-area-height, var(--topbar-h, 0px)); right: 0; bottom: 0;
-    width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge);
+    width: 560px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge);
     z-index: var(--z-drawer); display: flex; flex-direction: column; box-shadow: var(--e-drawer);
     overflow-y: auto; }
 /* ---- Type roles ----
@@ -1335,19 +1335,18 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* Tabs, not a title. The five settings groups were a dropdown that closed as it opened a
    drawer, so moving between them meant going back to the top bar and reopening the menu — and
    the drawer's own heading then said what the menu had just said. As tabs the drawer switches
-   in place, and the tab that is current is the title. */
-.drawer-header { display: flex; align-items: stretch; gap: 2px; padding: 10px 14px 0;
+   in place, and the tab that is current is the title.
+
+   They are .main-tab, the same class the work-window tabs use, rather than a second thing
+   shaped like a tab. A folder-tab treatment was the first attempt and read as a different kind
+   of control in an app that already has one idea of what a tab looks like.
+
+   The strip repeats .main-tabs' geometry (5px/10px, panel fill, hairline) rather than borrowing
+   the class: that one is a negative-margin bleed into a pane's padding, which is right where it
+   lives and wrong at the top of a drawer. */
+.drawer-header { display: flex; align-items: center; gap: 8px; padding: 5px 10px;
     border-bottom: 1px solid var(--edge); position: sticky; top: 0; z-index: 1;
-    background: var(--panel); flex-wrap: wrap; }
-.drawer-tab { height: 34px; padding: 0 10px; gap: 7px; border-radius: var(--r-md) var(--r-md) 0 0;
-    corner-shape: var(--corner); margin-bottom: -1px;
-    border: 1px solid transparent; border-bottom-color: transparent; }
-.drawer-tab:hover { background: var(--btn-hover); }
-/* The current tab joins the panel below it: lit border on three sides, and the fourth erased
-   against the header's own rule so the tab and the body read as one surface. */
-.drawer-tab.active { background: var(--panel); color: var(--btn-fg-on);
-    border-color: var(--edge); border-bottom-color: var(--panel); }
-.drawer-tab.active > svg { color: var(--btn-fg-on); }
+    background: var(--panel); }
 .ref-heading { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 /* A hairline divides one group of settings from the next. 0.5px is a true half-pixel rule on
    a retina display; it rounds up to 1px elsewhere, which is the fallback we want. The first

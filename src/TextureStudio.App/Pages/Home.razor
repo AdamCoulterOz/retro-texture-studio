@@ -126,17 +126,21 @@
             @foreach (var (tab, label) in SettingsTabs)
             {
                 var pick = tab;
-                <button class="drawer-tab @(_drawer == pick ? "active" : "")"
+                @* The main window's tab, not a lookalike. Same class, so the two tab strips
+                   cannot drift into two different ideas of what a tab is. *@
+                <button class="main-tab @(_drawer == pick ? "active" : "")"
                         @onclick="() => OpenDrawer(pick)">
-                    @switch (pick)
-                    {
-                        case Drawer.Game: <IconSpace3d /> break;
-                        case Drawer.Model: <IconPlugConnected /> break;
-                        case Drawer.Style: <IconPaintBrush /> break;
-                        case Drawer.Generation: <IconResize /> break;
-                        default: <IconApps /> break;
-                    }
-                    <span class="btn-label">@label</span>
+                    <span class="tab-glyph">
+                        @switch (pick)
+                        {
+                            case Drawer.Game: <IconSpace3d /> break;
+                            case Drawer.Model: <IconPlugConnected /> break;
+                            case Drawer.Style: <IconPaintBrush /> break;
+                            case Drawer.Generation: <IconResize /> break;
+                            default: <IconApps /> break;
+                        }
+                    </span>
+                    <span class="tab-label">@label</span>
                 </button>
             }
         </div>
@@ -701,10 +705,10 @@
     private static readonly (Drawer Tab, string Label)[] SettingsTabs =
     [
         (Drawer.Game, "Game"),
-        (Drawer.Model, "Model API"),
+        (Drawer.Model, "Model"),
         (Drawer.Style, "Style"),
-        (Drawer.Generation, "Generation"),
-        (Drawer.Application, "Application"),
+        (Drawer.Generation, "Generate"),
+        (Drawer.Application, "App"),
     ];
 
     /// <summary>Which tab to come back to. Reopening on whatever was last read beats reopening
