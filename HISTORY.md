@@ -950,3 +950,17 @@ Three changes that each pick one job for one mark.
   its two halves to the card's edges, which is right for a control — you reach
   for the edge — and wrong for an answer, which ends up marooned across a gap
   from the word it answers.
+- **Settings became a switch, and its five groups became tabs in the drawer.**
+  The dropdown closed itself to open a drawer, so switching group meant going
+  back to the top bar and reopening a menu, and the drawer then repeated as a
+  title what the menu had just said. The button now opens and closes the drawer
+  and stays lit while it is open, which it could not do before: the drawer was
+  full-height and covered it.
+  Holding the drawer below the bar was already the rule in window-controls-overlay
+  mode, where the bar is the window's only drag handle. The same argument holds
+  everywhere — the control that opened a panel should not be underneath it — so it
+  is unconditional now, off a `--topbar-h` that interop measures and keeps current
+  because the bar wraps on a narrow window.
+  Switching tabs flushes the tab being left, the same as closing did. Without
+  that, an edit the user had visibly finished with was relying on the autosave
+  debounce, which is the bug the flush-on-close rule exists to prevent.

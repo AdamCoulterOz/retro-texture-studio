@@ -63,38 +63,15 @@
                     @onclick="Updates.Dismiss"><IconDismiss /></button>
         </span>
     }
-    <div class="settings-wrap">
-        <button class="@(_settingsOpen || _drawer != Drawer.None ? "active" : "")"
-                title="settings" @onclick="() => _settingsOpen = !_settingsOpen">
-            <IconSettings /><span class="btn-label">Settings</span>
-        </button>
-        @if (_settingsOpen)
-        {
-            <div class="menu-backdrop" @onclick="() => _settingsOpen = false"></div>
-            <div class="settings-menu">
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Game)">
-                    <IconSpace3d />
-                    Game
-                </button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Model)">
-                    <IconPlugConnected />
-                    Model API
-                </button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Style)">
-                    <IconPaintBrush />
-                    Style
-                </button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Generation)">
-                    <IconResize />
-                    Generation
-                </button>
-                <button @onclick="() => OpenDrawerFromMenu(Drawer.Application)">
-                    <IconApps />
-                    Application
-                </button>
-            </div>
-        }
-    </div>
+    @* One button, toggling. It used to open a menu that closed itself to open a drawer, so the
+       button's lit state meant "a drawer is somewhere" while the thing it pointed at had already
+       gone. Now it is the drawer's switch, and the drawer starts below this bar so the switch
+       stays visible and lit while it is on. *@
+    <button class="@(_drawer != Drawer.None ? "active" : "")"
+            title="@(_drawer != Drawer.None ? "close settings" : "settings")"
+            @onclick="ToggleSettings">
+        <IconSettings /><span class="btn-label">Settings</span>
+    </button>
 </div>
 
 @if (_styleRefLightbox is { } lightboxRef)
@@ -146,7 +123,22 @@
         @* No close button: clicking the backdrop closes the drawer, and dropping it lets the
            title scroll away with the rest of the column. *@
         <div class="drawer-header">
-            <strong>@(_drawer switch { Drawer.Game => "Game", Drawer.Model => "Model API", Drawer.Style => "Style", Drawer.Application => "Application", _ => "Generation" })</strong>
+            @foreach (var (tab, label) in SettingsTabs)
+            {
+                var pick = tab;
+                <button class="drawer-tab @(_drawer == pick ? "active" : "")"
+                        @onclick="() => OpenDrawer(pick)">
+                    @switch (pick)
+                    {
+                        case Drawer.Game: <IconSpace3d /> break;
+                        case Drawer.Model: <IconPlugConnected /> break;
+                        case Drawer.Style: <IconPaintBrush /> break;
+                        case Drawer.Generation: <IconResize /> break;
+                        default: <IconApps /> break;
+                    }
+                    <span class="btn-label">@label</span>
+                </button>
+            }
         </div>
         @if (_drawer == Drawer.Game)
         {
@@ -702,15 +694,32 @@
     }
 
     private bool _styleRefEdit;
-    private bool _settingsOpen;
     private StyleRefInfo? _styleRefLightbox;
     private StyleRefInfo? _dragStyleRef;
     private int? _styleDropIndex;
 
-    private void OpenDrawerFromMenu(Drawer drawer)
+    private static readonly (Drawer Tab, string Label)[] SettingsTabs =
+    [
+        (Drawer.Game, "Game"),
+        (Drawer.Model, "Model API"),
+        (Drawer.Style, "Style"),
+        (Drawer.Generation, "Generation"),
+        (Drawer.Application, "Application"),
+    ];
+
+    /// <summary>Which tab to come back to. Reopening on whatever was last read beats reopening
+    /// on the first tab every time, since someone who closed the drawer on Model API is usually
+    /// coming back to Model API.</summary>
+    private Drawer _lastSettingsTab = Drawer.Game;
+
+    private void ToggleSettings()
     {
-        _settingsOpen = false;
-        ToggleDrawer(drawer);
+        if (_drawer != Drawer.None)
+        {
+            CloseDrawer();
+            return;
+        }
+        OpenDrawer(_lastSettingsTab);
     }
 
     /// <summary>How many selected frames the game would pair — Auto-pair only appears when
@@ -847,6 +856,13 @@
 
     private void ToggleDrawer(Drawer drawer)
     {
+        // Leaving a tab is leaving its settings, the same as closing the drawer was. Without
+        // this, switching tabs relied on the autosave debounce to catch an edit the user had
+        // visibly finished with — which is the bug the flush-on-close rule exists to prevent.
+        if (_drawer != Drawer.None && _drawer != drawer)
+        {
+            FlushSettings();
+        }
         _drawer = _drawer == drawer ? Drawer.None : drawer;
         if (_drawer == Drawer.None)
         {
@@ -865,6 +881,7 @@
 
     private void CloseDrawer()
     {
+        _lastSettingsTab = _drawer == Drawer.None ? _lastSettingsTab : _drawer;
         _drawer = Drawer.None;
         FlushSettings();
     }
@@ -1069,6 +1086,9 @@
             }
             _selfRef = DotNetObjectReference.Create(this);
             await JS.InvokeAsync<bool>("studioInterop.initWindowControlsOverlay");
+            // Publishes --topbar-h and keeps it current, which is what holds the drawers below
+            // the bar. Measured rather than assumed: the bar wraps on a narrow window.
+            await JS.InvokeAsync<bool>("studioInterop.trackTopbarHeight");
             await Updates.StartAsync();
             await Codec.RegisterPasteHandlerAsync(_selfRef);
             await RestoreLayoutAsync();

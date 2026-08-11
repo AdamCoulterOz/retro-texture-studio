@@ -625,6 +625,21 @@ window.studioInterop = {
 // Leaves a 1-byte hidden marker file; harmless and overwritten on every probe.
 // Which desktop this is. Only used to pick which folder to SUGGEST, so a wrong guess costs a
 // sentence rather than a failure, and "unknown" simply offers no suggestion.
+// Publishes the top bar's height as --topbar-h, so the drawers can start below it.
+//
+// Measured rather than derived: the bar wraps when the window is narrow, and an arithmetic
+// guess at padding plus control height would then be short by a row and let a drawer sit over
+// the Settings button it is meant to leave reachable.
+window.studioInterop.trackTopbarHeight = function () {
+  const bar = document.querySelector(".topbar");
+  if (!bar) return false;
+  const publish = () =>
+    document.documentElement.style.setProperty("--topbar-h", `${bar.getBoundingClientRect().height}px`);
+  publish();
+  new ResizeObserver(publish).observe(bar);
+  return true;
+};
+
 window.studioInterop.hostOs = function () {
   try {
     // userAgentData is the non-deprecated source and is present on Chromium, which is the only

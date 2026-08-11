@@ -353,8 +353,10 @@ body { background: var(--bg); color: var(--ink-body);
    Settings takes it otherwise — two auto margins would split the space between them and pull
    the group apart instead of keeping it together.
    Library and Preview need no margin: they are first in the bar and sit where flex puts them. */
-.topbar > .update-offer, .topbar > .settings-wrap { margin-left: auto; }
-.topbar > .update-offer ~ .settings-wrap { margin-left: 0; }
+/* The settings button is the trailing group's own element now that the wrap it lived in is
+   gone with the menu. */
+.topbar > .update-offer, .topbar > button:last-child { margin-left: auto; }
+.topbar > .update-offer ~ button:last-child { margin-left: 0; }
 /* The Preview toggle: a labelled icon button, so it keeps the base rule's states — muted and
    unfilled while showing the original art, filled via .active once redraws are showing. */
 
@@ -697,12 +699,12 @@ label { display: inline-flex; gap: 6px; align-items: center; }
 .side-section h5 button:has(> .btn-label) { padding-left: 8px; gap: 9px; }
 .cta-split .cta-arrow { padding: 0; width: 28px; justify-content: center;
     box-shadow: inset 1px 0 0 color-mix(in srgb, #000 18%, transparent); }
-/* Same popup shape as .settings-menu, with the jobs popup's deeper shadow on both. */
+/* The app's popup shape, shared with .new-group-menu, and the jobs popup's deeper shadow. */
 .cta-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
     border: 1px solid var(--edge); border-radius: calc(var(--r-row) + var(--nest-menu)); corner-shape: var(--corner);
     overflow: hidden; padding: 6px; box-shadow: var(--e-3); white-space: nowrap; }
-/* Same object as a .settings-menu row, so it takes the same height: this is a <label> rather
+/* Same object as the menu row above, so it takes the same height: this is a <label> rather
    than a <button> only because it wraps a file input, and without the height it sized itself to
    its content and came out 11px taller than the identical-looking row in the other menu. */
 .cta-menu-item { display: flex; gap: 9px; align-items: center; justify-content: flex-start;
@@ -912,24 +914,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     display: inline-flex; align-items: center; justify-content: center; }
 .ref-add { width: 20px; padding: 0; line-height: 1; }
 .style-ref-thumb-wrap.clickable { cursor: pointer; }
-.settings-wrap { position: relative; }
+/* .settings-wrap and .settings-menu are gone with the dropdown they positioned: the five
+   groups are tabs inside the drawer now. .menu-backdrop stays — the CTA and new-group popups
+   still use it. */
 .menu-backdrop { position: fixed; inset: 0; z-index: var(--z-menu-back); }
-/* Icon-and-label rows with a squircle highlight inset from the popup's own edge — the macOS
-   app-picker look, not a flush-edge list. The popup keeps its own border/radius; each row's
-   highlight is a second, smaller shape floating inside it. */
-.settings-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-menu);
-    display: flex; flex-direction: column; gap: 2px; min-width: 180px; background: var(--panel);
-    border: 1px solid var(--edge); border-radius: calc(var(--r-row) + var(--nest-menu)); corner-shape: var(--corner);
-    overflow: hidden; padding: 6px; box-shadow: var(--e-3); }
-/* justify-content: flex-start overrides the base button rule's own :center — that rule centres
-   a pill's text on itself, which is right there but wrong here: these rows stretch to the full
-   width of the popup (flex column parent), and centering within that stretched width put each
-   icon+label group wherever the row's own content happened to be wide, not flush left. */
-.settings-menu button { display: flex; align-items: center; justify-content: flex-start;
-    border: none; background: none; border-radius: var(--r-row);
-    corner-shape: var(--corner); text-align: left; padding: 8px; font-size: 16px; }
-.settings-menu button svg { flex: none; }
-.settings-menu button:hover { background: var(--btn-hover); color: var(--btn-fg-strong); }
 .new-group-wrap { position: relative; }
 .new-group-menu { position: absolute; left: 0; top: calc(100% + 4px); z-index: var(--z-menu);
     display: flex; gap: 6px; background: var(--panel); border: 1px solid var(--edge);
@@ -1326,20 +1314,40 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .side-section h5 .chevron { display: inline-block; width: 12px; color: var(--ink-body); }
 .side-section.collapsed { height: auto !important; min-height: 0; flex: none; }
 /* ---- Drawers + header size controls ---- */
-.drawer-backdrop { position: fixed; inset: 0; background: #0006; z-index: var(--z-drawer-back); }
-/* In overlay mode the title bar is the app's own chrome and the window's only drag handle, so
-   a full-height panel swallows it — the window cannot be moved while a drawer is open, and the
-   bar's controls disappear under a dimmed backdrop. Start both below the bar instead. */
-:root.wco .drawer, :root.wco .drawer-backdrop {
-    top: env(titlebar-area-height, var(--titlebar-h, 0px)); }
-.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge); z-index: var(--z-drawer); display: flex; flex-direction: column; box-shadow: var(--e-drawer); overflow-y: auto; }
+/* Both start below the top bar, always.
+   It began as a window-controls-overlay fix: there the bar is the app's own chrome and the
+   window's only drag handle, so a full-height panel swallowed it. But the same argument holds
+   everywhere — the Settings button is what opened the drawer and what closes it, and a panel
+   over the top of it hides the control the user is looking for and its toggled state with it.
+   --topbar-h is measured by interop.js and kept current, because the bar wraps when the window
+   is narrow; env(titlebar-area-height) still wins in overlay mode, where the engine's rectangle
+   is the authority. */
+.drawer-backdrop { position: fixed; inset: 0; top: env(titlebar-area-height, var(--topbar-h, 0px));
+    background: #0006; z-index: var(--z-drawer-back); }
+.drawer { position: fixed; top: env(titlebar-area-height, var(--topbar-h, 0px)); right: 0; bottom: 0;
+    width: 480px; max-width: 92vw; background: var(--panel); border-left: 1px solid var(--edge);
+    z-index: var(--z-drawer); display: flex; flex-direction: column; box-shadow: var(--e-drawer);
+    overflow-y: auto; }
 /* ---- Type roles ----
    H1 drawer titles, H2 the section headings inside them, H3 field labels, Body descriptions.
    Set on the elements that already carry those roles rather than on new classes. */
 /* No rule under the title: the first card's own edge is the separation. */
-.drawer-header { display: flex; justify-content: space-between; align-items: center;
-    padding: 36px 28px 24px; }
-.drawer-header > strong { font: 400 var(--h1-size)/1.2 var(--font); color: var(--ink); }
+/* Tabs, not a title. The five settings groups were a dropdown that closed as it opened a
+   drawer, so moving between them meant going back to the top bar and reopening the menu — and
+   the drawer's own heading then said what the menu had just said. As tabs the drawer switches
+   in place, and the tab that is current is the title. */
+.drawer-header { display: flex; align-items: stretch; gap: 2px; padding: 10px 14px 0;
+    border-bottom: 1px solid var(--edge); position: sticky; top: 0; z-index: 1;
+    background: var(--panel); flex-wrap: wrap; }
+.drawer-tab { height: 34px; padding: 0 10px; gap: 7px; border-radius: var(--r-md) var(--r-md) 0 0;
+    corner-shape: var(--corner); margin-bottom: -1px;
+    border: 1px solid transparent; border-bottom-color: transparent; }
+.drawer-tab:hover { background: var(--btn-hover); }
+/* The current tab joins the panel below it: lit border on three sides, and the fourth erased
+   against the header's own rule so the tab and the body read as one surface. */
+.drawer-tab.active { background: var(--panel); color: var(--btn-fg-on);
+    border-color: var(--edge); border-bottom-color: var(--panel); }
+.drawer-tab.active > svg { color: var(--btn-fg-on); }
 .ref-heading { font: 500 var(--h2-size)/1.3 var(--font); color: var(--ink); }
 /* A hairline divides one group of settings from the next. 0.5px is a true half-pixel rule on
    a retina display; it rounds up to 1px elsewhere, which is the fallback we want. The first
@@ -1753,9 +1761,6 @@ which is why the split went unnoticed. */
 /* Jobs popup shows ~10 rows before scrolling. */
 .jobs-popup { max-height: min(560px, 72vh); overflow-y: auto; }
 
-/* Dropdown-opening buttons carry an inline Fluent chevron. */
-.settings-wrap > button { display: inline-flex; align-items: center; gap: 8px; }
-.settings-wrap > button svg:first-child { flex: none; }
 .cta-split .cta-arrow svg { display: block; }
 
 /* Model API / Generation drawer rows and tuning pair strips. */
