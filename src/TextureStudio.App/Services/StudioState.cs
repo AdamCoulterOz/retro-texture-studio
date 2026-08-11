@@ -95,6 +95,7 @@ public sealed class StudioState(
         }
         Project.GameId = gameId;
         Project.EditionId = "";
+        ForgetSearchResults();
         SetStatus($"Game set to {Game.Name}. Import {Game.ImportHint} to begin.", "Workspace");
     }
 
@@ -103,8 +104,25 @@ public sealed class StudioState(
     /// art is not, so nothing has to be re-read.</summary>
     public void SetEdition(string? editionId)
     {
-        Project.EditionId = Game.Editions.Any(e => e.Id == editionId) ? editionId! : "";
+        var next = Game.Editions.Any(e => e.Id == editionId) ? editionId! : "";
+        if (Project.EditionId == next)
+        {
+            return;
+        }
+        Project.EditionId = next;
+        ForgetSearchResults();
         SetStatus($"Edition: {Edition.Name}{(EditionIsAuto ? " (detected)" : "")}.", "Workspace");
+    }
+
+    /// <summary>Drop what the last search turned up. The results were filtered for the game and
+    /// edition in force when it ran, so once either moves they answer a question nobody asked —
+    /// and a copy still listed from the old answer is one click from being imported into a
+    /// workspace it does not belong to. The granted folder is kept: that is the user's choice of
+    /// where to look, and it is still where they want to look.</summary>
+    private void ForgetSearchResults()
+    {
+        FoundSources = null;
+        OtherEditionsFound = 0;
     }
 
     // ---- Packing ----
@@ -247,6 +265,11 @@ public sealed class StudioState(
     public ContentSearchService ContentSearch => content;
 
     /// <summary>Copies of the game found by the last search; null before one has run.</summary>
+    /// <summary>What the imported art file turned out to be. Null until something is imported.
+    /// Computed once on load rather than on demand: it is a hash of the whole file, and nothing
+    /// about it changes while that file is the one loaded.</summary>
+    public GameAssetIdentity? AssetIdentity { get; private set; }
+
     public GameSearchResult? FoundSources { get; private set; }
 
     /// <summary>Copies the last search found and set aside because they are a different edition
@@ -854,6 +877,17 @@ public sealed class StudioState(
 
     /// <summary>Import the workspace game's asset container: enumerate its non-empty tiles,
     /// then decode and mirror them into the workspace in the background.</summary>
+    /// <summary>Hash the file and look it up. A match says the bytes are identical to a release
+    /// we know, which is a stronger claim than counting what came out of them: the count is
+    /// whatever that release holds, by definition. No match is not an error — a file can be fine
+    /// and simply not be in the table — so it is reported as unrecognised rather than wrong.</summary>
+    private GameAssetIdentity IdentifyAssets(byte[] bytes)
+    {
+        var sha1 = Convert.ToHexStringLower(System.Security.Cryptography.SHA1.HashData(bytes));
+        return new GameAssetIdentity(
+            Game.KnownAssetVersions.FirstOrDefault(v => v.Sha1 == sha1), sha1);
+    }
+
     /// <summary>Whether a file is the edition this workspace is pinned to. Always true on auto,
     /// where the file decides. Opening the archive is the only way to ask — the extension is a
     /// strong hint and the detector uses it, but a renamed file has to be read.</summary>
@@ -866,6 +900,7 @@ public sealed class StudioState(
         Archive = Game.OpenArchive(bytes, fileName);
         GameDataVia = via;
         _sourceBytes = bytes;
+        AssetIdentity = IdentifyAssets(bytes);
         TileKeys.Clear();
         _originals.Clear();
         _urlCache.Clear();

@@ -58,9 +58,7 @@
                    open and half configured. *@
                 <div class="wizard-resume">
                     <span class="hint">Setting up <strong>@State.Workspace.Name</strong>.</span>
-                    <button class="cta-btn" @onclick="() => _step = State.Archive is null ? Step.Game : Step.Data">
-                        Continue
-                    </button>
+                    <button class="cta-btn" @onclick="ContinueAsync">Continue</button>
                 </div>
             }
             <div class="wizard-choices">
@@ -391,7 +389,18 @@
         _ => false,
     };
 
-    private void Next() => _step = _step == Step.Folder ? Step.Game : Step.Data;
+    /// <summary>Forward. Arriving at the import step with a folder already granted but no
+    /// results runs the search again — which is the state changing the game or edition leaves
+    /// behind, and an empty step with a granted folder sitting behind it reads as broken.</summary>
+    private async Task Next()
+    {
+        _step = _step == Step.Folder ? Step.Game : Step.Data;
+        if (_step == Step.Data && State.ContentSearch.IsOpen &&
+            State.FoundSources is null && !State.Searching)
+        {
+            await State.SearchForGameDataAsync();
+        }
+    }
 
     private void Back() => _step = _step switch
     {
@@ -450,6 +459,17 @@
             }
         }
         await OnFinished.InvokeAsync();
+    }
+
+    /// <summary>Back into a setup already under way, on whichever step is still outstanding.</summary>
+    private async Task ContinueAsync()
+    {
+        _step = State.Archive is null ? Step.Game : Step.Data;
+        if (_step == Step.Data && State.ContentSearch.IsOpen &&
+            State.FoundSources is null && !State.Searching)
+        {
+            await State.SearchForGameDataAsync();
+        }
     }
 
     /// <summary>A new search invalidates a choice made from the old results.</summary>

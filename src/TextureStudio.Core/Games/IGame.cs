@@ -34,6 +34,10 @@ public interface IGame
     /// (Planet Strike)" — shown on the import control and in the empty-workspace prompt.</summary>
     string ImportHint { get; }
 
+    /// <summary>Art files this game is known to ship, by SHA-1. Empty when a game has no such
+    /// table, in which case nothing can be verified and nothing should be claimed.</summary>
+    IReadOnlyList<GameAssetVersion> KnownAssetVersions { get; }
+
     /// <summary>Open the game's asset container. Throws <see cref="InvalidDataException"/>
     /// when the bytes are not this game's format.</summary>
     IGameArchive OpenArchive(byte[] bytes, string fileName);

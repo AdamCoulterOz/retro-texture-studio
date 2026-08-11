@@ -43,6 +43,23 @@ public sealed class BlakeStoneGame : IGame
     public string ImportHint =>
         "VSWAP.BS6 (Aliens of Gold), VSWAP.BS1 (shareware) or VSWAP.VSI (Planet Strike)";
 
+    /// <summary>VSWAP digests from bstone's resource tables (<c>id_ca.cpp</c>). Nine of its
+    /// versions collapse to five entries here because VSWAP does not change across most point
+    /// releases — so each entry names the span it covers rather than pretending to pick one.</summary>
+    public IReadOnlyList<GameAssetVersion> KnownAssetVersions { get; } =
+    [
+        new("37412ca9139562fc31330d72470822de4d9ceb4a",
+            "Aliens of Gold shareware v1.0", "aog_sw"),
+        new("dbde907ba1110bef445d6daae283c4520d6951b4",
+            "Aliens of Gold shareware v2.0\u20133.0", "aog_sw"),
+        new("0a700732ccbc72f95318a6226a7e1ad78ac713bb",
+            "Aliens of Gold v1.0", "aog_full"),
+        new("6fcc6e007b02b2e55892cfa7acfd42966ef9c9fb",
+            "Aliens of Gold v2.0\u20133.0", "aog_full"),
+        new("4113ce83c42e69dc5cb20de79f41971a100f876e",
+            "Planet Strike", "ps"),
+    ];
+
     public IGameArchive OpenArchive(byte[] bytes, string fileName) =>
         new VswapArchive(bytes, fileName);
 
