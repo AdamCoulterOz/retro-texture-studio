@@ -1251,37 +1251,6 @@
         }
     }
 
-    private async Task OnGameDataSelected(InputFileChangeEventArgs e)
-    {
-        if (!State.Workspace.IsOpen)
-        {
-            State.Fail("Open a workspace first. Everything you do is stored there.");
-            return;
-        }
-        try
-        {
-            using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            var bytes = buffer.ToArray();
-            // Read it before committing. A workspace pinned to one edition cannot take another's
-            // data — the tile set differs — and the extension only hints, so a renamed file has
-            // to be opened to be told apart.
-            var probe = State.Game.OpenArchive(bytes, e.File.Name);
-            if (!State.MatchesPinnedEdition(probe))
-            {
-                State.Fail($"{e.File.Name} is {State.Game.DetectEdition(probe).Name}, but this " +
-                           $"workspace is set to {State.Edition.Name}. Change the edition in " +
-                           "Game settings, or pick that edition's file.");
-                return;
-            }
-            State.LoadGameData(bytes, e.File.Name, StudioState.GameDataRoute.File);
-        }
-        catch (Exception ex)
-        {
-            State.Fail($"{State.Game.Name} game data load failed: {ex.Message}");
-        }
-    }
 
     private async Task RefreshModels()
     {

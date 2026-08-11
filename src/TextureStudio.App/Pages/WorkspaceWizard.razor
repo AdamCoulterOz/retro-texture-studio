@@ -351,6 +351,11 @@
                         {
                             <button title="search @State.ContentSearch.Name again"
                                     @onclick="RescanAsync">Rescan</button>
+                            @* Releases the grant, not just the results. Without it a folder
+                               granted by mistake could be re-searched forever and never let
+                               go of. *@
+                            <button class="close-btn" title="stop searching @State.ContentSearch.Name"
+                                    @onclick="ForgetSearchAsync"><IconDismiss /></button>
                         }
                     }
                     <span class="wizard-tools-spacer"></span>
@@ -577,6 +582,12 @@
     {
         _selected = null;
         await State.PickAndSearchAsync();
+    }
+
+    private async Task ForgetSearchAsync()
+    {
+        _selected = null;
+        await State.ForgetContentRootAsync();
     }
 
     private async Task RescanAsync()
