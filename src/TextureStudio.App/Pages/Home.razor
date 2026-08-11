@@ -157,28 +157,26 @@
            nothing; the controls are simply not here. *@
         <span><strong class="ref-heading">Source game</strong></span>
         <div class="settings-card">
-            <div class="setting-row">
-                <span class="row-text"><span class="row-label">Game</span></span>
-                <span class="row-controls">
-                    <button disabled title="chosen when this project was created">@State.Game.Name</button>
-                </span>
+            @* Fact pairs rather than setting rows. A setting row pushes its control to the far
+               edge, which is right for something you operate and wrong for an answer — an answer
+               belongs beside its question. *@
+            <div class="fact-row">
+                <span class="row-label">Game</span>
+                <button disabled title="chosen when this project was created">@State.Game.Name</button>
             </div>
-            <div class="setting-row">
-                <span class="row-text">
-                    <span class="row-label">Edition</span>
-                    <span class="hint">Picks the mod-dir folder and the engine reference table.</span>
-                </span>
-                <span class="row-controls">
-                    <button disabled title="@(State.EditionIsAuto ? "detected from the imported file" : "chosen when this project was created")">
-                        @State.Edition.Name@(State.EditionIsAuto ? " (detected)" : "")
-                    </button>
-                </span>
+            <div class="fact-row">
+                <span class="row-label">Edition</span>
+                <button disabled title="@(State.EditionIsAuto ? "detected from the imported file" : "chosen when this project was created")">
+                    @State.Edition.Name@(State.EditionIsAuto ? " (detected)" : "")
+                </button>
             </div>
-            <span class="hint">@State.Game.Description</span>
         </div>
 
         <span><strong class="ref-heading">Game data</strong></span>
         <div class="settings-card">
+            @* The game's own description sits here, not under Source game: it is about the art
+               this section reports on rather than about which game was picked. *@
+            <span class="hint">@State.Game.Description</span>
             @if (State.Archive is { } imported)
             {
                 <div class="setting-row">
@@ -591,27 +589,12 @@
         <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Set, e)"></div>
     }
     <div class="main-pane">
-        @* The empty states sit here rather than in the category column, because they describe
-           the whole app's condition rather than that one list — and with Library disabled until
-           there is data, the column they used to live in is not on screen to carry them. *@
+        @* No empty state here. A workspace with no game data is a setup that did not finish, and
+           the wizard is what finishes one — it opens over this opaquely, so anything written here
+           would only ever be read through a backdrop that is not see-through. *@
         @if (State.Archive is not null)
         {
             <GroupPane />
-        }
-        else
-        {
-            <div class="pane empty-pane">
-                @if (State.Workspace.IsOpen)
-                {
-                    <p>No game data imported yet.</p>
-                    <p class="hint">This workspace targets <strong>@State.Game.Name</strong>.
-                        Import @State.Game.ImportHint to fill this list.</p>
-                    <button @onclick="() => OpenDrawer(Drawer.Game)">Game settings…</button>
-                }
-                @* Nothing for the no-workspace case: the wizard is that state now, it covers the
-                   window opaquely, and it cannot be dismissed past. Text here would only ever be
-                   read through a scrim that is no longer see-through. *@
-            </div>
         }
     </div>
 </div>
@@ -1091,7 +1074,10 @@
             await RestoreLayoutAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
             _startupSettled = true;
-            _wizardOpen = !State.Workspace.IsOpen;
+            // A workspace with no game data is a setup that did not finish, not a workspace to
+            // sit in: there is nothing to browse, nothing to preview, and the pane behind is
+            // deliberately empty. The wizard is what finishes one, so it opens for that too.
+            _wizardOpen = !State.Workspace.IsOpen || State.Archive is null;
             _workspaceWasOpen = State.Workspace.IsOpen;
             // Re-grant the search folder silently, but only scan when there is nothing to
             // work on yet — a scan is thousands of directory listings, not worth doing on a

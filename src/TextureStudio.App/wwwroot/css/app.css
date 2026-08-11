@@ -1206,6 +1206,11 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     background: color-mix(in srgb, var(--st-done) 14%, transparent); }
 .asset-verdict.warn { color: var(--warn-icon);
     background: color-mix(in srgb, var(--warn-icon) 14%, transparent); }
+/* A stated fact: label then value, side by side. .setting-row spreads its two halves to the
+   card's edges because a control belongs at the edge you reach for; a value that cannot be
+   operated just ends up marooned across a gap from the word it answers. */
+.fact-row { display: flex; align-items: center; gap: 10px; min-height: var(--ctl-h); }
+.fact-row > .row-label { flex: none; }
 /* One row for "do the thing" or "the thing is done", so a step does not jump as it completes. */
 .wizard-action { display: flex; align-items: center; gap: 9px; min-height: var(--ctl-h);
     margin-bottom: 4px; flex-wrap: wrap; }

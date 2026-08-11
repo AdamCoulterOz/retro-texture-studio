@@ -940,3 +940,13 @@ Three changes that each pick one job for one mark.
   apart only by where they sat, which says nothing about which one is wanted. It
   costs one import's worth of reading per copy offered and is capped at eight,
   past which the reading outweighs the telling.
+- **The main pane stopped carrying empty states.** "No game data imported yet"
+  sat behind a window that covers it opaquely, so it could not be read; and a
+  workspace with no game data is a setup that did not finish rather than a
+  workspace to sit in. The wizard opens for that case too, landing on the step it
+  stopped at instead of a fork whose every option is about choosing a folder it
+  already has.
+- **The Game drawer's read-only pairs became fact rows.** A setting row spreads
+  its two halves to the card's edges, which is right for a control — you reach
+  for the edge — and wrong for an answer, which ends up marooned across a gap
+  from the word it answers.

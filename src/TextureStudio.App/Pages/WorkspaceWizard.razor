@@ -532,6 +532,12 @@
         // suggestion, and it is not worth giving the app's central state a JS dependency for.
         var os = await JS.InvokeAsync<string?>("studioInterop.hostOs");
         _os = Enum.TryParse<HostOs>(os, out var parsed) ? parsed : HostOs.Unknown;
+        // Opened onto a workspace that is already here but unfinished: start where it stopped
+        // rather than at a fork whose every option is about choosing a folder it already has.
+        if (State.Workspace.IsOpen && State.Archive is null)
+        {
+            _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
+        }
     }
 
     /// <summary>Straight off the click: the browser prompts for permission when the grant has
