@@ -34,6 +34,13 @@ public interface IGame
     /// (Planet Strike)" — shown on the import control and in the empty-workspace prompt.</summary>
     string ImportHint { get; }
 
+    /// <summary>Where to point the folder picker for a copy from this store on this OS, or null
+    /// when there is nothing useful to say and the user is better off browsing.</summary>
+    StoreGuidance? GuidanceFor(GameStore store, HostOs os);
+
+    /// <summary>Where this game can be bought, for someone who does not own it yet.</summary>
+    IReadOnlyList<GamePurchaseLink> PurchaseLinks { get; }
+
     /// <summary>Art files this game is known to ship, by SHA-1. Empty when a game has no such
     /// table, in which case nothing can be verified and nothing should be claimed.</summary>
     IReadOnlyList<GameAssetVersion> KnownAssetVersions { get; }

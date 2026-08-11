@@ -1,0 +1,229 @@
+@using TextureStudio.App.Services
+@using TextureStudio.Core.Games
+@implements IDisposable
+@inject StudioState State
+
+@* Building the pack and getting it in front of the port, as a walk rather than a card.
+
+   It was one settings row with a paragraph of prose underneath: build, then keep the folder
+   somewhere, then point the port at it, then turn on a video option the port's own mod
+   documentation does not mention. Four things, told at once, in a drawer people open to change
+   a setting. Here each is its own page, and the one that takes time has a progress bar instead
+   of a sentence promising it will finish.
+
+   It shares the workspace wizard's shell for the same reason that one shares the gate's: they
+   are the same window doing the same job, and giving this one its own would let the two drift. *@
+<div class="gate-backdrop wizard-backdrop"></div>
+<div class="gate wizard" role="dialog" aria-modal="true" aria-labelledby="pack-title">
+    <div class="wizard-head">
+        <h2 id="pack-title">@Heading</h2>
+        <button class="close-btn" title="close"
+                @onclick="() => OnClose.InvokeAsync()"><IconDismiss /></button>
+    </div>
+
+    <ol class="wizard-steps">
+        @foreach (var (step, label) in Steps)
+        {
+            <li class="@(step == _step ? "current" : step < _step ? "done" : "")">
+                <span class="wizard-step-num">@(step < _step ? "✓" : ((int)step).ToString())</span>
+                <span>@label</span>
+            </li>
+        }
+    </ol>
+
+    @switch (_step)
+    {
+        case Step.Build:
+            <p>
+                The pack is every redraw you have applied, written out as the files
+                @Guide.PortName loads instead of the game's own art. It goes in your project
+                folder, so building it again later just overwrites it.
+            </p>
+            <div class="settings-card">
+                <div class="setting-row">
+                    <span class="row-text">
+                        <span class="row-label">Build the pack</span>
+                        <span class="hint">Writes to <code>@PackFolder</code>.</span>
+                    </span>
+                    <span class="row-controls">
+                        @if (State.PackProgress is { } packing)
+                        {
+                            <span class="row-progress" role="status"
+                                  title="@packing.Done of @packing.Total textures written">
+                                <span class="progress-track">
+                                    <span class="progress-fill"
+                                          style="width: @(packing.Total == 0 ? 0 : packing.Done * 100 / packing.Total)%"></span>
+                                </span>
+                                <span class="progress-count">@packing.Done/@packing.Total</span>
+                            </span>
+                            <button class="close-btn nested-close" title="stop packing"
+                                    @onclick="State.CancelPack"><IconDismiss /></button>
+                        }
+                        else
+                        {
+                            <button class="cta-btn" disabled="@(!State.CanPack || State.Busy)"
+                                    title="@(State.CanPack
+                                               ? $"build the {State.Game.Name} pack"
+                                               : State.Workspace.IsOpen
+                                                   ? "apply some redraws first"
+                                                   : "open a workspace first")"
+                                    @onclick="State.PackAsync">
+                                @(_packed ? "Build again" : "Build")
+                            </button>
+                        }
+                    </span>
+                </div>
+            </div>
+            @if (_packed)
+            {
+                <div class="wizard-verdict ok">
+                    <span class="wizard-verdict-mark">&#10003;</span>
+                    <span>Written to <code>@PackFolder</code>.</span>
+                </div>
+            }
+            else if (!State.CanPack && State.Workspace.IsOpen)
+            {
+                <span class="hint">Nothing to pack yet. Redraw something and apply it, then come
+                    back.</span>
+            }
+            break;
+
+        case Step.Port:
+            <p>
+                The pack is loaded by <strong>@Guide.PortName</strong>, a source port that plays
+                the original game with your art in place of its own. The studio does not replace
+                the game; it feeds it.
+            </p>
+            <div class="wizard-links">
+                <a class="cta-btn" href="@Guide.PortUrl" target="_blank" rel="noopener noreferrer">
+                    Download @Guide.PortName
+                </a>
+                <a class="cta2-btn" href="@Guide.PackInstructionsUrl" target="_blank" rel="noopener noreferrer">
+                    How it loads a pack
+                </a>
+            </div>
+            <span class="hint">Already have it? Skip ahead.</span>
+            break;
+
+        case Step.Point:
+            <p>
+                Point @Guide.PortName at the folder the pack was written to, then start the game.
+            </p>
+            <div class="settings-card">
+                <span class="row-label">The folder</span>
+                <code class="wizard-guide-path">@PackFolder</code>
+                <span class="hint">
+                    @Guide.PortName takes it as its mod directory. Its own documentation gives the
+                    exact flag for your platform and release, which is why this links there rather
+                    than reciting a command line that goes stale.
+                </span>
+            </div>
+            <div class="wizard-links">
+                <a class="cta2-btn" href="@Guide.PackInstructionsUrl" target="_blank" rel="noopener noreferrer">
+                    @Guide.PortName mod directory docs
+                </a>
+            </div>
+            break;
+
+        case Step.Enable:
+            @if (Guide.ExtraStep is { } extra)
+            {
+                <p>
+                    One last thing, and it is the step people miss: the pack is loaded but not
+                    drawn until you <strong>@extra</strong>.
+                </p>
+                @if (Guide.ExtraStepUrl is { } extraUrl)
+                {
+                    <div class="wizard-links">
+                        <a class="cta2-btn" href="@extraUrl" target="_blank" rel="noopener noreferrer">
+                            How to turn it on
+                        </a>
+                    </div>
+                }
+            }
+            else
+            {
+                <p>That is everything. Start @Guide.PortName and your art should be in place.</p>
+            }
+            <div class="wizard-verdict ok">
+                <span class="wizard-verdict-mark">&#10003;</span>
+                <span>Come back and build again whenever you apply more redraws. The pack is
+                    rewritten in place, so the port picks it up next time it starts.</span>
+            </div>
+            break;
+    }
+
+    <div class="wizard-nav">
+        <button disabled="@(_step == Step.Build)" @onclick="Back">Back</button>
+        <span class="wizard-nav-spacer"></span>
+        @if (_step == Step.Enable)
+        {
+            <button class="cta-btn" @onclick="() => OnClose.InvokeAsync()">Done</button>
+        }
+        else
+        {
+            @* Never gated on the build succeeding: someone who has already installed a pack once
+               is here for the last page, and blocking the walk on a step they do not need would
+               make the window worse than the card it replaced. *@
+            <button class="cta-btn" @onclick="Next">Next</button>
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter] public EventCallback OnClose { get; set; }
+
+    private enum Step { Build = 1, Port = 2, Point = 3, Enable = 4 }
+
+    private Step _step = Step.Build;
+
+    private static readonly (Step Step, string Label)[] Steps =
+    [
+        (Step.Build, "Build"),
+        (Step.Port, "Get the port"),
+        (Step.Point, "Point it here"),
+        (Step.Enable, "Turn it on"),
+    ];
+
+    private InstallGuide Guide => State.Game.InstallGuide;
+
+    private string PackFolder => State.Workspace.IsOpen
+        ? $"{State.Workspace.Name}/{StudioState.PackFolderName}"
+        : $"<workspace>/{StudioState.PackFolderName}";
+
+    /// <summary>A pack has been built in this sitting. Not "a pack exists" — that would mean
+    /// reading the folder back, and the only thing this changes is whether the button says
+    /// build or build again.</summary>
+    private bool _packed;
+
+    private string Heading => _step switch
+    {
+        Step.Build => "Build the pack",
+        Step.Port => $"Get {Guide.PortName}",
+        Step.Point => $"Point {Guide.PortName} at it",
+        _ => "Turn it on",
+    };
+
+    protected override void OnInitialized() => State.OnChange += OnStateChanged;
+
+    public void Dispose() => State.OnChange -= OnStateChanged;
+
+    private void OnStateChanged()
+    {
+        // A pack that finished is the one thing on this page worth remembering across renders.
+        if (State.PackProgress is null && State.CanPack && !_packed && _packStarted)
+        {
+            _packed = true;
+        }
+        _packStarted = State.PackProgress is not null || _packStarted;
+        StateHasChanged();
+    }
+
+    private bool _packStarted;
+
+    private void Next() => _step = _step == Step.Build ? Step.Port
+        : _step == Step.Port ? Step.Point : Step.Enable;
+
+    private void Back() => _step = _step == Step.Enable ? Step.Point
+        : _step == Step.Point ? Step.Port : Step.Build;
+}

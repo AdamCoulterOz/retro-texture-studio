@@ -43,6 +43,63 @@ public sealed class BlakeStoneGame : IGame
     public string ImportHint =>
         "VSWAP.BS6 (Aliens of Gold), VSWAP.BS1 (shareware) or VSWAP.VSI (Planet Strike)";
 
+    /// <summary>Steam app ids 358190 (Aliens of Gold) and 358310 (Planet Strike); GOG products
+    /// 1207658728 and 1207658729. Both sets are bstone's, the same ids its launcher uses to find
+    /// an installation, so they are as good as the engine's own.</summary>
+    public IReadOnlyList<GamePurchaseLink> PurchaseLinks { get; } =
+    [
+        new(GameStore.Steam, "Aliens of Gold on Steam",
+            "https://store.steampowered.com/app/358190/"),
+        new(GameStore.Steam, "Planet Strike on Steam",
+            "https://store.steampowered.com/app/358310/"),
+        new(GameStore.Gog, "Aliens of Gold on GOG",
+            "https://www.gog.com/game/1207658728"),
+        new(GameStore.Gog, "Planet Strike on GOG",
+            "https://www.gog.com/game/1207658729"),
+    ];
+
+    /// <summary>The folders bstone's launcher would have searched, turned into instructions.
+    ///
+    /// It finds an install by reading the Windows registry, Steam's library VDFs and GOG's
+    /// Galaxy database. None of that is reachable from a page, so the same knowledge is spent
+    /// telling the user which folder to grant instead. Grant the library or the Applications
+    /// folder rather than the game itself: on macOS a picker cannot descend into a bundle at
+    /// all, and the search walks down from wherever it is given.</summary>
+    public StoreGuidance? GuidanceFor(GameStore store, HostOs os) => (store, os) switch
+    {
+        (GameStore.Steam, HostOs.Windows) => new(
+            @"C:\Program Files (x86)\Steam\steamapps\common",
+            "Grant the whole common folder. If the game is in another Steam library, grant that " +
+            @"library's steamapps\common instead."),
+        (GameStore.Steam, HostOs.MacOs) => new(
+            "~/Library/Application Support/Steam/steamapps/common",
+            "Reachable with Shift-Cmd-G in the file picker, which takes a typed path."),
+        (GameStore.Steam, HostOs.Linux) => new(
+            "~/.local/share/Steam/steamapps/common",
+            "Older or packaged installs use ~/.steam/steam, or a path under ~/.var/app for " +
+            "Flatpak and ~/snap/steam for Snap."),
+        (GameStore.Gog, HostOs.Windows) => new(
+            @"C:\GOG Games",
+            "Or wherever Galaxy was told to install; the game's own folder works too."),
+        (GameStore.Gog, HostOs.MacOs) => new(
+            "/Applications",
+            "GOG installs each game as an application bundle. Grant Applications itself: the " +
+            "picker cannot open a bundle, and the search looks inside them."),
+        (GameStore.Gog, HostOs.Linux) => new(
+            "~/GOG Games",
+            "The default for GOG's Linux installers; grant wherever you ran one."),
+        (GameStore.Manual, HostOs.Windows) => new(
+            "The folder you copied the game into",
+            "Anything above it works too, though a broad folder makes for a long search."),
+        (GameStore.Manual, HostOs.MacOs) => new(
+            "The folder you copied the game into",
+            "Application bundles are searched inside, so Applications works if it went there."),
+        (GameStore.Manual, HostOs.Linux) => new(
+            "The folder you copied the game into",
+            "Anything above it works too, though a broad folder makes for a long search."),
+        _ => null,
+    };
+
     /// <summary>VSWAP digests from bstone's resource tables (<c>id_ca.cpp</c>). Nine of its
     /// versions collapse to five entries here because VSWAP does not change across most point
     /// releases — so each entry names the span it covers rather than pretending to pick one.</summary>

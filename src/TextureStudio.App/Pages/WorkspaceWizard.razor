@@ -2,6 +2,7 @@
 @using TextureStudio.Core.Games
 @using Microsoft.AspNetCore.Components.Forms
 @inject StudioState State
+@inject IJSRuntime JS
 
 @* The way in, when the app has nothing to open. It is the browser gate's dialog — same shell,
    same backdrop, same z-tier — because it is the same kind of moment: the studio is not usable
@@ -165,6 +166,50 @@
             </div>
             break;
 
+        case Step.Source:
+            <p>
+                How did you get your copy? It decides where to look, and it is a question anyone
+                can answer without knowing what a path is.
+            </p>
+            <div class="wizard-stores">
+                @foreach (var (store, label, detail) in Stores)
+                {
+                    var pick = store;
+                    <button class="wizard-store @(_store == pick ? "active" : "")"
+                            @onclick="() => _store = pick">
+                        <strong>@label</strong>
+                        <span class="hint">@detail</span>
+                    </button>
+                }
+            </div>
+            @if (_store != GameStore.Unknown && State.Game.GuidanceFor(_store, _os) is { } guide)
+            {
+                <div class="settings-card wizard-guide">
+                    <span class="row-label">Grant this folder on the next step</span>
+                    <code class="wizard-guide-path">@guide.Folder</code>
+                    <span class="hint">@guide.Note</span>
+                </div>
+            }
+            @* Offered on every route, because "I don't own it" is a real answer to "where is
+               your copy" and the step would otherwise dead-end for the one person it cannot
+               help. The studio needs the original art; there is no version of this that works
+               without a copy of the game. *@
+            @if (State.Game.PurchaseLinks.Count > 0)
+            {
+                <div class="wizard-buy">
+                    <span class="hint">Don&rsquo;t own it? The studio redraws your own copy&rsquo;s
+                        art, so it needs one:</span>
+                    <span class="wizard-buy-links">
+                        @foreach (var link in State.Game.PurchaseLinks)
+                        {
+                            <a class="cta2-btn" href="@link.Url" target="_blank"
+                               rel="noopener noreferrer">@link.Label</a>
+                        }
+                    </span>
+                </div>
+            }
+            break;
+
         case Step.Data:
             <p>
                 Last step. Supply your own legally owned copy of @State.ImportHint. It is
@@ -178,8 +223,35 @@
             {
                 <div class="wizard-action">
                     <span class="loaded-source"><code>@loaded.SourceName</code></span>
-                    <span class="hint">Imported.</span>
+                    <span class="hint">@State.TileKeys.Count tiles decoded.</span>
                 </div>
+                @* Verified here, where the file arrives, rather than in a settings drawer nobody
+                   opens after a successful import. A match means the bytes are identical to a
+                   release bstone knows, so what came out of them is right by construction. *@
+                @if (State.AssetIdentity is { } identity)
+                {
+                    @if (identity.Version is { } version)
+                    {
+                        <div class="wizard-verdict ok">
+                            @* The step strip's tick, not a Fluent icon: there is no
+                               checkmark-circle in the set the app carries, and inventing one
+                               would put a hand-drawn glyph next to twenty real ones. *@
+                            <span class="wizard-verdict-mark">&#10003;</span>
+                            <span>Verified as <strong>@version.Name</strong>.</span>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="warn-card">
+                            <IconErrorCircle />
+                            <span>
+                                This file is not one of the releases we know, so it may be
+                                modified or repacked. It will still work if it decoded. Its
+                                SHA-1 is <code>@identity.Sha1</code>.
+                            </span>
+                        </div>
+                    }
+                }
             }
             else if (State.Searching)
             {
@@ -323,6 +395,19 @@
 
     private IReadOnlyList<RecentProject> _recents = [];
 
+    /// <summary>How the user says they installed it, and what desktop this is. Together they
+    /// pick which folder to suggest. Neither is persisted: they exist to aim one folder picker,
+    /// and asking again next time costs one click.</summary>
+    private GameStore _store = GameStore.Unknown;
+    private HostOs _os = HostOs.Unknown;
+
+    private static readonly (GameStore Store, string Label, string Detail)[] Stores =
+    [
+        (GameStore.Steam, "Steam", "Installed through the Steam client."),
+        (GameStore.Gog, "GOG", "From GOG Galaxy, or an installer downloaded from GOG."),
+        (GameStore.Manual, "Somewhere else", "Copied from an old disc, a backup, or by hand."),
+    ];
+
     /// <summary>The copy the user has picked from the search results, not yet imported.</summary>
     private GameSource? _selected;
 
@@ -338,8 +423,14 @@
     /// <summary>Either the data is already in, or there is a copy chosen to bring in.</summary>
     private bool CanFinish => !_importing && (State.Archive is not null || Selected is not null);
 
-    protected override async Task OnInitializedAsync() =>
+    protected override async Task OnInitializedAsync()
+    {
         _recents = await State.Workspace.RecentsAsync();
+        // Straight to the interop rather than through StudioState: this only aims a folder
+        // suggestion, and it is not worth giving the app's central state a JS dependency for.
+        var os = await JS.InvokeAsync<string?>("studioInterop.hostOs");
+        _os = Enum.TryParse<HostOs>(os, out var parsed) ? parsed : HostOs.Unknown;
+    }
 
     /// <summary>Straight off the click: the browser prompts for permission when the grant has
     /// lapsed, and that prompt is only allowed while the click's activation is still live.</summary>
@@ -361,7 +452,7 @@
         _recents = await State.Workspace.RecentsAsync();
     }
 
-    private enum Step { Choose = 0, Folder = 1, Game = 2, Data = 3 }
+    private enum Step { Choose = 0, Folder = 1, Game = 2, Source = 3, Data = 4 }
 
     private Step _step = Step.Choose;
 
@@ -369,6 +460,7 @@
     [
         (Step.Folder, "Folder"),
         (Step.Game, "Game"),
+        (Step.Source, "Your copy"),
         (Step.Data, "Game data"),
     ];
 
@@ -376,6 +468,7 @@
     {
         Step.Folder => "Choose a folder",
         Step.Game => "Choose the game",
+        Step.Source => "Where is your copy?",
         Step.Data => "Import the game data",
         _ => "Open a workspace",
     };
@@ -386,6 +479,7 @@
     {
         Step.Folder => State.Workspace.IsOpen,
         Step.Game => true,
+        Step.Source => _store != GameStore.Unknown,
         _ => false,
     };
 
@@ -394,7 +488,12 @@
     /// behind, and an empty step with a granted folder sitting behind it reads as broken.</summary>
     private async Task Next()
     {
-        _step = _step == Step.Folder ? Step.Game : Step.Data;
+        _step = _step switch
+        {
+            Step.Folder => Step.Game,
+            Step.Game => Step.Source,
+            _ => Step.Data,
+        };
         if (_step == Step.Data && State.ContentSearch.IsOpen &&
             State.FoundSources is null && !State.Searching)
         {
@@ -404,7 +503,8 @@
 
     private void Back() => _step = _step switch
     {
-        Step.Data => Step.Game,
+        Step.Data => Step.Source,
+        Step.Source => Step.Game,
         Step.Game => Step.Folder,
         _ => Step.Choose,
     };

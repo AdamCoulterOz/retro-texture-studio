@@ -623,6 +623,20 @@ window.studioInterop = {
 // Write probe: proves the workspace handle can actually create files in this browser
 // context (some embedded/restored-handle contexts grant "readwrite" but refuse writes).
 // Leaves a 1-byte hidden marker file; harmless and overwritten on every probe.
+// Which desktop this is. Only used to pick which folder to SUGGEST, so a wrong guess costs a
+// sentence rather than a failure, and "unknown" simply offers no suggestion.
+window.studioInterop.hostOs = function () {
+  try {
+    // userAgentData is the non-deprecated source and is present on Chromium, which is the only
+    // family that has the File System Access API this app needs anyway.
+    const p = (navigator.userAgentData?.platform || navigator.platform || "").toLowerCase();
+    if (p.includes("win")) return "Windows";
+    if (p.includes("mac")) return "MacOs";
+    if (p.includes("linux") || p.includes("x11") || p.includes("cros")) return "Linux";
+  } catch { /* fall through */ }
+  return "Unknown";
+};
+
 window.studioInterop.wsProbeWrite = async function () {
   try {
     await window.studioInterop.wsWrite(".studio-write-probe", new Uint8Array([1]));

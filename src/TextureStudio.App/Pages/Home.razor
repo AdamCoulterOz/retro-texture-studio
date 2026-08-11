@@ -22,6 +22,13 @@
     <WorkspaceWizard OnFinished="() => _wizardOpen = false" />
 }
 
+@* Opened from the Game drawer. Not gated on the workspace wizard being closed: the two cannot
+   both be up, because the pack one is only reachable from a drawer that needs a workspace. *@
+@if (_packWizardOpen)
+{
+    <PackWizard OnClose="() => _packWizardOpen = false" />
+}
+
 <PageTitle>Retro Texture Studio</PageTitle>
 
 <div class="topbar">
@@ -144,213 +151,96 @@
         @if (_drawer == Drawer.Game)
         {
             <div class="drawer-body">
+        @* Read-only. Every one of these was decided in the new-project wizard, and the tile
+           set a workspace is built on cannot change under it afterwards — so this reports what
+           was chosen rather than offering to change it. Nothing here is a control that does
+           nothing; the controls are simply not here. *@
         <span><strong class="ref-heading">Source game</strong></span>
         <div class="settings-card">
-        <span class="hint">Each workspace targets one game. The plugin decides how its
-            art is read, which tiles pair light/dark, and where a packed texture lands in the
-            mod directory.</span>
-        <label>Game
-            <select value="@State.Project.GameId" disabled="@(!State.CanChangeGame)"
-                    @onchange="e => State.SetGame((string?)e.Value ?? State.Project.GameId)">
-                @foreach (var game in State.Games)
-                {
-                    <option value="@game.Id">@game.Name</option>
-                }
-            </select>
-        </label>
-        <label title="which release of the game, picks the mod-dir folder and the engine reference table">Edition
-            <select value="@(State.EditionIsAuto ? "" : State.Project.EditionId)"
-                    disabled="@(!State.CanChangeEdition)"
-                    @onchange="e => State.SetEdition((string?)e.Value)">
-                <option value="">auto (@State.Edition.Name)</option>
-                @foreach (var edition in State.Game.Editions)
-                {
-                    <option value="@edition.Id">@edition.Name</option>
-                }
-            </select>
-        </label>
-        @* One card for both rows above it: the two locks have different triggers, so it says
-           which of them is actually closed rather than implying both always are. *@
-        @if (!State.CanChangeGame || !State.CanChangeEdition)
-        {
-            <div class="warn-card">
-                <IconErrorCircle />
-                <span>
-                    @if (!State.CanChangeEdition)
-                    {
-                        <text>Tiles are curated against this game and edition. Start a fresh
-                            workspace to change either.</text>
-                    }
-                    else
-                    {
-                        <text>Game data is imported. The edition stays editable until you
-                            curate a tile.</text>
-                    }
+            <div class="setting-row">
+                <span class="row-text"><span class="row-label">Game</span></span>
+                <span class="row-controls">
+                    <button disabled title="chosen when this project was created">@State.Game.Name</button>
                 </span>
             </div>
-        }
+            <div class="setting-row">
+                <span class="row-text">
+                    <span class="row-label">Edition</span>
+                    <span class="hint">Picks the mod-dir folder and the engine reference table.</span>
+                </span>
+                <span class="row-controls">
+                    <button disabled title="@(State.EditionIsAuto ? "detected from the imported file" : "chosen when this project was created")">
+                        @State.Edition.Name@(State.EditionIsAuto ? " (detected)" : "")
+                    </button>
+                </span>
+            </div>
+            <span class="hint">@State.Game.Description</span>
         </div>
+
         <span><strong class="ref-heading">Game data</strong></span>
         <div class="settings-card">
-        <span class="hint">@State.Game.Description</span>
-        <span class="hint">Supply your own legally owned game files: @State.Game.ImportHint.
-            They are copied into the workspace and decoded into <code>originals/</code>.</span>
-        @if (State.Game.Locator is { } locator)
-        {
-            @* Two ways in, one row each: hunt for the file, or hand it over. The long
-               game-specific guidance moves to each button's tooltip. *@
-            <div class="setting-row">
-            <span class="row-text">
-                <span class="row-label">Search a folder</span>
-                <span class="hint">App bundles inside are searched too.</span>
-            </span>
-            <span class="row-controls">
-                @if (State.GameDataVia == StudioState.GameDataRoute.Search && State.Archive is { } viaSearch)
-                {
-                    <span class="loaded-source" title="the file this workspace loaded">
-                        <code>@viaSearch.SourceName</code></span>
-                }
-                else if (State.ContentSearch.IsOpen)
-                {
-                    <span class="search-root" title="the folder being searched">
-                        🔍 @State.ContentSearch.Name</span>
-                    <button disabled="@State.Searching"
-                            @onclick="State.SearchForGameDataAsync">Rescan</button>
-                    <button class="close-btn" title="stop searching this folder"
-                            @onclick="State.ForgetContentRootAsync"><IconDismiss /></button>
-                }
-                else
-                {
-                    <button disabled="@(State.Searching || State.Archive is not null)"
-                            title="@(State.Archive is null ? locator.SearchHint : "game data is already loaded")"
-                            @onclick="State.PickAndSearchAsync">Folder</button>
-                }
-            </span>
-            </div>
-            <div class="setting-row">
-            <span class="row-text">
-                <span class="row-label">Pick the file</span>
-                <span class="hint">If you already know where it is.</span>
-            </span>
-            <span class="row-controls">
-                @if (State.GameDataVia == StudioState.GameDataRoute.File && State.Archive is { } viaFile)
-                {
-                    <span class="loaded-source" title="the file this workspace loaded">
-                        <code>@viaFile.SourceName</code></span>
-                }
-                else
-                {
-                    var pickable = State.Workspace.IsOpen && State.Archive is null;
-                    <label class="file-button @(pickable ? "" : "disabled")"
-                           title="@(State.Archive is not null ? "game data is already loaded"
-                                    : State.Workspace.IsOpen ? $"import {State.Game.ImportHint}"
-                                    : "open a workspace first")">
-                        <span class="btn-label">File</span>
-                        <InputFile OnChange="OnGameDataSelected" accept="@State.ImportAccept"
-                                   disabled="@(!pickable)" />
-                    </label>
-                }
-            </span>
-            </div>
-            @if (State.Searching)
+            @if (State.Archive is { } imported)
             {
-                <span class="hint">Searching…</span>
-            }
-            else if (State.FoundSources is { } found)
-            {
-                @foreach (var source in found.Sources)
-                {
-                    var located = source;
-                    <div class="found-row">
-                        <span class="found-what">
-                            <strong>@located.Edition.Name</strong>
-                            <span class="badge">@located.StoreLabel</span>
-                        </span>
-                        <span class="found-where" title="@located.AssetPath">
-                            @located.DisplayPath/@located.AssetFileName</span>
-                        <button disabled="@(!State.Workspace.IsOpen)"
-                                title="@(State.Workspace.IsOpen ? "import this copy" : "open a workspace first")"
-                                @onclick="() => State.ImportFoundSourceAsync(located)">Import</button>
-                    </div>
-                }
-                @if (found.Sources.Count == 0)
-                {
-                    <span class="hint">
-                        Nothing found in @found.DirectoriesVisited folder(s).
-                        @(found.Exhausted
-                            ? "The search hit its limit. Choose a folder closer to the game."
-                            : "Try a folder further up, or pick the file yourself below.")</span>
-                }
-                else if (found.Exhausted)
-                {
-                    <span class="hint">The search hit its limit, so there may be more,
-                        choose a folder closer to the game to be sure.</span>
-                }
-            }
-        }
-        @if (State.Game.Locator is null)
-        {
-            <div>
-                <label class="file-button @(State.Workspace.IsOpen ? "" : "disabled")"
-                       title="@(State.Workspace.IsOpen ? $"import {State.Game.ImportHint}" : "open a workspace first")">
-                    <span class="btn-label">File</span>
-                    <InputFile OnChange="OnGameDataSelected" accept="@State.ImportAccept"
-                               disabled="@(!State.Workspace.IsOpen)" />
-                </label>
-            </div>
-        }
-        @if (State.Archive is { } archive)
-        {
-            <span class="hint">@State.TileKeys.Count tiles decoded.</span>
-        }
-        </div>
-        <span><strong class="ref-heading">Installing a pack</strong></span>
-        <div class="settings-card">
-        @{
-            var guide = State.Game.InstallGuide;
-            var packFolder = State.Workspace.IsOpen
-                ? $"{State.Workspace.Name}/{StudioState.PackFolderName}"
-                : $"<workspace>/{StudioState.PackFolderName}";
-        }
-        <div class="setting-row">
-        <span class="row-text">
-            <span class="row-label">Pack</span>
-            <span class="hint">Generates the mod bundle file export.</span>
-        </span>
-        <span class="row-controls">
-            @if (State.PackProgress is { } packing)
-            {
-                <span class="row-progress" role="status"
-                      title="@packing.Done of @packing.Total textures written">
-                    <span class="progress-track">
-                        <span class="progress-fill"
-                              style="width: @(packing.Total == 0 ? 0 : packing.Done * 100 / packing.Total)%"></span>
+                <div class="setting-row">
+                    <span class="row-text">
+                        <span class="row-label">Imported from</span>
+                        <span class="hint">Copied into the workspace and decoded into <code>originals/</code>.</span>
                     </span>
-                    <span class="progress-count">@packing.Done/@packing.Total</span>
-                </span>
-                <button class="close-btn nested-close" title="stop packing"
-                        @onclick="State.CancelPack"><IconDismiss /></button>
+                    <span class="row-controls">
+                        <span class="loaded-source" title="the file this workspace loaded">
+                            <code>@imported.SourceName</code></span>
+                    </span>
+                </div>
+                <div class="setting-row">
+                    <span class="row-text">
+                        <span class="row-label">Tiles decoded</span>
+                        @if (State.AssetIdentity is { Version: { } known })
+                        {
+                            <span class="hint">Verified as @known.Name.</span>
+                        }
+                        else if (State.AssetIdentity is { } unknown)
+                        {
+                            <span class="hint">Not a release we recognise; SHA-1
+                                <code>@unknown.Sha1</code>.</span>
+                        }
+                    </span>
+                    <span class="row-controls">
+                        @if (State.AssetIdentity is { IsKnown: true })
+                        {
+                            <span class="asset-verdict ok" title="the file matches a known release byte for byte">
+                                &#10003; @State.TileKeys.Count</span>
+                        }
+                        else
+                        {
+                            <span class="asset-verdict warn" title="unrecognised file: it may be modified or repacked">
+                                &#9888; @State.TileKeys.Count</span>
+                        }
+                    </span>
+                </div>
             }
             else
             {
-                <button class="pack-btn" disabled="@(!State.CanPack || State.Busy)"
-                        title="@(State.CanPack
-                                   ? $"build the {State.Game.Name} pack into {State.Workspace.Name}/{StudioState.PackFolderName}"
-                                   : State.Workspace.IsOpen
-                                       ? "apply some redraws first"
-                                       : "open a workspace first")"
-                        @onclick="State.PackAsync">Pack</button>
+                <span class="hint">No game data imported. Close this workspace from the status
+                    bar and set it up again to import some.</span>
             }
-        </span>
         </div>
-        @* Commentary lives at the foot of the card, clear of the action itself. *@
-        <span class="hint">Written to <code>@packFolder</code>. Keep the folder
-            anywhere on disk, then point the
-            <a href="@guide.PortUrl" target="_blank" rel="noopener">@guide.PortName</a> launcher
-            at it (<a href="@guide.PackInstructionsUrl" target="_blank" rel="noopener">how</a>).@if (guide.ExtraStep is { } extraStep)
-            {<text> You will also need to </text>@extraStep@if (guide.ExtraStepUrl is { } extraUrl)
-                {<text> (</text><a href="@extraUrl" target="_blank" rel="noopener">how</a><text>)</text>}<text>.</text>}</span>
+
+        <span><strong class="ref-heading">Installing a pack</strong></span>
+        <div class="settings-card">
+            <div class="setting-row">
+                <span class="row-text">
+                    <span class="row-label">Pack and install</span>
+                    <span class="hint">Builds the mod bundle and walks through putting it in
+                        front of @State.Game.InstallGuide.PortName.</span>
+                </span>
+                <span class="row-controls">
+                    <button class="cta-btn" @onclick="() => { _packWizardOpen = true; CloseDrawer(); }">
+                        Open
+                    </button>
+                </span>
+            </div>
         </div>
+
             </div>
         }
         else if (_drawer == Drawer.Model)
@@ -904,6 +794,9 @@
     /// because the new-project route opens a workspace at its first step and would otherwise
     /// close the window it is still walking through.</summary>
     private bool _wizardOpen;
+
+    /// <summary>The pack walkthrough, opened from the Game drawer.</summary>
+    private bool _packWizardOpen;
 
     private bool _workspaceWasOpen;
     private List<string> _models = [];

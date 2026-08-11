@@ -900,3 +900,29 @@ Three changes that each pick one job for one mark.
   about the folder.
   On auto, choosing a found copy now pins that edition rather than leaving the
   workspace to re-derive it from the file every time it is asked.
+
+## 2026-08-11: Set-up Became Two Wizards, and the Drawer Became a Report
+
+- **A fourth step asks where your copy came from.** Steam, GOG or somewhere else
+  is a question anyone can answer without knowing what a path is, and the answer
+  plus the detected OS picks the folder to suggest. The paths are bstone's: its
+  launcher finds installs by reading the Windows registry, Steam's library VDFs
+  and GOG's Galaxy SQLite database, none of which a page can touch — so the same
+  knowledge is spent telling the user which folder to grant instead. The step
+  also offers Steam and GOG product links, because "I don't own it" is a real
+  answer and the studio cannot work without a copy of the game.
+- **Version verification moved to where the file arrives.** The import step says
+  "Verified as Aliens of Gold v2.0–3.0" or warns that the file is unrecognised
+  and shows its SHA-1. Doing it here rather than in a settings drawer means it is
+  seen by everyone who imports, once, at the moment it means something.
+- **The Game drawer became read-only.** Game and edition are decided when a
+  project is created and cannot change under a workspace afterwards, so it
+  reports them in disabled buttons rather than offering dropdowns that would have
+  to refuse. The search, the picker, the found list and the limit caveat all left
+  with the wizard that now owns them; what stays is the file that was imported
+  and the tile count, ticked green when the file matched a known release.
+- **Installing a pack became its own wizard.** It was one settings row with a
+  paragraph under it covering four separate acts: build, get the port, point it
+  at the folder, then turn on a video option the port's own mod documentation
+  does not mention. Each is a page now, the one that takes time has the progress
+  bar rather than a promise, and the drawer keeps a button that opens it.
