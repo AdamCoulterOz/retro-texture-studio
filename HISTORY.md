@@ -996,3 +996,24 @@ Three changes that each pick one job for one mark.
   `!important`, and `display:none` is the only thing that removes it — which
   takes the click target with it. The indicator stays as an invisible hit target
   laid over the painted chevron, so clicking it still opens the list.
+- **`app.css` is ordered by what it styles rather than by when it was written.**
+  The file had grown a round at a time, so a control's rules sat wherever that
+  round landed and the same selector was redefined wherever the next one did —
+  `.close-btn` in three places, `.side-section h5` in three, nine more twice. The
+  cost was not tidiness: you could not tell what a rule did by reading it.
+  `.close-btn` set `padding: 1px 7px` on line 900 and `padding: 0` on line 1876,
+  and only the second had ever applied. Twenty sections now, every definition of
+  a selector merged into one, and five never-reachable declarations deleted.
+  The dark-scheme blocks are the trap and they are not tokens. The one that
+  overrides `:root` belongs with the tokens; the three that repaint a control
+  belong at the end of that control's section, because a media query carries no
+  specificity to win with. The first attempt filed all four as tokens and took
+  the fill off every dropdown in dark mode.
+- **A reorder gets a checker, not a careful read.** `tools/css_equivalent.py`
+  compares two stylesheets as cascades: no declaration lost, no order-critical
+  pair flipped. It exists because reordering CSS is not a formatting change —
+  equal-specificity rules are resolved by source order — and because the diff of
+  a reordered file is unreadable, so the usual review cannot see the one line
+  that mattered. It caught the dark-mode mistake above and one worse: both
+  `textarea` rules had been filed under the reset, which let `input, textarea`'s
+  `padding: 0 8px` beat the `6px 8px` a textarea is supposed to have.

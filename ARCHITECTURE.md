@@ -550,6 +550,17 @@ spelled-out commands, which differ per platform and go stale here.
   app.css was largely written to fight it. Both were removed together. The layers,
   top to bottom, are the reset, the `:root` token block, then the control
   primitives, compounds, surfaces and shell.
+- **`app.css` is ordered by what it styles.** Twenty named sections — reset,
+  tokens, type, buttons, fields, shell, tabs, and so on down to motion — each
+  holding every rule for that thing and only that thing. It used to be ordered by
+  when each round was written, which meant a control's rules were scattered and
+  the same selector was redefined in three places. A dark-scheme block is filed by
+  what it overrides, not by being an `@media`: the one that repoints `:root` sits
+  with the tokens, the ones that repaint a control sit at the END of that
+  control's section, because a media query carries no specificity and hoisting it
+  above its target hands the win back to the light value. `tools/css_equivalent.py`
+  is what keeps this honest when rules move.
+
 - **Everything visual resolves through a token.** Colour, ink, status, region
   identity, stacking and elevation each have one list in `:root`, restated per
   scheme only where the value genuinely differs. Two tokens are mirrors rather

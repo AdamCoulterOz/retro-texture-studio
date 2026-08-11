@@ -67,6 +67,7 @@ different engine system, out of scope for external textures).
 | `tools/make-icons.py` | Generates every icon size plus `favicon.svg` from one geometry. Re-run after changing it: `python3 tools/make-icons.py src/TextureStudio.App/wwwroot`. |
 | `tools/deploy.sh` | **The only way to deploy.** Publish → base-href rewrite → re-stamp → verify → force-push `gh-pages`. |
 | `tools/sw_manifest.py` | Re-stamps `service-worker-assets.js` for files the deploy edits, and (`--verify`) refuses a tree whose hashes would make the worker's install throw. |
+| `tools/css_equivalent.py` | **Run before landing any CSS move.** Answers whether two stylesheets are the same cascade — no declaration lost, no order-critical pair flipped. Reordering CSS changes rendering; a text diff of a reordered file cannot tell you that. |
 | `src/TextureStudio.App/Services/BrowserSupport.cs` + `Pages/BrowserGate.razor` | The capability gate: which browser APIs the studio requires, and the blocking overlay shown when one is absent. |
 | `src/TextureStudio.Core/Formats/` | VSWAP container + wall/sprite codecs — shared by the whole Wolfenstein family, so they sit outside any one plugin. |
 | `src/TextureStudio.Core/Imaging/SheetComposer.cs` | `PlanLayoutRuns` — the layout planner. Seamless runs butt edge-to-edge and never wrap; the grid stays square and at least as wide as the longest run. Returns `PlannedLayout{Manifest, Ghosts, Side}`. |
