@@ -11,9 +11,13 @@ namespace TextureStudio.Core.Games;
 /// Matching one is a stronger statement than any count check could make: the file is identical
 /// to a known good copy, so whatever it decodes to is by definition what that release holds.</summary>
 /// <param name="Sha1">Lowercase hex digest of the whole asset file.</param>
-/// <param name="Name">What to call this art set, releases and all.</param>
+/// <param name="Name">What to call this art set on its own, releases and all — for places
+/// where nothing else has named the edition.</param>
 /// <param name="EditionId">The <see cref="GameEdition"/> this art belongs to.</param>
-public sealed record GameAssetVersion(string Sha1, string Name, string EditionId);
+/// <param name="Release">Just the release part, for use beside an edition name that has already
+/// been said. Empty when the edition has only one known art set and there is nothing to
+/// distinguish: a tick on its own is the whole answer there.</param>
+public sealed record GameAssetVersion(string Sha1, string Name, string EditionId, string Release = "");
 
 /// <summary>What we can say about the file a workspace imported.</summary>
 /// <param name="Version">The release it matched, or null when nothing did.</param>

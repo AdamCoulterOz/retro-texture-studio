@@ -1133,9 +1133,11 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    apart, so the end of it is the part that matters. */
 .found-choice-path { color: var(--ink-body); font-size: 12px; overflow-wrap: anywhere;
     text-wrap: pretty; }
-/* Which release this copy is, between its name and its path: the answer sits with the question
-   it settles rather than after the address, which is the part that does not settle it. */
-.found-release { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; }
+/* Which release this copy is, on the title line after the edition it qualifies. An empty
+   Release leaves just the tick, which is the whole answer when an edition has only one known
+   art set. */
+.found-release { display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
+    margin-left: 2px; }
 .found-release.ok { color: var(--st-done); }
 .found-release.warn { color: var(--warn-icon); }
 .found-release > svg { flex: none; }

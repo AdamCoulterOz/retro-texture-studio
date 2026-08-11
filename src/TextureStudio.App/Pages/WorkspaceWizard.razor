@@ -303,28 +303,30 @@
                                     @onclick="() => _selected = located">
                                 <IconFolderOpen />
                                 <span class="found-choice-text">
+                                    @* The release sits on the title line, after the edition it
+                                       qualifies: it is the rest of that answer, not a separate
+                                       one. Just the tick and the version — the edition name is
+                                       already the first thing on the row, and repeating it made
+                                       the check look like a second, longer label. *@
                                     <span class="found-choice-name">
                                         <strong>@located.Edition.Name</strong>
                                         <span class="badge">@located.StoreLabel</span>
+                                        @if (State.FoundIdentities.TryGetValue(located.AssetPath, out var checked2))
+                                        {
+                                            @if (checked2.Version is { } release)
+                                            {
+                                                <span class="found-release ok"
+                                                      title="verified: matches @release.Name byte for byte">
+                                                    <IconCheckmarkCircle />@release.Release</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="found-release warn"
+                                                      title="not a release we recognise. SHA-1 @checked2.Sha1">
+                                                    <IconErrorCircle />unrecognised</span>
+                                            }
+                                        }
                                     </span>
-                                    @* The release, checked before the choice rather than after
-                                       it. Two copies of one edition are otherwise told apart
-                                       only by where they sit, which says nothing about which
-                                       one you want. *@
-                                    @if (State.FoundIdentities.TryGetValue(located.AssetPath, out var found2))
-                                    {
-                                        @if (found2.Version is { } release)
-                                        {
-                                            <span class="found-release ok">
-                                                <IconCheckmarkCircle />@release.Name</span>
-                                        }
-                                        else
-                                        {
-                                            <span class="found-release warn"
-                                                  title="SHA-1 @found2.Sha1">
-                                                <IconErrorCircle />Unrecognised release</span>
-                                        }
-                                    }
                                     <span class="found-choice-path" title="@located.AssetPath">
                                         @PathUnderRoot(located)@located.AssetFileName</span>
                                 </span>
