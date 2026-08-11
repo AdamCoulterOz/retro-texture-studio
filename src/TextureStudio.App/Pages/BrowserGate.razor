@@ -1,16 +1,34 @@
 @inject BrowserSupport Support
 
-@* Blocks the app when the browser cannot run it. Rendered over the shell rather than
-   instead of it, so what the studio looks like is still visible behind the scrim. *@
+@* Blocks the app when the browser cannot run it.
+
+   Shaped like the workspace wizard's fork page, because it is the same moment seen from the
+   other side: the studio is not usable yet, and this is the first thing anyone sees. So it
+   opens the same way — the app's name as an H1, no chrome around it — and then says why. What
+   it does not share is a way forward: the wizard's fork offers two, this one offers none, which
+   is what makes the verdict an error block rather than a step. *@
 @if (Support.Checked && Support.MissingRequired.Count > 0)
 {
     <div class="gate-backdrop"></div>
     <div class="gate" role="alertdialog" aria-modal="true" aria-labelledby="gate-title">
-        <h2 id="gate-title">This browser can&rsquo;t run Retro Texture Studio</h2>
+        <div class="wizard-head">
+            <h1 class="wizard-app" id="gate-title">Retro Texture Studio</h1>
+        </div>
+
+        @* The verdict states the outcome; the paragraph under it says why the studio is built
+           in a way that has one. Wording it as a consequence of running locally rather than as
+           a missing feature is the honest order: the APIs are the price of the privacy. *@
+        <div class="wizard-verdict bad">
+            <IconErrorCircle />
+            <span>
+                <strong>This browser can&rsquo;t run it.</strong> The studio needs browser
+                capabilities this one doesn&rsquo;t provide.
+            </span>
+        </div>
         <p>
-            The studio runs entirely on your machine: your game data, artwork and API key
-            never reach a server of ours. That means it leans on browser APIs this one
-            doesn&rsquo;t provide:
+            Everything happens on your machine: your game data, artwork and API key never reach
+            a server of ours. That is what those capabilities are for, and why there is no
+            version of the studio that works without them.
         </p>
         <ul class="gate-missing">
             @foreach (var capability in Support.MissingRequired)

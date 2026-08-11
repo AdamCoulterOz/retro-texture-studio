@@ -1178,16 +1178,29 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .buy-stores > a { display: inline-flex; align-items: center; height: var(--ctl-h);
     padding: 0 10px; text-decoration: none; }
 /* The verified verdict, shaped like the warn card it replaces so the two read as one slot with
-   two outcomes rather than as two different notices. */
-.wizard-verdict { display: flex; align-items: flex-start; gap: 9px; margin-top: 12px;
+   two outcomes rather than as two different notices.
+
+   The outcome is a colour and nothing else — tint, edge and icon are one hue at three
+   strengths — so the variant sets --verdict and the three declarations stay written once. The
+   green used to be hardcoded into all three, which made a failing outcome a whole second rule
+   overriding a first rather than the same block wearing a different status. */
+.wizard-verdict { --verdict: var(--st-done);
+    display: flex; align-items: flex-start; gap: 9px; margin-top: 12px;
     padding: 10px 12px; border-radius: calc(var(--r-row) + var(--nest-set));
-    corner-shape: var(--corner); background: color-mix(in srgb, var(--st-done) 12%, var(--panel));
-    border: 1px solid color-mix(in srgb, var(--st-done) 35%, transparent);
+    corner-shape: var(--corner); background: color-mix(in srgb, var(--verdict) 12%, var(--panel));
+    border: 1px solid color-mix(in srgb, var(--verdict) 35%, transparent);
     color: var(--ink-body); text-wrap: pretty; }
+.wizard-verdict.ok { --verdict: var(--st-done); }
+.wizard-verdict.bad { --verdict: var(--st-failed); }
+/* In a wizard the verdict closes a page, so it only needs clearance above. In the gate it is
+   the second thing on the page and prose follows it, so it takes the gap the paragraphs there
+   give each other instead. :not(.wizard) because a wizard IS a .gate — the shared shell means
+   a bare `.gate .wizard-verdict` would reach every verdict in both wizards. */
+.gate:not(.wizard) .wizard-verdict { margin: 0 0 12px; }
 .wizard-verdict strong { color: var(--ink); }
 /* The tick is an icon now, so it needs the icon's alignment rather than a font size: sitting on
    the first line of a wrapping sentence rather than centred against the whole block. */
-.wizard-verdict > svg { flex: none; color: var(--st-done); margin-top: 2px; }
+.wizard-verdict > svg { flex: none; color: var(--verdict); margin-top: 2px; }
 .asset-verdict > svg { flex: none; }
 /* A row of links styled as buttons. <a> gets none of the base button rule, which is keyed on
    the tag and the named classes, so the box has to be given back. */
