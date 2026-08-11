@@ -233,10 +233,7 @@
                     @if (identity.Version is { } version)
                     {
                         <div class="wizard-verdict ok">
-                            @* The step strip's tick, not a Fluent icon: there is no
-                               checkmark-circle in the set the app carries, and inventing one
-                               would put a hand-drawn glyph next to twenty real ones. *@
-                            <span class="wizard-verdict-mark">&#10003;</span>
+                            <IconCheckmarkCircle />
                             <span>Verified as <strong>@version.Name</strong>.</span>
                         </div>
                     }

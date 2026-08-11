@@ -208,12 +208,12 @@
                         @if (State.AssetIdentity is { IsKnown: true })
                         {
                             <span class="asset-verdict ok" title="the file matches a known release byte for byte">
-                                &#10003; @State.TileKeys.Count</span>
+                                <IconCheckmarkCircle />@State.TileKeys.Count</span>
                         }
                         else
                         {
                             <span class="asset-verdict warn" title="unrecognised file: it may be modified or repacked">
-                                &#9888; @State.TileKeys.Count</span>
+                                <IconErrorCircle />@State.TileKeys.Count</span>
                         }
                     </span>
                 </div>

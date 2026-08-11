@@ -1173,7 +1173,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
     border: 1px solid color-mix(in srgb, var(--st-done) 35%, transparent);
     color: var(--ink-body); text-wrap: pretty; }
 .wizard-verdict strong { color: var(--ink); }
-.wizard-verdict-mark { flex: none; color: var(--st-done); font-size: 15px; line-height: 1.35; }
+/* The tick is an icon now, so it needs the icon's alignment rather than a font size: sitting on
+   the first line of a wrapping sentence rather than centred against the whole block. */
+.wizard-verdict > svg { flex: none; color: var(--st-done); margin-top: 2px; }
+.asset-verdict > svg { flex: none; }
 /* A row of links styled as buttons. <a> gets none of the base button rule, which is keyed on
    the tag and the named classes, so the box has to be given back. */
 .wizard-links { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 4px; }
