@@ -150,6 +150,14 @@ sheet is ghosts the model still has to paint. A non-square canvas would give ide
 resolution on 9.6M pixels instead of 15.2M; the manifest already carries width and height
 separately, so `side` becoming `sideX`/`sideY` is the change.
 
+**Some of a game's own reference data is readable.** `XnbFile.ReadStringDictionary` handles the
+one shape worth handling — `Dictionary<string, string>`, two type readers — and `StardewReference`
+turns `Data/animationDescriptions` into per-frame labels. Every element of a reference type
+carries its own type-reader index before the value, which is easy to miss because the length
+prefix that follows looks like a plausible length on its own: the read drifts one byte per string
+and falls over several entries later, somewhere unrelated. The richer tables use `ReflectiveReader`
+over typed models and are deliberately out of scope.
+
 **The item layer arrives sorted.** `IGameMetadata.Hints` returns a `TileHints` per tile — the
 family it groups into, the category it is filed under, and the frame set it belongs to — and
 `ItemLayerBuilder` builds category → item → frame set from that. The user's own `TileMeta` wins

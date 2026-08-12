@@ -35,7 +35,10 @@ public sealed class StardewArchive : IGameArchive
     /// <param name="files">The Content-relative XNBs to slice, as named bytes. Paths carry the
     /// <c>Content/</c> prefix the locator found them under.</param>
     /// <param name="sourceName">What to call this in status lines — the folder, not a file.</param>
-    public StardewArchive(IReadOnlyList<GameAssetFile> files, string sourceName)
+    /// <param name="reference">Filled with the game's own reference tables as they are met.
+    /// Null when nobody wants them, which is every caller that only needs pixels.</param>
+    public StardewArchive(
+        IReadOnlyList<GameAssetFile> files, string sourceName, StardewReference? reference = null)
     {
         SourceName = sourceName;
         var skipped = new List<string>();
@@ -44,6 +47,12 @@ public sealed class StardewArchive : IGameArchive
         foreach (var file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
             var asset = AssetNameOf(file.Path);
+            if (StardewReference.IsReferenceAsset(asset))
+            {
+                // Not art: a table saying what the art depicts.
+                reference?.Load(asset, file.Bytes);
+                continue;
+            }
             var family = StardewSheets.FamilyFor(asset);
             if (family is null)
             {

@@ -111,7 +111,16 @@ public sealed class StardewGame : IGame
         var wanted = StardewSheets.AssetsIn(
             [.. contentFiles.Select(StripToContentRelative)], groups);
         var byAsset = wanted.ToHashSet(StringComparer.Ordinal);
-        return [.. contentFiles.Where(path => byAsset.Contains(StripToContentRelative(path)[..^4]))];
+        return
+        [
+            .. contentFiles.Where(path =>
+            {
+                var asset = StripToContentRelative(path)[..^4];
+                // Reference tables come along whatever art was chosen: they are four files and
+                // they are what turns "row 5 · step 1/4" into "flute".
+                return byAsset.Contains(asset) || StardewReference.IsReferenceAsset(asset);
+            }),
+        ];
     }
 
     private static string StripToContentRelative(string path)
@@ -133,7 +142,7 @@ public sealed class StardewGame : IGame
                 "imported. Grant the folder holding the game instead and let the search find its " +
                 "Content directory.");
         }
-        return new StardewArchive(files, "Content");
+        return new StardewArchive(files, "Content", _reference);
     }
 
     /// <summary>One edition — the game has no releases that differ in asset layout.</summary>
@@ -214,8 +223,15 @@ public sealed class StardewGame : IGame
 
     /// <summary>Computed from tile ids rather than shipped as a table — see
     /// <see cref="StardewMetadata"/>. It is what collects a sheet's frames into one named
-    /// item.</summary>
-    public IGameMetadata? Metadata { get; } = new StardewMetadata();
+    /// item, and what reads the game's own frame descriptions once an archive has met
+    /// them.</summary>
+    public IGameMetadata? Metadata => _metadata;
+
+    private readonly StardewReference _reference = new();
+
+    private readonly StardewMetadata _metadata;
+
+    public StardewGame() => _metadata = new StardewMetadata(_reference);
 
     public IGameLocator? Locator { get; } = new StardewLocator();
 }

@@ -86,6 +86,101 @@ public static class XnbFile
         return (width, height);
     }
 
+    /// <summary>Read a <c>Dictionary&lt;string, string&gt;</c> asset — the shape most of a
+    /// game's reference tables take.
+    ///
+    /// Only this one shape, deliberately. Stardew's richer tables (objects, buildings,
+    /// characters) use <c>ReflectiveReader</c> over typed models, which means replicating each
+    /// C# class's exact field order against a specific game build — <c>Data/Characters</c> alone
+    /// declares 23 readers. A string dictionary is two, and it covers the tables worth having:
+    /// animation descriptions, dialogue, gift tastes, display strings.</summary>
+    /// <exception cref="InvalidDataException">Not an XNB, or not a string dictionary.</exception>
+    public static IReadOnlyDictionary<string, string> ReadStringDictionary(
+        byte[] bytes, string fileName)
+    {
+        var reader = new ContentReader(Decompress(bytes, fileName));
+        var readerNames = ReadTypeReaders(reader, fileName);
+
+        var sharedResourceCount = reader.Read7BitEncodedInt();
+        if (sharedResourceCount != 0)
+        {
+            throw new InvalidDataException(
+                $"{fileName}: shared resources are not supported (found {sharedResourceCount}).");
+        }
+        var typeId = reader.Read7BitEncodedInt();
+        if (typeId == 0 || !IsStringDictionary(readerNames[typeId - 1]))
+        {
+            throw new InvalidDataException(
+                $"{fileName}: is not a Dictionary<string, string>.");
+        }
+
+        var count = reader.ReadInt32();
+        if (count < 0 || count > 1_000_000)
+        {
+            throw new InvalidDataException($"{fileName}: {count} entries is not plausible.");
+        }
+        var entries = new Dictionary<string, string>(count, StringComparer.OrdinalIgnoreCase);
+        for (var i = 0; i < count; i++)
+        {
+            // Last write wins: a table with a duplicate key is the game's business, not a
+            // reason to refuse the other few hundred entries.
+            entries[ReadElementString(reader, readerNames, fileName)] =
+                ReadElementString(reader, readerNames, fileName);
+        }
+        return entries;
+    }
+
+    /// <summary>Read one string element of a collection.
+    ///
+    /// Every element of a reference type is preceded by its own type-reader index — a byte that
+    /// is easy to miss, because the length prefix that follows it looks like a plausible length
+    /// on its own and the read simply drifts one byte per string until it runs off the end.
+    /// Index 0 is null, which XNA writes for an absent value.</summary>
+    private static string ReadElementString(
+        ContentReader reader, string[] readerNames, string fileName)
+    {
+        var typeId = reader.Read7BitEncodedInt();
+        if (typeId == 0)
+        {
+            return "";
+        }
+        if (typeId > readerNames.Length ||
+            !readerNames[typeId - 1].Contains("StringReader", StringComparison.Ordinal))
+        {
+            throw new InvalidDataException(
+                $"{fileName}: expected a string element, got type reader {typeId}.");
+        }
+        return reader.ReadString();
+    }
+
+    /// <summary>Whether a reader name is the string-to-string dictionary.
+    ///
+    /// Matched on shape rather than parsed: the name carries assembly qualifiers whose commas
+    /// sit inside the generic brackets, so splitting it is a trap. Both type arguments are
+    /// counted with a single leading bracket — the first reads <c>[[System.String</c> and the
+    /// second <c>],[System.String</c>, so requiring a doubled bracket finds only one of
+    /// them.</summary>
+    private static bool IsStringDictionary(string readerName) =>
+        readerName.Contains("DictionaryReader", StringComparison.Ordinal) &&
+        System.Text.RegularExpressions.Regex.Matches(readerName, @"\[System\.String[,\]]").Count >= 2;
+
+    /// <summary>Read the manifest of type readers an asset declares.</summary>
+    private static string[] ReadTypeReaders(ContentReader reader, string fileName)
+    {
+        var readerCount = reader.Read7BitEncodedInt();
+        if (readerCount is < 1 or > 256)
+        {
+            throw new InvalidDataException($"{fileName}: {readerCount} type readers is not plausible.");
+        }
+        var readerNames = new string[readerCount];
+        for (var i = 0; i < readerCount; i++)
+        {
+            readerNames[i] = reader.ReadString();
+            reader.ReadInt32(); // reader version, unused
+        }
+        return readerNames;
+    }
+
     /// <summary>Parse the type-reader manifest and the Texture2D header, leaving the reader
     /// positioned on mip 0's size.</summary>
     private static (int Width, int Height, int MipCount) ReadTextureHeader(

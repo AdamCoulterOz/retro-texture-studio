@@ -697,6 +697,25 @@ files for a few minutes after that.
   stale, the fallback is a 1× Content Patcher pack — redraw without the
   resolution gain — which is a `PlanPack` and `InstallGuide` change, not an
   architectural one.
+- **Frames get the game's own name where it has one.** `Data/animationDescriptions`
+  maps villagers to the frames of staged activities, so 217 character frames read
+  "flute", "football", "dishes", "sleep" instead of "row 5 · step 1/4". Only the
+  animation's **loop** is labelled — its start and end are the transition in and
+  out, usually the plain standing frame, and calling frame 0 "flute" would have an
+  image model draw an instrument into a neutral pose. Under-labelling costs a name;
+  over-labelling redraws a frame wrong.
+- **Portrait expressions are convention, and are labelled as such.** Indices 0–11
+  carry the modding community's documented order (neutral, happy, sad, unique,
+  love, angry, …). Nothing in Content states it: the `$h`/`$s` tokens in dialogue
+  name an emotion, but the index they resolve to lives in the game's C#. Past the
+  twelve the label says only where the frame is.
+- **Only `Dictionary<string,string>` tables are read.** Stardew's richer ones
+  (`Data/Characters`, `Objects`, `Furniture`) use `ReflectiveReader` over typed
+  models — `Data/Characters` alone declares 23 readers — which means replicating
+  each C# class's field order against build `1.6.15.24356`. Two things behind that
+  wall are worth wanting: `Characters.Size` would replace the six frame sizes
+  measured by eye, and `Furniture`'s bounding boxes would unblock the furniture
+  sheet.
 - **Imports arrive filed, not as one list.** `IGameMetadata.Hints` gives each tile
   a family, a category and a frame set; `ItemLayerBuilder` builds category → item →
   set from that, and the user's own `TileMeta` overrides any of it. Stardew files

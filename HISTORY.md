@@ -1230,3 +1230,37 @@ item each and get no sets, so "Big Shed" does not become a "shed" set on "Big".
 
 Note for existing workspaces: the layer is only built when a project has no items,
 so a workspace imported before this keeps its old flat one until it is re-imported.
+
+## 2026-08-12: Frames Get Their Own Names
+
+Tile ids say where a frame sits and nothing about what it depicts, and "row 5 ·
+step 1/4" is a poor thing to hand an image model. Stardew ships a table that does
+say — and it turned out to be readable.
+
+- **`XnbFile.ReadStringDictionary` reads the one shape worth reading.** A
+  `Dictionary<string, string>` declares two type readers; the tables with real
+  structure (`Data/Characters`, `Objects`, `Furniture`) use `ReflectiveReader`
+  over typed models — `Data/Characters` alone declares 23 — which would mean
+  replicating each C# class's field order against a specific game build. Two
+  things behind that wall are still worth wanting: `Characters.Size` would replace
+  the six frame sizes measured by eye, and `Furniture`'s bounding boxes would
+  unblock the sheet left out for having no grid.
+- **`Data/animationDescriptions` names 217 character frames** — flute, football,
+  dishes, sleep, sit down. Only the animation's **loop** is labelled: its start and
+  end are the transition in and out, and flute's are both frame 0, so labelling
+  those would tell a model to draw an instrument into a neutral standing pose.
+  Under-labelling costs a frame its name; over-labelling redraws it wrong.
+- **Portrait indices carry the community's documented expression order** —
+  neutral, happy, sad, unique, love, angry, then six more. This is convention, not
+  data: the `$h`/`$s` tokens in dialogue name an emotion but the index they resolve
+  to lives in the game's C#, so nothing in Content states it. Past the twelve the
+  label says only where the frame is.
+
+Two mistakes worth recording, both found by measuring rather than reasoning. The
+type check for a string dictionary looked for `[[System.String` twice, but the
+second type argument reads `],[System.String` — so every table failed the check.
+And elements of a reference type are each preceded by a type-reader index, which
+this did not read; the length prefix after it looks like a plausible length, so
+the parse drifted a byte per string and died several entries later. A silent catch
+around the load hid the first for a while, so failures are now recorded rather
+than swallowed.

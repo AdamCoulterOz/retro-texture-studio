@@ -190,6 +190,147 @@ public class StardewTests
         Assert.Equal(1, archive.BlankCellsSkipped);
     }
 
+    // ---- reference tables ----
+
+    /// <summary>Every element of a reference type carries its own type-reader index before the
+    /// value. Missing that byte is not a loud failure: the length prefix that follows looks like
+    /// a plausible length on its own, so the read drifts one byte per string and only falls over
+    /// several entries later, somewhere unrelated.</summary>
+    [Fact]
+    public void ReadStringDictionary_ReadsTheTypeIdBeforeEachElement()
+    {
+        var xnb = BuildStringDictionaryXnb(new Dictionary<string, string>
+        {
+            ["abigail_flute"] = "0/16 16 17 17 18 18 19 19/0/silent",
+            ["penny_dishes"] = "24 25/24 25/24 25",
+        });
+
+        var table = XnbFile.ReadStringDictionary(xnb, "Data/animationDescriptions");
+
+        Assert.Equal(2, table.Count);
+        Assert.Equal("0/16 16 17 17 18 18 19 19/0/silent", table["abigail_flute"]);
+        Assert.Equal("24 25/24 25/24 25", table["penny_dishes"]);
+    }
+
+    [Fact]
+    public void ReadStringDictionary_RefusesWhatIsNotAStringDictionary()
+    {
+        var texture = BuildUncompressedTextureXnb(1, 1, [0, 0, 0, 255]);
+        Assert.Throws<InvalidDataException>(
+            () => XnbFile.ReadStringDictionary(texture, "Portraits/Abigail"));
+    }
+
+    /// <summary>The game's own word for a frame beats anything derived from the grid.</summary>
+    [Fact]
+    public void Reference_NamesFramesFromTheAnimationTable()
+    {
+        var reference = new StardewReference();
+        reference.Load(StardewReference.AnimationsAsset, BuildStringDictionaryXnb(
+            new Dictionary<string, string>
+            {
+                ["abigail_flute"] = "0/16 16 17 17 18 18 19 19/0/silent",
+                ["penny_dishes"] = "24 25/24 25/24 25",
+                ["alex_football"] = "16/16 17 18/16",
+            }));
+
+        Assert.Empty(reference.Failures);
+        Assert.Equal("flute", reference.FrameLabel("ch-abigail", 17));
+        Assert.Equal("dishes", reference.FrameLabel("ch-penny", 25));
+        Assert.Equal("football", reference.FrameLabel("ch-alex", 18));
+        Assert.Null(reference.FrameLabel("ch-abigail", 40));
+    }
+
+    /// <summary>Only the loop is labelled. An animation's start and end are the transition in
+    /// and out, which for most activities is the villager's plain standing frame — flute's are
+    /// both frame 0, and calling that "flute" would have an image model draw an instrument into
+    /// a neutral pose.</summary>
+    [Fact]
+    public void Reference_DoesNotNameAnAnimationsTransitionFrames()
+    {
+        var reference = new StardewReference();
+        reference.Load(StardewReference.AnimationsAsset, BuildStringDictionaryXnb(
+            new Dictionary<string, string> { ["abigail_flute"] = "0/16 16 17 17 18 18 19 19/0" }));
+
+        Assert.Null(reference.FrameLabel("ch-abigail", 0));
+        Assert.Equal("flute", reference.FrameLabel("ch-abigail", 16));
+    }
+
+    /// <summary>A table that cannot be read leaves the positional labels in place rather than
+    /// failing the import — but it says why, because a silent catch here is what hid a broken
+    /// type check while the labels simply never appeared.</summary>
+    [Fact]
+    public void Reference_RecordsWhyATableDidNotLoad()
+    {
+        var reference = new StardewReference();
+        reference.Load(StardewReference.AnimationsAsset, [0x42, 0x41, 0x44, 0, 0, 0, 0, 0, 0, 0]);
+
+        Assert.Equal(0, reference.FrameLabelCount);
+        Assert.Single(reference.Failures);
+    }
+
+    /// <summary>Portrait indices carry the modding community's documented expression order. It
+    /// is convention, not a table the game ships — the $h/$s tokens in dialogue name an emotion
+    /// but the index they resolve to lives in the game's C#.</summary>
+    [Theory]
+    [InlineData(0, "neutral")]
+    [InlineData(1, "happy")]
+    [InlineData(2, "sad")]
+    [InlineData(5, "angry")]
+    [InlineData(11, "fuming")]
+    [InlineData(14, "expression 14")]   // past the convention, so it says only where it is
+    public void Metadata_LabelsPortraitsWithTheConventionalExpressions(int cell, string label)
+    {
+        var metadata = new StardewMetadata();
+        var tile = StardewSheets.TileId("po-abigail", cell);
+        Assert.Equal(label, metadata.Lookup(StardewGame.Standard, tile)!.FrameLabel);
+    }
+
+    /// <summary>Described frames win over the positional fallback; undescribed ones keep
+    /// it.</summary>
+    [Fact]
+    public void Metadata_PrefersTheGamesOwnFrameNameOverTheGridPosition()
+    {
+        var reference = new StardewReference();
+        reference.Load(StardewReference.AnimationsAsset, BuildStringDictionaryXnb(
+            new Dictionary<string, string> { ["abigail_flute"] = "0/16 17/0" }));
+        var metadata = new StardewMetadata(reference);
+
+        Assert.Equal("flute",
+            metadata.Lookup(StardewGame.Standard, "ch-abigail.0016")!.FrameLabel);
+        Assert.Equal("down · step 1/4",
+            metadata.Lookup(StardewGame.Standard, "ch-abigail.0000")!.FrameLabel);
+    }
+
+    /// <summary>An uncompressed XNB holding a Dictionary&lt;string, string&gt;, element type ids
+    /// and all.</summary>
+    private static byte[] BuildStringDictionaryXnb(IReadOnlyDictionary<string, string> entries)
+    {
+        var body = new List<byte>();
+        Write7Bit(body, 2);
+        WriteString(body,
+            "Microsoft.Xna.Framework.Content.DictionaryReader`2[[System.String, mscorlib, " +
+            "Version=4.0.0.0],[System.String, mscorlib, Version=4.0.0.0]], Microsoft.Xna.Framework");
+        WriteInt32(body, 0);
+        WriteString(body, "Microsoft.Xna.Framework.Content.StringReader, Microsoft.Xna.Framework");
+        WriteInt32(body, 0);
+
+        Write7Bit(body, 0);          // no shared resources
+        Write7Bit(body, 1);          // primary asset is the dictionary
+        WriteInt32(body, entries.Count);
+        foreach (var (key, value) in entries)
+        {
+            Write7Bit(body, 2);      // the string reader, before each element
+            WriteString(body, key);
+            Write7Bit(body, 2);
+            WriteString(body, value);
+        }
+
+        var file = new List<byte> { (byte)'X', (byte)'N', (byte)'B', (byte)'w', 5, 0x01 };
+        WriteInt32(file, 10 + body.Count);
+        file.AddRange(body);
+        return [.. file];
+    }
+
     // ---- naming and grouping ----
 
     /// <summary>A villager is one subject however many sheets they are spread over: walk frames,
@@ -320,7 +461,8 @@ public class StardewTests
         Assert.Equal("down · step 1/4", metadata.Lookup(edition, "ch-abigail.0000")!.FrameLabel);
         Assert.Equal("right · step 4/4", metadata.Lookup(edition, "ch-abigail.0007")!.FrameLabel);
         Assert.Equal("row 6 · 1/4", metadata.Lookup(edition, "ch-abigail.0020")!.FrameLabel);
-        Assert.Equal("frame 3", metadata.Lookup(edition, "po-abigail.0003")!.FrameLabel);
+        // Portraits get their conventional expression rather than a bare index.
+        Assert.Equal("unique", metadata.Lookup(edition, "po-abigail.0003")!.FrameLabel);
     }
 
     /// <summary>Nothing to fetch: the app skips the HTTP round trip when AssetPath is empty,

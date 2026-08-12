@@ -11,8 +11,25 @@ namespace TextureStudio.Core.Games.StardewValley;
 /// The load-bearing member is <see cref="ActorFamily"/>. The item layer collects tiles sharing a
 /// family into one item, so returning the sheet key is what makes all 56 of Abigail's frames
 /// arrive as "Abigail" with 56 frames instead of 56 separate one-frame items.</summary>
-public sealed class StardewMetadata : IGameMetadata
+public sealed class StardewMetadata(StardewReference? reference = null) : IGameMetadata
 {
+    /// <summary>The game's own frame descriptions, filled in as an archive meets them. Null
+    /// when there is no archive — every label then falls back to its positional form.</summary>
+    private readonly StardewReference? _reference = reference;
+
+    /// <summary>What each portrait index conventionally depicts.
+    ///
+    /// This is the modding community's documented order, not a table the game ships — the
+    /// <c>$h</c>/<c>$s</c>/<c>$a</c> tokens in dialogue name an emotion but the index they
+    /// resolve to lives in the game's C#, so nothing in Content states this. It holds for
+    /// vanilla portraits and is worth having, but it is a convention and the labels say so
+    /// where it matters: past the first six the sheet is whatever that villager needed.</summary>
+    private static readonly string[] PortraitExpressions =
+    [
+        "neutral", "happy", "sad", "unique", "love", "angry",
+        "blushing", "surprised", "delighted", "knowing", "tired", "fuming",
+    ];
+
     /// <summary>Nothing to fetch — everything here is computed from the id.</summary>
     public string AssetPath => "";
 
@@ -98,7 +115,7 @@ public sealed class StardewMetadata : IGameMetadata
             EngineName: DisplayName(sheetKey, family),
             InGameLabel: null,
             TypeLabel: TypeLabelFor(family),
-            FrameLabel: cell < 0 ? null : FrameLabelFor(family, cell));
+            FrameLabel: cell < 0 ? null : FrameLabelFor(family, sheetKey, cell));
     }
 
     /// <summary>The name every tile of a sheet shows by default, so an unnamed item reads
@@ -147,11 +164,27 @@ public sealed class StardewMetadata : IGameMetadata
             _ => "sprite",
         };
 
-    /// <summary>A humanized slot within the sheet. Walk sheets are four frames to a row in a
-    /// fixed direction order, which is worth naming; a portrait set and a tilesheet have no such
-    /// convention, so they get a plain index rather than an invented one.</summary>
-    private static string? FrameLabelFor(StardewSheets.Family family, int cell)
+    /// <summary>What a frame depicts, in as much detail as anything actually knows.
+    ///
+    /// Three sources, best first. The game's own animation table names staged activities and is
+    /// real data. Portraits fall back to the community's documented expression order. Walk
+    /// frames fall back to their direction and step, which is derived from the grid and always
+    /// true. Anything else gets its index.</summary>
+    private string? FrameLabelFor(StardewSheets.Family family, string sheetKey, int cell)
     {
+        // The game's own word for it, where it has one — "flute", "videogames", "sit down".
+        if (_reference?.FrameLabel(sheetKey, cell) is { Length: > 0 } described)
+        {
+            return described;
+        }
+
+        if (family == StardewSheets.Portraits)
+        {
+            return cell < PortraitExpressions.Length
+                ? PortraitExpressions[cell]
+                : $"expression {cell}";
+        }
+
         if (family != StardewSheets.Characters)
         {
             return $"frame {cell}";
