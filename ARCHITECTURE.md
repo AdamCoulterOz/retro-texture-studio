@@ -50,6 +50,7 @@ the tiles are decoded is game-agnostic. One workspace targets one game
 | What the user may skip | `ImportGroups` | none — ~1,000 tiles arrive whole | characters / portraits / buildings / tilesheets |
 | Asset container | `OpenArchive(files)` → `IGameArchive` | `VswapArchive` over `VswapFile` + `TileDecoders` + `BlakeStonePalette` | `StardewArchive` over `XnbFile` + `LzxDecoder` |
 | Tile identity | `IGameArchive.Tiles` (`GameTile`), `KindOf` | `w22` walls (Full), `s53` sprites (Cutout) | `ch-abigail.0007` frames (Cutout), `ts-…` terrain (Full) |
+| Grid unit | `UnitPixels`, `GameTile.Units` | 64px; every tile 1×1 | 16px; 1×1 terrain, 1×2 villager frame, 4×4 portrait, 7×8 barn |
 | Workspace file names | `WorkspaceFileName` | `w12` → `wall_00012.png` | `ch-abigail.0007.png` |
 | Which release | `Editions`, `DetectEdition` | extension: `.BS6` full, `.BS1` shareware, `.VSI` Planet Strike | one edition |
 | Import UI | `ImportAccept`, `ImportHint` | `.BS6,.BS1,.VSI` | folder only — a lone `.xnb` is refused |
@@ -79,6 +80,38 @@ sees ordinary small tiles and never learns a sheet was involved.
 Slicing and stitching must be exact inverses. A test stitches a real sliced
 sheet straight back and requires the source bytes, because an off-by-one row in
 a 14-row walk sheet is not something a looser check would catch.
+
+### Units, and why resolution is a factor
+
+A tile is never split, so tiles come in different shapes — and the pipeline has to know which.
+`GameTile.Units` is that shape, measured in the game's own grid: `IGame.UnitPixels` is what one
+unit is worth in source pixels (Blake Stone 64, Stardew 16), so a Stardew villager frame is 1×2,
+a portrait 4×4, a barn 7×8, and every Blake Stone tile is 1×1.
+
+Units are a **footprint, not an exact size**. A sprite whose pixels are not a whole number of
+units rounds up and is centred in the spare space — Stardew's 16×24 Dwarf occupies a 1×2 box and
+pads. Stretching it to fill would redraw the game wrong in a way nobody notices until it is
+in-engine, so both `SheetComposer.FitInto` and `interop.js`'s composer scale aspect-true and
+centre. Exact pixels stay exact; the archive is the authority on them.
+
+That is what lets generation resolution be a **factor** instead of a pixel size. One sheet can
+hold a 16px terrain tile and a 112px barn, and "512px cells" would mean eight times life size
+for one and four and a half for the other. `GenerationSettings.UpscaleFactor` multiplies the
+unit: a cell goes out at `UnitPixels × units × factor`, and slicing returns each tile at its own
+size times the same factor, so the round trip is 1:1 by construction — which is why the separate
+slice-target setting is gone rather than moved. Blake Stone's 64px unit at the default factor of
+8 is the 512px cell this project always generated at, and a workspace saved before the change
+migrates its old `TilePx` to the factor that reproduces it.
+
+Layout packs those footprints on a unit grid. Placement is **monotonic**: a tile is never put
+somewhere earlier than the one before it, because the prompt lists cells in order and asks the
+model to leave every one where it is — a small tile backfilling an earlier gap would renumber
+the sheet against its own instructions. Where every tile is 1×1 the packer reproduces the plain
+square grid exactly, which a test pins so Blake Stone's layout cannot move.
+
+One practical limit falls out of this: a cell's pixel size is `units × UnitPixels × factor`, so
+Stardew's largest building (`Buildings/houses`, 17×27 units) is 2176×3456 at 8×. Big subjects
+want a smaller factor, and the setting is per project.
 
 **The cell is a property of the sheet.** There is no cell size worth sharing
 across a game: the greatest common divisor of Stardew's sheets is 1×1, and even

@@ -262,11 +262,44 @@ public sealed class GenerationSettings
     /// <summary>How many jobs may call the API at once; queued jobs wait for a slot.
     /// 1 = strictly serial (rate-limit friendly).</summary>
     public int MaxConcurrentJobs { get; set; } = 1;
-    /// <summary>Cell size composed into outgoing generation sheets (project-wide).</summary>
-    public int TilePx { get; set; } = 512;
-    /// <summary>Resolution each cell is cut back to when slicing results — normally equal
-    /// to <see cref="TilePx"/> so redraws round-trip 1:1.</summary>
-    public int SliceTargetPx { get; set; } = 512;
+    /// <summary>How many times the game's own resolution a redraw is generated at.
+    ///
+    /// A factor rather than a pixel size, because one sheet can hold a 16px terrain tile and a
+    /// 112px barn: "8×" means the same thing to both, where "512px cells" would blow one up
+    /// eight times and the other four and a half. A cell goes out at
+    /// <c>game.UnitPixels × tile units × this</c>.
+    ///
+    /// 8 with Blake Stone's 64px tiles is the 512px cell this project generated at before the
+    /// factor existed, which is why that is the default.</summary>
+    public int UpscaleFactor { get; set; } = DefaultUpscaleFactor;
+
+    public const int DefaultUpscaleFactor = 8;
+
+    /// <summary>Superseded by <see cref="UpscaleFactor"/>; still read so a workspace saved
+    /// before the change keeps generating at the size it always did (see
+    /// <see cref="MigrateUpscaleFactor"/>). Never written.</summary>
+    public int TilePx { get; set; }
+
+    /// <summary>Superseded by <see cref="UpscaleFactor"/> — slicing returns each cell to the
+    /// size it was composed at, so the two can no longer disagree.</summary>
+    public int SliceTargetPx { get; set; }
+
+    /// <summary>Turn a pre-factor project's absolute cell size into the equivalent factor.
+    ///
+    /// Only ever raises a factor that is still at its default, so re-running is harmless and an
+    /// explicit choice is never overwritten. A cell size that is not a whole multiple of the
+    /// game's unit rounds to the nearest factor rather than being ignored — the old value was a
+    /// square cell for square tiles, and any game where that was true divides exactly.</summary>
+    public void MigrateUpscaleFactor(int unitPixels)
+    {
+        if (TilePx <= 0 || unitPixels <= 0 || UpscaleFactor != DefaultUpscaleFactor)
+        {
+            return;
+        }
+        UpscaleFactor = Math.Max(1, (int)Math.Round((double)TilePx / unitPixels));
+        TilePx = 0;
+        SliceTargetPx = 0;
+    }
     /// <summary>Model thinking level (minimal/low/medium/high); empty = API default.</summary>
     public string ThinkingLevel { get; set; } = "";
     public string StylePrompt { get; set; } =

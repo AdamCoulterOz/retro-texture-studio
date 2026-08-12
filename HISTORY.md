@@ -1081,3 +1081,39 @@ a tile has to be a whole subject someone can redraw.
 Net effect on a real 1.6 install: 15,573 tiles from 268 sheets with none
 skipped, down from 18,764 with six skipped, and every slice/stitch round trip
 still byte-identical.
+
+## 2026-08-12: A Tile Carries Its Shape, and Resolution Becomes a Factor
+
+Keeping sprites whole made tiles different shapes, and the pipeline was still
+built for one square size. This is the other half of that change.
+
+- **`GameTile.Units` is a tile's footprint on the game's own grid.**
+  `IGame.UnitPixels` says what a unit is worth in source pixels — Blake Stone 64,
+  Stardew 16 — so a villager frame is 1×2, a portrait 4×4, a barn 7×8, and every
+  Blake Stone tile is 1×1. Measured against a real install: 10,341 tiles at 1×1,
+  4,374 at 1×2, 716 at 4×4, and a long tail of buildings up to 17×27.
+- **A footprint rounds up; the pixels do not.** A sprite that is not a whole
+  number of units is centred in its box with the remainder as padding, in both
+  the C# composer and `interop.js`. Stretching a 16×24 Dwarf to fill a 1×2 box
+  would look fine on the sheet and wrong in the game, which is the worst kind of
+  wrong.
+- **Generation resolution became `UpscaleFactor`.** A pixel size cannot serve a
+  sheet holding both a 16px tile and a 112px building; a multiplier can. A cell
+  goes out at `UnitPixels × units × factor`, and slicing returns each tile at its
+  own size times the same factor — so the round trip is 1:1 by construction and
+  the separate slice-target setting is gone rather than moved. Blake Stone's 64px
+  unit at the default 8 is exactly the 512px cell this project always used, and
+  old workspaces migrate their `TilePx` to the factor that reproduces it.
+- **Layout packs footprints, monotonically.** A tile is never placed earlier than
+  the one before it: the prompt lists cells in order and asks the model to leave
+  each where it is, so backfilling an earlier gap would renumber the sheet against
+  its own instructions. First-fit did exactly that and a pre-existing layout test
+  caught it. With every tile 1×1 the packer reproduces the old square grid, which
+  that same test now pins.
+- **The slicer stopped forcing squares.** `ToTargetTile` compares a crop's aspect
+  to the *target's* rather than to square — treating a 1×2 tile's tall crop as
+  skew would have matted away half of every villager.
+
+One limit worth knowing: a cell is `units × UnitPixels × factor` pixels, so
+Stardew's `Buildings/houses` at 17×27 units is 2176×3456 at 8×. Large subjects
+want a smaller factor.

@@ -29,9 +29,12 @@ public sealed class ImageCodec(IJSRuntime js)
         await js.InvokeVoidAsync("studioInterop.registerPasteHandler", reference);
 
     /// <summary>Compose a sheet in the browser (canvas NN-scaling; no big marshals).</summary>
+    /// <param name="tiles">Destination rectangle and source dimensions per tile. Both are
+    /// rectangles rather than one square size, because a tile is whatever shape its game made
+    /// it — a Stardew villager frame is half as wide as it is tall.</param>
     public async Task<byte[]> ComposeSheetAsync(
         int width, int height, string background,
-        IEnumerable<(int X, int Y, int Size, int SrcSize, byte[] Rgba, bool Matte)> tiles) =>
+        IEnumerable<(int X, int Y, int W, int H, int SrcW, int SrcH, byte[] Rgba, bool Matte)> tiles) =>
         await js.InvokeAsync<byte[]>("studioInterop.composeSheet", new
         {
             width,
@@ -39,7 +42,8 @@ public sealed class ImageCodec(IJSRuntime js)
             background,
             tiles = tiles.Select(t => new
             {
-                x = t.X, y = t.Y, size = t.Size, srcSize = t.SrcSize, rgba = t.Rgba, matte = t.Matte,
+                x = t.X, y = t.Y, w = t.W, h = t.H,
+                srcW = t.SrcW, srcH = t.SrcH, rgba = t.Rgba, matte = t.Matte,
             }).ToArray(),
         });
 

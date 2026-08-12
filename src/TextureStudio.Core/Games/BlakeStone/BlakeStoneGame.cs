@@ -1,3 +1,4 @@
+using TextureStudio.Core.Formats;
 using TextureStudio.Core.Model;
 
 namespace TextureStudio.Core.Games.BlakeStone;
@@ -33,6 +34,11 @@ public sealed class BlakeStoneGame : IGame
 
     public IReadOnlyList<GameEdition> Editions { get; } =
         [AliensOfGold, AliensOfGoldShareware, PlanetStrike];
+
+    /// <summary>Every VSWAP chunk is a 64x64 square, so the unit is the tile and every tile is
+    /// 1x1. The default upscale factor of 8 is what makes that a 512px cell — the size this
+    /// project generated at before the factor existed.</summary>
+    public int UnitPixels => TileDecoders.Dimension;
 
     public string ImportAccept => ".BS6,.BS1,.VSI,.bs6,.bs1,.vsi";
 

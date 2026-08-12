@@ -386,32 +386,31 @@
         else
         {
             <div class="drawer-body dark-panel">
-            <span><strong class="ref-heading">Sprite Size (px)</strong></span>
+            @* A factor, not a pixel count. One sheet can hold a 16px terrain tile and a 112px
+               barn, and "512px cells" would mean eight times life size for one and four and a
+               half for the other. A multiplier means the same thing to both, and slicing
+               returns each tile at the same factor so the round trip is 1:1 by construction —
+               which is why the second dropdown this replaces is gone rather than moved. *@
+            <span><strong class="ref-heading">Upscale factor</strong></span>
             <div class="settings-card">
-            <span class="hint">If 1:1, no scaling will be applied, otherwise the generated
-                image will be scaled up or down to the target size. Both persist with the project.</span>
+            <span class="hint">How many times @State.Game.Name&rsquo;s own resolution to redraw
+                at. Each tile is generated and sliced back at its own size times this, so
+                sprites of different sizes stay in proportion. Persists with the project.</span>
             <div class="inline-selects">
                 <span class="field-col">
-                    <label title="cell size composed into outgoing generation sheets">Generated
-                        <select @bind="State.Project.Generation.TilePx" @bind:after="State.Notify">
-                            <option value="128">128</option>
-                            <option value="192">192</option>
-                            <option value="256">256</option>
-                            <option value="512">512</option>
+                    <label title="multiple of the game's own resolution that redraws are generated at">Factor
+                        <select @bind="State.UpscaleFactor" @bind:after="State.Notify">
+                            <option value="2">2×</option>
+                            <option value="4">4×</option>
+                            <option value="8">8×</option>
+                            <option value="16">16×</option>
                         </select>
                     </label>
-                    <span class="hint">what the model paints each cell at, the sheet's output
-                        size is computed per group from its cell grid</span>
-                </span>
-                <span class="field-col">
-                    <label title="resolution each cell is cut back to when slicing results">Target
-                        <select @bind="State.SliceTargetPx" @bind:after="State.Notify">
-                            <option value="256">256</option>
-                            <option value="512">512</option>
-                            <option value="1024">1024</option>
-                        </select>
-                    </label>
-                    <span class="hint">what each cell becomes in the workspace after slicing</span>
+                    <span class="hint">
+                        @State.Game.UnitPixels px grid unit &rarr; @State.UnitPx px per unit on
+                        the sheet; a sheet&rsquo;s output size is computed per group from its
+                        cell grid
+                    </span>
                 </span>
             </div>
             </div>

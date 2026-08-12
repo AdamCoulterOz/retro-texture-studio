@@ -44,7 +44,8 @@ provider with the user's own key.
    runs (murals that must flow across cell edges).
 4. **Generate** — the group composes into one square sheet PNG with a generated
    prompt (style description, style refs, character ref, approved-frames grid,
-   per-cell map) and goes to the model.
+   per-cell map) and goes to the model. Cells are sized from each tile's grid
+   footprint times the project's upscale factor, so a 1×2 sprite stays 1×2.
 5. **Review & Revise** — mark coloured regions on the result, describe changes per
    set, re-run region revisions composited back into the marked areas only.
 6. **Adjust & Apply** — every cell is sliced and alpha-keyed, then each sprite is
@@ -80,7 +81,7 @@ different engine system, out of scope for external textures).
 | `src/TextureStudio.App/Services/BrowserSupport.cs` + `Pages/BrowserGate.razor` | The capability gate: which browser APIs the studio requires, and the blocking overlay shown when one is absent. |
 | `src/TextureStudio.Core/Formats/` | VSWAP container + wall/sprite codecs (the whole Wolfenstein family shares them), plus `XnbFile` and `LzxDecoder` — XNA's compiled-content container and its compression, which any XNA/MonoGame game needs. Outside any one plugin for that reason. |
 | `src/TextureStudio.Core/Imaging/PackComposer.cs` | Renders one `PackEntry` — a lone redraw, or a sheet stitched from many placements — so the CLI and the browser pack identically. Whole-multiple enlargement is nearest-neighbour, never bilinear. |
-| `src/TextureStudio.Core/Imaging/SheetComposer.cs` | `PlanLayoutRuns` — the layout planner. Seamless runs butt edge-to-edge and never wrap; the grid stays square and at least as wide as the longest run. Returns `PlannedLayout{Manifest, Ghosts, Side}`. |
+| `src/TextureStudio.Core/Imaging/SheetComposer.cs` | `PlanLayoutRuns` — the layout planner, packing `TileUnits` footprints on a unit grid. Seamless runs butt edge-to-edge and never wrap; placement is monotonic so the sheet's reading order matches the prompt's cell list; the grid stays square. `FitInto` scales art aspect-true and centres it. Returns `PlannedLayout{Manifest, Ghosts, Side}`. |
 | `src/TextureStudio.Core/Imaging/SheetSlicer.cs` | Cuts a returned sheet back into tiles: content-box detection with proportional fallback, per-cell seamless handling, sprite-box erosion, aspect-true sprite tiles on matte. |
 | `src/TextureStudio.Core/Imaging/AlphaKeyer.cs` | `KeyAuto` — alpha-trust for pre-keyed cells, magenta matte key with despill + warm-glow unmix, else border flood. |
 | `src/TextureStudio.Core/Imaging/SpriteFootprint.cs` | `SpritePlacement` record + `ComputePlacement`/`ApplyPlacement`/`Normalize` — the placement-tuning maths. |
@@ -404,6 +405,21 @@ files for a few minutes after that.
   and import decodes and mirrors every tile. The seven named sheets plus
   characters, portraits and buildings come to ~15,600. Adding a sheet is one
   line; the cost of that line is written next to it.
+- **A tile carries its shape, and resolution is a factor.** `GameTile.Units` is a
+  footprint on the game's own grid (`IGame.UnitPixels`: Blake Stone 64, Stardew
+  16), so a villager frame is 1×2 and a barn 7×8. `GenerationSettings.UpscaleFactor`
+  multiplies the unit rather than naming a cell size, because one sheet can hold a
+  16px tile and a 112px building and "512px cells" would mean different things to
+  each. Slicing returns a tile at its own size × the same factor, so the round trip
+  is 1:1 and the old separate slice target is gone.
+- **Units round up; pixels do not.** A sprite that is not a whole number of units
+  (Stardew's 16×24 Dwarf in a 1×2 box) is centred with the remainder as padding,
+  never stretched — in both the C# composer and `interop.js`. Stretching would
+  redraw the game wrong in a way that only shows up in-engine.
+- **Sheet placement is monotonic.** The prompt lists cells in order and tells the
+  model to leave each where it is, so a small tile is never backfilled into an
+  earlier gap. Where every tile is 1×1 the packer reproduces the old square grid
+  exactly, and a test pins that so Blake Stone's layout cannot move.
 - **Cell size belongs to the sheet, not the game.** There is no useful size
   shared across a game's sheets: the greatest common divisor here is 1×1, and
   even 16×16 halves every villager frame, quarters every portrait and cuts every

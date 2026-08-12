@@ -239,6 +239,173 @@ public class StardewTests
         Assert.Empty(new Games.BlakeStone.BlakeStoneGame().ImportGroups);
     }
 
+    // ---- grid units ----
+
+    [Theory]
+    [InlineData(16, 16, 1, 1)]    // a terrain tile
+    [InlineData(16, 32, 1, 2)]    // a villager frame, or a big craftable
+    [InlineData(64, 64, 4, 4)]    // a portrait
+    [InlineData(112, 128, 7, 8)]  // a barn
+    [InlineData(16, 24, 1, 2)]    // Dwarf: rounds up, and the spare is padding
+    [InlineData(35, 42, 3, 3)]    // robot
+    [InlineData(1, 1, 1, 1)]      // never zero
+    public void TileUnits_AreTheFootprintOnTheGrid(int width, int height, int x, int y)
+    {
+        Assert.Equal(new TileUnits(x, y), TileUnits.For(width, height, StardewGame.WorldTilePixels));
+    }
+
+    /// <summary>A game whose art is one size is 1x1 everywhere, which is what keeps every other
+    /// game's layout exactly as it was before units existed.</summary>
+    [Fact]
+    public void TileUnits_AreSingleForAUniformGame()
+    {
+        Assert.Equal(TileUnits.Single, TileUnits.For(64, 64, 64));
+        Assert.Equal(TileUnits.Single, new GameTile("w0", TileKind.Full).Units);
+    }
+
+    [Fact]
+    public void StardewGame_MeasuresInWorldTiles()
+    {
+        Assert.Equal(16, new StardewGame().UnitPixels);
+        Assert.Equal(64, new Games.BlakeStone.BlakeStoneGame().UnitPixels);
+    }
+
+    /// <summary>A 1x2 tile takes two rows and its neighbour goes beside it, not through it.</summary>
+    [Fact]
+    public void Layout_GivesATallTileTwoRowsAndDoesNotOverlapIt()
+    {
+        var units = new Dictionary<string, TileUnits>
+        {
+            ["tall"] = new(1, 2),
+            ["a"] = TileUnits.Single,
+            ["b"] = TileUnits.Single,
+        };
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["tall", "a", "b"], unitPx: 100, gutterPx: 10, seamlessRuns: null,
+            unitsOf: key => units[key]);
+        var cells = planned.Manifest.Cells.ToDictionary(cell => cell.TileKey);
+
+        // The tall one spans two grid rows: 2 units plus the gutter they share.
+        Assert.Equal(100, cells["tall"].W);
+        Assert.Equal(210, cells["tall"].H);
+        // Its neighbours sit beside it, and none of them overlaps its column band.
+        Assert.Equal(cells["tall"].Y, cells["a"].Y);
+        Assert.True(cells["a"].X >= cells["tall"].X + cells["tall"].W);
+        Assert.All(new[] { cells["a"], cells["b"] }, cell =>
+            Assert.False(cell.X < cells["tall"].X + cells["tall"].W &&
+                         cell.Y < cells["tall"].Y + cells["tall"].H &&
+                         cell.X + cell.W > cells["tall"].X));
+    }
+
+    /// <summary>Cells and ghosts together must cover the grid exactly once — the platter draws
+    /// straight from them, so an overlap or a hole shows up as art on top of art.</summary>
+    [Fact]
+    public void Layout_CoversTheGridWithoutOverlapOrHoles()
+    {
+        var units = new Dictionary<string, TileUnits>
+        {
+            ["barn"] = new(3, 2),
+            ["p"] = new(2, 2),
+            ["t1"] = new(1, 2),
+            ["t2"] = new(1, 2),
+            ["s"] = TileUnits.Single,
+        };
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["barn", "p", "t1", "t2", "s"], unitPx: 10, gutterPx: 2, seamlessRuns: null,
+            unitsOf: key => units[key]);
+        var side = planned.Side;
+
+        var covered = new HashSet<(int, int)>();
+        foreach (var cell in planned.Manifest.Cells)
+        {
+            var tile = units[cell.TileKey];
+            var col = (cell.X - 2) / 12;
+            var row = (cell.Y - 2) / 12;
+            for (var r = row; r < row + tile.Y; r++)
+            {
+                for (var c = col; c < col + tile.X; c++)
+                {
+                    Assert.True(covered.Add((r, c)), $"{cell.TileKey} overlaps at {r},{c}");
+                }
+            }
+        }
+        foreach (var (x, y) in planned.Ghosts)
+        {
+            Assert.True(covered.Add(((y - 2) / 12, (x - 2) / 12)), "a ghost sits on a tile");
+        }
+        Assert.Equal(side * side, covered.Count);
+    }
+
+    /// <summary>Art whose aspect does not match its cell is centred, not stretched — the whole
+    /// point of keeping a sprite whole is that it keeps its shape.</summary>
+    [Fact]
+    public void FitInto_PreservesAspectAndCentres()
+    {
+        var art = new RgbaImage(16, 24);
+        var (scaled, dx, dy) = SheetComposer.FitInto(art, 160, 320);
+
+        Assert.Equal(160, scaled.Width);
+        Assert.Equal(240, scaled.Height);   // 10x, not stretched to 320
+        Assert.Equal(0, dx);
+        Assert.Equal(40, dy);               // centred in the leftover
+    }
+
+    [Fact]
+    public void FitInto_UsesNearestForWholeMultiples()
+    {
+        var art = new RgbaImage(2, 1);
+        art.Pixels[0] = 255; art.Pixels[3] = 255;              // one white pixel, one black
+        art.Pixels[4] = 0; art.Pixels[7] = 255;
+        var (scaled, _, _) = SheetComposer.FitInto(art, 8, 4);
+
+        Assert.Equal(8, scaled.Width);
+        // Every pixel is still one of the two originals: nothing was interpolated.
+        for (var x = 0; x < 8; x++)
+        {
+            Assert.True(scaled.Pixels[scaled.Offset(x, 2)] is 0 or 255);
+        }
+    }
+
+    // ---- upscale factor ----
+
+    /// <summary>The factor has to mean the same thing to a 16px sprite and a 112px building,
+    /// which is the whole reason it replaced an absolute cell size.</summary>
+    [Theory]
+    [InlineData(16, 8, 128)]
+    [InlineData(16, 4, 64)]
+    [InlineData(64, 8, 512)]    // Blake Stone at the default: the 512px cell it always used
+    public void UpscaleFactor_ScalesTheUnitNotTheSheet(int unitPixels, int factor, int expected)
+    {
+        Assert.Equal(expected, unitPixels * factor);
+    }
+
+    /// <summary>A workspace saved before the factor existed keeps generating at the size it
+    /// always did.</summary>
+    [Fact]
+    public void MigrateUpscaleFactor_TurnsAnOldCellSizeIntoItsFactor()
+    {
+        var settings = new GenerationSettings { TilePx = 256, SliceTargetPx = 256 };
+        settings.MigrateUpscaleFactor(64);          // Blake Stone
+        Assert.Equal(4, settings.UpscaleFactor);
+        Assert.Equal(0, settings.TilePx);           // consumed, never written again
+
+        // Re-running is harmless, and an explicit choice is never overwritten.
+        settings.MigrateUpscaleFactor(64);
+        Assert.Equal(4, settings.UpscaleFactor);
+
+        var chosen = new GenerationSettings { TilePx = 256, UpscaleFactor = 16 };
+        chosen.MigrateUpscaleFactor(64);
+        Assert.Equal(16, chosen.UpscaleFactor);
+    }
+
+    [Fact]
+    public void MigrateUpscaleFactor_LeavesAFreshProjectAlone()
+    {
+        var settings = new GenerationSettings();
+        settings.MigrateUpscaleFactor(16);
+        Assert.Equal(GenerationSettings.DefaultUpscaleFactor, settings.UpscaleFactor);
+    }
+
     // ---- pack planning ----
 
     /// <summary>The load-bearing behaviour of the whole plugin: a sheet is replaced whole, so

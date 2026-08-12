@@ -61,7 +61,7 @@ public class CoreTests
             img.Fill((byte)(60 + t * 40), (byte)(200 - t * 30), 120);
             tiles.Add(($"wall:{t * 2}", img));
         }
-        var (sheet, manifest) = SheetComposer.Compose(tiles, tilePx: 128, gutterPx: 8);
+        var (sheet, manifest) = SheetComposer.Compose(tiles, unitPx: 128, gutterPx: 8);
         Assert.Equal(5, manifest.Cells.Count);
         // 5 tiles auto-lay-out on the smallest square grid: 3x3, square canvas.
         Assert.Equal(3, manifest.Columns);
@@ -69,13 +69,14 @@ public class CoreTests
 
         // Simulate an upscaled result at 1.5x and slice back.
         var upscaled = sheet.Resample((int)(sheet.Width * 1.5), (int)(sheet.Height * 1.5));
-        var slices = SheetSlicer.Slice(upscaled, manifest, targetPx: 96);
+        // Cells come back at the size they were composed at — 128px, the unit size here.
+        var slices = SheetSlicer.Slice(upscaled, manifest);
         Assert.Equal(5, slices.Count);
         foreach (var (slice, index) in slices.Select((s, i) => (s, i)))
         {
-            Assert.Equal(96, slice.Image.Width);
+            Assert.Equal(128, slice.Image.Width);
             // Center pixel keeps the tile's fill color (within resampling tolerance).
-            var center = slice.Image.Offset(48, 48);
+            var center = slice.Image.Offset(64, 64);
             Assert.InRange(slice.Image.Pixels[center], 60 + index * 40 - 12, 60 + index * 40 + 12);
         }
     }
@@ -92,9 +93,9 @@ public class CoreTests
         var padded = new RgbaImage(scaled.Width, scaled.Height);
         padded.Fill(32, 32, 32);
         padded.Paste(scaled.Crop(0, 0, scaled.Width - 9, scaled.Height - 5), 9, 5);
-        var slices = SheetSlicer.Slice(padded, manifest, 64);
+        var slices = SheetSlicer.Slice(padded, manifest);
         Assert.False(slices[0].UsedFallback);
-        Assert.Equal(200, slices[0].Image.Pixels[slices[0].Image.Offset(32, 32)]);
+        Assert.Equal(200, slices[0].Image.Pixels[slices[0].Image.Offset(64, 64)]);
     }
 
     [Fact]

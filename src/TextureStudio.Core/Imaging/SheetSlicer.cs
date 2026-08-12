@@ -10,16 +10,25 @@ public static class SheetSlicer
     /// Cell rectangles are mapped proportionally, then refined against the detected content
     /// bounding box so gutter pixels never leak into tile edges. Falls back to the proportional
     /// rectangle when detection disagrees with expected geometry by more than 8%.</summary>
-    public static List<SliceResult> Slice(RgbaImage sheet, SheetManifest manifest, int targetPx)
+    /// <summary>Every cell returns at the size it was composed at, which for a uniform game is
+    /// the square it always was.</summary>
+    public static List<SliceResult> Slice(RgbaImage sheet, SheetManifest manifest)
     {
         var bg = EstimateBackground(sheet);
-        return manifest.Cells.Select(cell => SliceCell(sheet, bg, manifest, cell, targetPx)).ToList();
+        return manifest.Cells
+            .Select(cell => SliceCell(sheet, bg, manifest, cell, cell.W, cell.H))
+            .ToList();
     }
 
     /// <summary>Slice a single cell — exposed so callers on a single-threaded UI (WASM) can
     /// chunk the work with yields between cells instead of freezing for the whole sheet.</summary>
+    /// <param name="targetWidth">Width the tile comes back at. Rectangular rather than one
+    /// square size because a tile is whatever shape the game made it — forcing a 1x2 villager
+    /// frame back into a square would undo the reason it was kept whole.</param>
+    /// <param name="targetHeight">Height the tile comes back at.</param>
     public static SliceResult SliceCell(
-        RgbaImage sheet, double bg, SheetManifest manifest, SheetCell cell, int targetPx)
+        RgbaImage sheet, double bg, SheetManifest manifest, SheetCell cell,
+        int targetWidth, int targetHeight)
     {
         var sx = (double)sheet.Width / manifest.CanvasWidth;
         var sy = (double)sheet.Height / manifest.CanvasHeight;
@@ -65,35 +74,41 @@ public static class SheetSlicer
             var crop = sheet.Crop(Math.Max(0, bx0), Math.Max(0, by0),
                 Math.Min(sheet.Width, bx1) - Math.Max(0, bx0),
                 Math.Min(sheet.Height, by1) - Math.Max(0, by0));
-            var tile = ToSquareTile(crop, cell, targetPx);
+            var tile = ToTargetTile(crop, cell, targetWidth, targetHeight);
             return new SliceResult(cell.TileKey, tile, usedFallback, WrapError(tile));
         }
     }
 
-    /// <summary>Bring a sliced crop to the square target size. Walls remap exactly (they
-    /// must fill the square). Sprite crops from non-square model output are fitted
-    /// aspect-true and centered on a magenta matte canvas instead — squishing character
-    /// art to square distorts it, and the matte padding keys away downstream.</summary>
-    private static RgbaImage ToSquareTile(RgbaImage crop, SheetCell cell, int targetPx)
+    /// <summary>Bring a sliced crop to the target size. Walls remap exactly (they must fill
+    /// their cell). Sprite crops whose aspect disagrees with the target are fitted aspect-true
+    /// and centered on a magenta matte canvas instead — squishing character art distorts it, and
+    /// the matte padding keys away downstream.
+    ///
+    /// The comparison is against the <i>target's</i> aspect, not against square: a 1x2 tile's
+    /// crop being twice as tall as it is wide is the shape it should be, and treating that as
+    /// skew would matte away half of every villager.</summary>
+    private static RgbaImage ToTargetTile(RgbaImage crop, SheetCell cell, int targetWidth, int targetHeight)
     {
         var isCutout = cell.Kind == TileKind.Cutout;
-        var aspectSkew = Math.Abs(crop.Width - crop.Height) / (double)Math.Max(crop.Width, crop.Height);
+        var cropAspect = (double)crop.Width / crop.Height;
+        var targetAspect = (double)targetWidth / targetHeight;
+        var aspectSkew = Math.Abs(cropAspect - targetAspect) / Math.Max(cropAspect, targetAspect);
         if (!isCutout || aspectSkew < 0.02)
         {
-            return crop.Resample(targetPx, targetPx);
+            return crop.Resample(targetWidth, targetHeight);
         }
-        var scale = (double)targetPx / Math.Max(crop.Width, crop.Height);
+        var scale = Math.Min((double)targetWidth / crop.Width, (double)targetHeight / crop.Height);
         var w = Math.Max(1, (int)Math.Round(crop.Width * scale));
         var h = Math.Max(1, (int)Math.Round(crop.Height * scale));
         var scaled = crop.Resample(w, h);
-        var canvas = new RgbaImage(targetPx, targetPx);
+        var canvas = new RgbaImage(targetWidth, targetHeight);
         // Match the crop's background: pre-keyed (transparent-corner) sheets pad
         // transparent; opaque sheets pad magenta so the keyer strips it as matte.
         if (crop.Pixels[3] != 0 || crop.Pixels[(crop.Width - 1) * 4 + 3] != 0)
         {
             canvas.Fill(255, 0, 255);
         }
-        canvas.Paste(scaled, (targetPx - w) / 2, (targetPx - h) / 2);
+        canvas.Paste(scaled, (targetWidth - w) / 2, (targetHeight - h) / 2);
         return canvas;
     }
 

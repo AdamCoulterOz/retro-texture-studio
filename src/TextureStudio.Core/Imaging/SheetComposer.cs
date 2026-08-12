@@ -1,3 +1,4 @@
+using TextureStudio.Core.Games;
 using TextureStudio.Core.Model;
 
 namespace TextureStudio.Core.Imaging;
@@ -5,31 +6,61 @@ namespace TextureStudio.Core.Imaging;
 public enum ReservedCorner { None, BottomLeft, BottomRight, TopLeft, TopRight }
 
 /// <summary>One planned cell. <paramref name="Kind"/> travels with it so the slicer can
-/// treat cutouts differently without knowing which game minted the id.</summary>
+/// treat cutouts differently without knowing which game minted the id, and
+/// <paramref name="Units"/> so a reader of the manifest alone can tell a 1x2 sprite from a
+/// square one.</summary>
 public sealed record SheetCell(
     int CellIndex, string TileKey, int X, int Y, int W, int H, bool Seamless = false,
-    TileKind Kind = TileKind.Full);
+    TileKind Kind = TileKind.Full, TileUnits Units = default)
+{
+    public TileUnits Units { get; init; } = Units == default ? TileUnits.Single : Units;
+}
 
 /// <summary>A planned sheet plus the empty grid slots left over — the app renders the
 /// platter directly from this so the preview always matches the composed sheet.</summary>
 public sealed record PlannedLayout(SheetManifest Manifest, IReadOnlyList<(int X, int Y)> Ghosts, int Side);
 
+/// <param name="UnitPx">Pixel size of one grid unit on this sheet. A 1x1 tile is this square;
+/// a 1x2 tile is this wide and two of these (plus the gutter between) tall.</param>
 public sealed record SheetManifest(
     int CanvasWidth,
     int CanvasHeight,
     int Columns,
     int Rows,
-    int TilePx,
+    int UnitPx,
     int GutterPx,
     ReservedCorner Reserved,
     IReadOnlyList<SheetCell> Cells);
 
+/// <summary>Lays tiles out on the game's own grid.
+///
+/// Every position here is in <i>units</i> — a tile is 1x1, 1x2, 4x4 or 7x8 — and a unit is
+/// <c>unitPx</c> pixels on the composed sheet. That is what lets one generation setting mean the
+/// same thing to a 16px terrain tile and a 112px barn: they differ in how many units they cover,
+/// not in how big a unit is.
+///
+/// A game whose art is all one size gives every tile 1x1, and the packer below then does exactly
+/// what the plain square-grid version did before units existed — a test pins that, because
+/// Blake Stone's layout must not move.</summary>
 public static class SheetComposer
 {
     public const byte BgLevel = 32;
 
+    /// <summary>Every tile is 1x1 — the lookup a uniform game wants.</summary>
+    public static TileUnits Uniform(string tileKey) => TileUnits.Single;
+
     /// <summary>Smallest square cell grid that fits <paramref name="count"/> tiles.</summary>
     public static int SquareSide(int count) => (int)Math.Ceiling(Math.Sqrt(Math.Max(1, count)));
+
+    /// <summary>Where grid column/row <paramref name="index"/> starts, in sheet pixels.</summary>
+    private static int GridPos(int index, int unitPx, int gutterPx) =>
+        gutterPx + index * (unitPx + gutterPx);
+
+    /// <summary>Pixel span of <paramref name="units"/> grid cells, gutters between them
+    /// included — so a 2-unit tile reaches exactly as far as two 1-unit tiles side by
+    /// side.</summary>
+    private static int Span(int units, int unitPx, int gutterPx) =>
+        units * unitPx + (units - 1) * gutterPx;
 
     /// <summary>Pure layout math — cell placement without touching pixels, on a plain
     /// square grid with a gutter around every cell. Seamless runs are
@@ -37,40 +68,32 @@ public static class SheetComposer
     /// (it plans with runs and composes browser-side) but the slicer tests build on.</summary>
     public static SheetManifest PlanLayout(
         IReadOnlyList<string> keys,
-        int tilePx,
-        int gutterPx)
+        int unitPx,
+        int gutterPx,
+        Func<string, TileUnits>? unitsOf = null)
     {
         if (keys.Count == 0)
         {
             throw new ArgumentException("Need at least one tile.");
         }
-        var side = SquareSide(keys.Count);
-        var placeColumns = side;
-        var size = gutterPx + side * (tilePx + gutterPx);
-        var cells = new List<SheetCell>();
-        for (var tileIdx = 0; tileIdx < keys.Count; tileIdx++)
-        {
-            var row = tileIdx / placeColumns;
-            var col = tileIdx % placeColumns;
-            var x = gutterPx + col * (tilePx + gutterPx);
-            var y = gutterPx + row * (tilePx + gutterPx);
-            cells.Add(new SheetCell(row * side + col, keys[tileIdx], x, y, tilePx, tilePx));
-        }
-        return new SheetManifest(
-            size, size, side, side, tilePx, gutterPx, ReservedCorner.None, cells);
+        return PlanLayoutRuns(keys, unitPx, gutterPx, null, unitsOf).Manifest;
     }
 
     /// <summary>Run-aware layout: seamless runs (contiguous slices of <paramref name="keys"/>)
     /// are butted edge-to-edge and never wrap across rows; everything else gets normal gutters.
     /// After a run the cursor resumes at the next nominal grid column, so the saved gutters
     /// accumulate as a visible gap at the run's end. The grid stays square and at least as
-    /// wide as the longest run.</summary>
+    /// wide as the widest single tile or run.</summary>
+    /// <param name="unitsOf">A tile's grid footprint; null means every tile is 1x1.</param>
     public static PlannedLayout PlanLayoutRuns(
         IReadOnlyList<string> keys,
-        int tilePx,
+        int unitPx,
         int gutterPx,
-        IReadOnlyList<IReadOnlyList<string>>? seamlessRuns = null)
+        IReadOnlyList<IReadOnlyList<string>>? seamlessRuns = null,
+        Func<string, TileUnits>? unitsOf = null,
+        Func<string, TileKind>? kindOf = null)
     {
+        var units = unitsOf ?? Uniform;
         var runStart = new Dictionary<string, int>();
         var maxRun = 1;
         foreach (var run in seamlessRuns ?? [])
@@ -80,16 +103,25 @@ public static class SheetComposer
                 continue;
             }
             runStart[run[0]] = run.Count;
-            maxRun = Math.Max(maxRun, run.Count);
+            // A run's members sit side by side, so its width is the sum of theirs.
+            maxRun = Math.Max(maxRun, run.Sum(key => units(key).X));
         }
-        var side = Math.Max(SquareSide(Math.Max(1, keys.Count)), maxRun);
+
+        // The sheet must be at least as wide as the widest thing going on it, and roomy enough
+        // for the total area. Area rather than count: sixteen 1x1 tiles and one 4x4 need the
+        // same square.
+        var totalArea = keys.Sum(key => units(key).Area);
+        var widest = keys.Count == 0 ? 1 : keys.Max(key => Math.Max(units(key).X, units(key).Y));
+        var side = Math.Max(Math.Max(SquareSide(totalArea), maxRun), widest);
+
         while (true)
         {
-            var (cells, ghosts, rowsUsed) = PackRuns(keys, side, tilePx, gutterPx, runStart);
+            var (cells, ghosts, rowsUsed) =
+                PackRuns(keys, side, unitPx, gutterPx, runStart, units, kindOf);
             if (rowsUsed <= side)
             {
-                var size = gutterPx + side * (tilePx + gutterPx);
-                var manifest = new SheetManifest(size, size, side, side, tilePx, gutterPx,
+                var size = gutterPx + side * (unitPx + gutterPx);
+                var manifest = new SheetManifest(size, size, side, side, unitPx, gutterPx,
                     ReservedCorner.None, cells);
                 return new PlannedLayout(manifest, ghosts, side);
             }
@@ -97,76 +129,178 @@ public static class SheetComposer
         }
     }
 
+    /// <summary>First-fit packing over a unit grid.
+    ///
+    /// Scanning row-major for the first free box keeps a uniform sheet in exactly the order the
+    /// old column cursor produced, while giving a 1x2 or 4x4 tile somewhere it actually fits.
+    /// Occupancy is tracked per unit cell because a tall tile leaves the row below it partly
+    /// used, which a cursor cannot express.</summary>
     private static (List<SheetCell> Cells, List<(int X, int Y)> Ghosts, int RowsUsed) PackRuns(
-        IReadOnlyList<string> keys, int side, int tilePx, int gutterPx,
-        IReadOnlyDictionary<string, int> runStart)
+        IReadOnlyList<string> keys, int side, int unitPx, int gutterPx,
+        IReadOnlyDictionary<string, int> runStart, Func<string, TileUnits> unitsOf,
+        Func<string, TileKind>? kindOf)
     {
-        int PosX(int col) => gutterPx + col * (tilePx + gutterPx);
-        int PosY(int row) => gutterPx + row * (tilePx + gutterPx);
+        var occupied = new List<bool[]>();
         var cells = new List<SheetCell>();
-        var ghosts = new List<(int X, int Y)>();
-        int col = 0, row = 0, i = 0;
+
+        bool Fits(int row, int col, int w, int h)
+        {
+            if (col + w > side)
+            {
+                return false;
+            }
+            for (var r = row; r < row + h; r++)
+            {
+                if (r >= occupied.Count)
+                {
+                    continue; // rows beyond the end are free by definition
+                }
+                for (var c = col; c < col + w; c++)
+                {
+                    if (occupied[r][c])
+                    {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        }
+
+        void Occupy(int row, int col, int w, int h)
+        {
+            while (occupied.Count < row + h)
+            {
+                occupied.Add(new bool[side]);
+            }
+            for (var r = row; r < row + h; r++)
+            {
+                for (var c = col; c < col + w; c++)
+                {
+                    occupied[r][c] = true;
+                }
+            }
+        }
+
+        // Placement never moves backwards. Reading order is load-bearing: the prompt lists cells
+        // in this order and the model is asked to keep every one where it is, so a small tile
+        // backfilling a gap left earlier would renumber the sheet against its own instructions.
+        // Searching forward from the last placement keeps order while still letting a 1x1 sit
+        // beside a 1x2 in the same band.
+        (int Row, int Col) FirstFitFrom(int fromRow, int fromCol, int w, int h)
+        {
+            for (var row = fromRow; ; row++)
+            {
+                for (var col = row == fromRow ? fromCol : 0; col + w <= side; col++)
+                {
+                    if (Fits(row, col, w, h))
+                    {
+                        return (row, col);
+                    }
+                }
+            }
+        }
+
+        var i = 0;
+        int cursorRow = 0, cursorCol = 0;
         while (i < keys.Count)
         {
-            var len = runStart.TryGetValue(keys[i], out var l) && i + l <= keys.Count
-                ? Math.Min(l, side)
+            var runLength = runStart.TryGetValue(keys[i], out var length) && i + length <= keys.Count
+                ? length
                 : 1;
-            if (col + len > side)
+            var members = keys.Skip(i).Take(runLength).ToList();
+            var widthUnits = members.Sum(key => unitsOf(key).X);
+            var heightUnits = members.Max(key => unitsOf(key).Y);
+            if (widthUnits > side)
             {
-                for (var c = col; c < side; c++)
+                // A run wider than the sheet cannot butt; fall back to placing its members
+                // individually rather than dropping them.
+                runLength = 1;
+                members = [keys[i]];
+                widthUnits = unitsOf(keys[i]).X;
+                heightUnits = unitsOf(keys[i]).Y;
+            }
+
+            var (row, col) = FirstFitFrom(cursorRow, cursorCol, widthUnits, heightUnits);
+            Occupy(row, col, widthUnits, heightUnits);
+            (cursorRow, cursorCol) = (row, col);
+
+            var seamless = members.Count > 1;
+            var offsetUnits = 0;
+            foreach (var key in members)
+            {
+                var tileUnits = unitsOf(key);
+                // Run members butt: each starts a whole number of units along with no gutter
+                // between them, which is what makes a mural flow across the join.
+                var x = seamless
+                    ? GridPos(col, unitPx, gutterPx) + offsetUnits * unitPx
+                    : GridPos(col + offsetUnits, unitPx, gutterPx);
+                var w = seamless
+                    ? tileUnits.X * unitPx
+                    : Span(tileUnits.X, unitPx, gutterPx);
+                cells.Add(new SheetCell(
+                    row * side + col + offsetUnits, key,
+                    x, GridPos(row, unitPx, gutterPx),
+                    w, Span(tileUnits.Y, unitPx, gutterPx),
+                    seamless, kindOf?.Invoke(key) ?? TileKind.Full, tileUnits));
+                offsetUnits += tileUnits.X;
+            }
+            i += runLength;
+        }
+
+        var ghosts = new List<(int X, int Y)>();
+        for (var row = 0; row < side; row++)
+        {
+            for (var col = 0; col < side; col++)
+            {
+                if (row >= occupied.Count || !occupied[row][col])
                 {
-                    ghosts.Add((PosX(c), PosY(row)));
+                    ghosts.Add((GridPos(col, unitPx, gutterPx), GridPos(row, unitPx, gutterPx)));
                 }
-                row++;
-                col = 0;
-            }
-            for (var m = 0; m < len; m++)
-            {
-                cells.Add(new SheetCell(row * side + col + m, keys[i + m],
-                    PosX(col) + m * tilePx, PosY(row), tilePx, tilePx, len > 1));
-            }
-            col += len;
-            i += len;
-            if (col >= side)
-            {
-                row++;
-                col = 0;
             }
         }
-        var rowsUsed = row + (col > 0 ? 1 : 0);
-        if (col > 0)
-        {
-            for (var c = col; c < side; c++)
-            {
-                ghosts.Add((PosX(c), PosY(row)));
-            }
-            row++;
-        }
-        for (; row < side; row++)
-        {
-            for (var c = 0; c < side; c++)
-            {
-                ghosts.Add((PosX(c), PosY(row)));
-            }
-        }
-        return (cells, ghosts, rowsUsed);
+        return (cells, ghosts, occupied.Count);
     }
 
     public static (RgbaImage Sheet, SheetManifest Manifest) Compose(
         IReadOnlyList<(string Key, RgbaImage Image)> tiles,
-        int tilePx,
-        int gutterPx)
+        int unitPx,
+        int gutterPx,
+        Func<string, TileUnits>? unitsOf = null)
     {
-        var manifest = PlanLayout(tiles.Select(t => t.Key).ToList(), tilePx, gutterPx);
+        var manifest = PlanLayout(tiles.Select(t => t.Key).ToList(), unitPx, gutterPx, unitsOf);
         var sheet = new RgbaImage(manifest.CanvasWidth, manifest.CanvasHeight);
         sheet.Fill(BgLevel, BgLevel, BgLevel);
-        foreach (var (cell, (_, image)) in manifest.Cells.Zip(tiles))
+        var byKey = manifest.Cells.ToDictionary(cell => cell.TileKey);
+        foreach (var (key, image) in tiles)
         {
-            var scaled = tilePx % image.Width == 0
-                ? image.ScaleNearest(tilePx / image.Width)
-                : image.Resample(tilePx, tilePx);
-            sheet.Paste(scaled, cell.X, cell.Y);
+            var cell = byKey[key];
+            var (scaled, dx, dy) = FitInto(image, cell.W, cell.H);
+            sheet.Paste(scaled, cell.X + dx, cell.Y + dy);
         }
         return (sheet, manifest);
+    }
+
+    /// <summary>Scale art into a cell without distorting it, and say where to put it.
+    ///
+    /// A whole-number scale takes the nearest-neighbour path so pixel art stays pixel art. The
+    /// aspect is preserved even when the cell's is different — a sprite whose pixels are not a
+    /// whole number of units (Stardew's 16x24 Dwarf in a 1x2 box) is centred with the remainder
+    /// left as background, because stretching it to fill would redraw the game wrong in a way
+    /// nobody would notice until it was in-engine.</summary>
+    public static (RgbaImage Image, int OffsetX, int OffsetY) FitInto(
+        RgbaImage image, int cellWidth, int cellHeight)
+    {
+        if (image.Width == cellWidth && image.Height == cellHeight)
+        {
+            return (image, 0, 0);
+        }
+        var scale = Math.Min((double)cellWidth / image.Width, (double)cellHeight / image.Height);
+        var whole = (int)Math.Floor(scale);
+        var scaled = whole >= 1 && Math.Abs(scale - whole) < 1e-9
+            ? image.ScaleNearest(whole)
+            : image.Resample(
+                Math.Max(1, (int)Math.Round(image.Width * scale)),
+                Math.Max(1, (int)Math.Round(image.Height * scale)));
+        return (scaled, (cellWidth - scaled.Width) / 2, (cellHeight - scaled.Height) / 2);
     }
 }

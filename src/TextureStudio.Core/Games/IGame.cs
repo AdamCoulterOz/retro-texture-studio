@@ -27,6 +27,18 @@ public interface IGame
     /// reference table are both chosen per edition.</summary>
     IReadOnlyList<GameEdition> Editions { get; }
 
+    /// <summary>Side of one grid unit in the game's own pixels — the size a
+    /// <see cref="TileUnits"/> of 1x1 stands for.
+    ///
+    /// For a game whose art is all one size this is simply that size, and every tile is 1x1.
+    /// For a game of mixed sizes it is the grid they are built on (Stardew's 16px world tile),
+    /// so a 16x32 villager frame is 1x2 rather than two tiles.
+    ///
+    /// It is also what makes generation resolution a <i>factor</i> rather than a pixel count:
+    /// a cell goes out at <c>UnitPixels × units × UpscaleFactor</c>, so one setting means the
+    /// same thing to a 16px sprite and a 112px building.</summary>
+    int UnitPixels { get; }
+
     /// <summary>File-picker accept list for the import control, e.g. ".BS6,.VSI".</summary>
     string ImportAccept { get; }
 

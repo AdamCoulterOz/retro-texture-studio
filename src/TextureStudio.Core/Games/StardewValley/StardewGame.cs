@@ -33,6 +33,16 @@ public sealed class StardewGame : IGame
 
     public IReadOnlyList<GameEdition> Editions { get; } = [Standard];
 
+    /// <summary>Stardew's world tile. Everything the game draws is laid out against it: a
+    /// villager frame is one tile wide and two tall, a portrait four by four, a barn seven by
+    /// eight. Expressing sprites as units of this is what lets a whole building and a single
+    /// terrain tile share one generation setting.</summary>
+    public int UnitPixels => WorldTilePixels;
+
+    /// <summary>The 16px tile Stardew's world is built from — the same number
+    /// <see cref="StardewSheets"/> uses as its terrain cell.</summary>
+    public const int WorldTilePixels = 16;
+
     /// <summary>Nothing useful to accept: a single XNB is not importable on its own, and the
     /// folder route is the only one that works. Kept non-empty so the manual picker still opens
     /// and produces the explanatory failure rather than nothing at all.</summary>

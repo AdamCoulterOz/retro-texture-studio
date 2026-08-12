@@ -81,9 +81,11 @@ public sealed class StardewArchive : IGameArchive
             var columns = width / cellWidth;
             var rows = height / cellHeight;
             _sheets[key] = new Sheet(asset, file.Bytes, width, height, cellWidth, cellHeight, columns);
+            // Every cell of a sheet is the same size, so the footprint is computed once.
+            var units = TileUnits.For(cellWidth, cellHeight, StardewGame.WorldTilePixels);
             for (var cell = 0; cell < columns * rows; cell++)
             {
-                _tiles.Add(new GameTile(StardewSheets.TileId(key, cell), family.Kind));
+                _tiles.Add(new GameTile(StardewSheets.TileId(key, cell), family.Kind, units));
             }
         }
 

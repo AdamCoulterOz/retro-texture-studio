@@ -701,19 +701,25 @@ window.studioInterop.composeSheet = async function (spec) {
   const tileCanvas = new OffscreenCanvas(1, 1);
   const tileCtx = tileCanvas.getContext("2d");
   for (const t of spec.tiles) {
-    tileCanvas.width = t.srcSize;
-    tileCanvas.height = t.srcSize;
+    tileCanvas.width = t.srcW;
+    tileCanvas.height = t.srcH;
     if (t.matte) {
       tileCtx.fillStyle = "#ff00ff";
-      tileCtx.fillRect(0, 0, t.srcSize, t.srcSize);
+      tileCtx.fillRect(0, 0, t.srcW, t.srcH);
     } else {
-      tileCtx.clearRect(0, 0, t.srcSize, t.srcSize);
+      tileCtx.clearRect(0, 0, t.srcW, t.srcH);
     }
-    const data = new ImageData(new Uint8ClampedArray(t.rgba), t.srcSize, t.srcSize);
+    const data = new ImageData(new Uint8ClampedArray(t.rgba), t.srcW, t.srcH);
     const bmp = await createImageBitmap(data);
     tileCtx.drawImage(bmp, 0, 0);
     bmp.close();
-    ctx.drawImage(tileCanvas, t.x, t.y, t.size, t.size);
+    // Aspect-true and centred inside the cell: a sprite whose pixels are not a whole number
+    // of grid units (Stardew's 16x24 Dwarf in a 1x2 box) keeps its shape and pads, rather
+    // than stretching to fill a box the game never drew it in.
+    const scale = Math.min(t.w / t.srcW, t.h / t.srcH);
+    const dw = Math.max(1, Math.round(t.srcW * scale));
+    const dh = Math.max(1, Math.round(t.srcH * scale));
+    ctx.drawImage(tileCanvas, t.x + ((t.w - dw) >> 1), t.y + ((t.h - dh) >> 1), dw, dh);
   }
   const blob = await canvas.convertToBlob({ type: "image/png" });
   return new Uint8Array(await blob.arrayBuffer());

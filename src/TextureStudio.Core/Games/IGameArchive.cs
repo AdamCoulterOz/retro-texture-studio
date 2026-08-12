@@ -3,11 +3,51 @@ using TextureStudio.Core.Model;
 
 namespace TextureStudio.Core.Games;
 
-/// <summary>One tile a game exposes: its id, and how the pipeline must treat it.</summary>
+/// <summary>How much of the game's own grid one tile covers.
+///
+/// A sprite is never split across cells, so a tile that is taller or wider than the grid's unit
+/// says so here instead — a Stardew villager frame is 1x2, a portrait 4x4, a barn 7x8. Every
+/// Blake Stone tile is 1x1, which is what a game whose art is all one size looks like.
+///
+/// This is a <i>footprint</i>, not the art's exact size: a sprite whose pixels are not a whole
+/// number of units rounds up, and the spare space is padding rather than a stretched image. The
+/// exact pixels are the archive's business and stay exact.</summary>
+public readonly record struct TileUnits(int X, int Y)
+{
+    /// <summary>One unit square — the whole of a game whose tiles are uniform.</summary>
+    public static readonly TileUnits Single = new(1, 1);
+
+    /// <summary>The footprint a sprite of this pixel size needs on a grid of
+    /// <paramref name="unitPixels"/>-pixel units. Rounds up, and never to zero.</summary>
+    public static TileUnits For(int width, int height, int unitPixels)
+    {
+        if (unitPixels <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(unitPixels), unitPixels, "Units are at least 1px.");
+        }
+        return new TileUnits(
+            Math.Max(1, (width + unitPixels - 1) / unitPixels),
+            Math.Max(1, (height + unitPixels - 1) / unitPixels));
+    }
+
+    public int Area => X * Y;
+
+    public override string ToString() => $"{X}×{Y}";
+}
+
+/// <summary>One tile a game exposes: its id, how the pipeline must treat it, and how much of
+/// the game's grid it covers.</summary>
 /// <param name="Id">Short, opaque and stable — <c>w22</c>, <c>s53</c>. The app carries it
 /// around and never parses it; only the game knows what the characters mean.</param>
 /// <param name="Kind">Which pipeline treatment this tile needs.</param>
-public sealed record GameTile(string Id, TileKind Kind);
+/// <param name="Units">Grid footprint; defaults to 1x1, which is right for any game whose art
+/// is a single size.</param>
+public sealed record GameTile(string Id, TileKind Kind, TileUnits Units = default)
+{
+    /// <summary>A default-constructed <see cref="TileUnits"/> is 0x0, which no tile is — so an
+    /// unset one reads as the single unit that games with uniform art all want.</summary>
+    public TileUnits Units { get; init; } = Units == default ? TileUnits.Single : Units;
+}
 
 /// <summary>One kind of art a user can choose to import or skip.</summary>
 /// <param name="Id">Stable and persisted in <see cref="Model.Project.ImportGroups"/>.</param>

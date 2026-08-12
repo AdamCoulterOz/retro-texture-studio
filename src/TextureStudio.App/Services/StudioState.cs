@@ -442,12 +442,24 @@ public sealed class StudioState(
     public TileGroup? ActiveGroup { get; set; }
     public bool ShowRedraw { get; set; }
     public string CategoryFilter { get; set; } = "";
-    /// <summary>Proxy to the persisted project setting (kept for existing call sites).</summary>
-    public int SliceTargetPx
+    /// <summary>How many times the game's own resolution generation runs at.</summary>
+    public int UpscaleFactor
     {
-        get => Project.Generation.SliceTargetPx;
-        set => Project.Generation.SliceTargetPx = value;
+        get => Project.Generation.UpscaleFactor;
+        set => Project.Generation.UpscaleFactor = Math.Max(1, value);
     }
+
+    /// <summary>Pixel size of one grid unit on a composed sheet. A 1x1 tile is this square; a
+    /// 1x2 tile is twice as tall. This is the only place the factor becomes pixels.</summary>
+    public int UnitPx => Game.UnitPixels * UpscaleFactor;
+
+    /// <summary>A tile's grid footprint, from the opened archive. Falls back to 1x1 so layout
+    /// still works for a workspace whose archive has not loaded yet — every game that has no
+    /// units is 1x1 anyway.</summary>
+    public TileUnits UnitsOf(string tileKey) =>
+        _tileUnits.TryGetValue(tileKey, out var units) ? units : TileUnits.Single;
+
+    private readonly Dictionary<string, TileUnits> _tileUnits = [];
 
     public const string ApiKeyFileName = "gemini-api-key.txt";
 
@@ -1084,10 +1096,12 @@ public sealed class StudioState(
         _artBoxCache.Clear();
         _tileOrder.Clear();
         _fileToTile.Clear();
+        _tileUnits.Clear();
         foreach (var tile in Archive.Tiles)
         {
             _tileOrder[tile.Id] = TileKeys.Count;
             _fileToTile[Game.WorkspaceFileName(tile.Id)] = tile.Id;
+            _tileUnits[tile.Id] = tile.Units;
             TileKeys.Add(tile.Id);
         }
         var label = files.Count == 1 ? files[0].Path : $"{files.Count} files";
@@ -1918,7 +1932,8 @@ public sealed class StudioState(
                 // original bounds anyway, so the inset costs nothing on the round-trip.
                 original = InsetIntoMatte(original);
             }
-            return (cell.X, cell.Y, cell.W, original.Width, original.Pixels, isSprite);
+            return (cell.X, cell.Y, cell.W, cell.H,
+                    original.Width, original.Height, original.Pixels, isSprite);
         });
         var png = await codec.ComposeSheetAsync(
             manifest.CanvasWidth, manifest.CanvasHeight, "#202020", tiles);
@@ -1940,7 +1955,7 @@ public sealed class StudioState(
     /// from this so the preview always matches what gets composed.</summary>
     public PlannedLayout PlanGroup(TileGroup group) =>
         SheetComposer.PlanLayoutRuns(
-            group.TileKeys, Project.Generation.TilePx, group.GutterPx, group.SeamlessRuns);
+            group.TileKeys, UnitPx, group.GutterPx, group.SeamlessRuns, UnitsOf, Game.KindOf);
 
     /// <summary>Predicted square cell-grid side and API size preset for a group, without
     /// composing — shown on the Generate button.</summary>
@@ -2004,7 +2019,7 @@ public sealed class StudioState(
 
         var sb = new System.Text.StringBuilder();
         sb.Append($"\nThe sheet is a {manifest.Columns}×{manifest.Rows} cell grid ");
-        sb.Append($"({manifest.TilePx}px cells); unlisted cells are empty background. ");
+        sb.Append($"({manifest.UnitPx}px per grid unit; a cell may span several units and its listing gives its size); unlisted cells are empty background. ");
         sb.Append("Preserve the exact grid geometry and canvas: every cell's art stays ");
         sb.Append("inside that cell's bounds at its original position and size, never ");
         sb.Append("re-layout, enlarge, crop, or re-frame rows or cells, and leave empty ");
@@ -2203,7 +2218,12 @@ public sealed class StudioState(
         {
             SetStatus($"Slicing… {placements.Count + 1}/{job.Manifest.Cells.Count}");
             await Task.Delay(1);
-            var result = SheetSlicer.SliceCell(sheet, background, job.Manifest, cell, SliceTargetPx);
+            // Back at the tile's own resolution times the factor, so the round trip is 1:1 and a
+            // non-square tile stays non-square.
+            var native = GetOriginal(cell.TileKey);
+            var result = SheetSlicer.SliceCell(
+                sheet, background, job.Manifest, cell,
+                native.Width * UpscaleFactor, native.Height * UpscaleFactor);
             var isSprite = Game.KindOf(result.TileKey) == TileKind.Cutout;
             var keyMode = "-";
             var auto = SpritePlacement.Identity;
@@ -2360,7 +2380,7 @@ public sealed class StudioState(
         var fallbacks = placements.Count(p => p.UsedFallback);
         var keyModes = placements.Where(p => p.IsSprite).Select(p => p.KeyMode).Distinct().ToList();
         var worstWrap = placements.OrderByDescending(p => p.WrapError).First();
-        var message = $"Sliced {placements.Count} tiles at {SliceTargetPx}px into revision {revisionId}" +
+        var message = $"Sliced {placements.Count} tiles at {UpscaleFactor}× into revision {revisionId}" +
                       (tuned > 0 ? $" ({tuned} hand-placed)" : "") +
                       (skipped > 0 ? $" ({skipped} skipped)" : "") +
                       (fallbacks > 0 ? $" ({fallbacks} proportional fallbacks)" : "") +
@@ -3483,6 +3503,10 @@ public sealed class StudioState(
         if (projectJson is not null)
         {
             Project = JsonSerializer.Deserialize<Project>(projectJson, JsonOptions) ?? new Project();
+            // A workspace saved before generation size became a factor carries an absolute cell
+            // size; turn it into the factor that reproduces it, so nobody's sheets change size
+            // because the setting was renamed.
+            Project.Generation.MigrateUpscaleFactor(Game.UnitPixels);
             NormaliseItems();
             ActiveGroup = Project.Groups.FirstOrDefault();
             RestoreJobHistory();

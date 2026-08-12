@@ -243,7 +243,7 @@
                 var ghost = planned.Ghosts[g];
                 var ghostLead = g == 0;
                 <div class="platter-cell ghost-cell abs-cell @(ghostLead && _dropTarget == group.TileKeys.Count ? "drop-target" : "")"
-                     style="left: @Pct(ghost.X, canvas); top: @Pct(ghost.Y, canvas); width: @Pct(manifest.TilePx, canvas); height: @Pct(manifest.TilePx, canvas);"
+                     style="left: @Pct(ghost.X, canvas); top: @Pct(ghost.Y, canvas); width: @Pct(manifest.UnitPx, canvas); height: @Pct(manifest.UnitPx, canvas);"
                      title="empty cell in the generated sheet: drop tiles here"
                      @ondragenter="() => _dropTarget = group.TileKeys.Count"
                      @ondragover:preventDefault

@@ -1,6 +1,9 @@
 // Re-slice archived generation sheets against the workspace's group manifests using the
 // production Core pipeline (SheetSlicer + AlphaKeyer), writing results into redraws/.
-// Usage: TextureStudio.Rekey <workspace-dir> [targetPx]
+// Usage: TextureStudio.Rekey <workspace-dir>
+//
+// Cells come back at the size the manifest composed them at, so there is no target to
+// pass: a sheet's own geometry already says what each tile's resolution was.
 using System.Text.Json;
 using StbImageSharp;
 using StbImageWriteSharp;
@@ -10,11 +13,10 @@ using TextureStudio.Core.Model;
 
 if (args.Length < 1)
 {
-    Console.Error.WriteLine("usage: rekey <workspace-dir> [targetPx]");
+    Console.Error.WriteLine("usage: rekey <workspace-dir>");
     return 1;
 }
 var ws = args[0];
-var targetPx = args.Length > 1 ? int.Parse(args[1]) : 512;
 var project = JsonSerializer.Deserialize<Project>(File.ReadAllBytes(Path.Combine(ws, "project.json")))!;
 var game = new GameCatalog().Get(project.GameId);
 
@@ -54,7 +56,7 @@ foreach (var file in generations)
     }
     Console.WriteLine($"{stem} -> group '{group.Name}' ({group.TileKeys.Count} tiles)");
     var sheet = LoadPng(file);
-    var results = SheetSlicer.Slice(sheet, group.LastExport!, targetPx);
+    var results = SheetSlicer.Slice(sheet, group.LastExport!);
     foreach (var result in results)
     {
         var image = result.Image;
