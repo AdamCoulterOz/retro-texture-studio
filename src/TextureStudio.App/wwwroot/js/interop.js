@@ -713,6 +713,16 @@ window.studioInterop.composeSheet = async function (spec) {
     const bmp = await createImageBitmap(data);
     tileCtx.drawImage(bmp, 0, 0);
     bmp.close();
+    // A cutout's matte must reach the cell's own edges, not just the art's. The slicer finds a
+    // cell by detecting its content box and keys it by flooding from the border, and both read
+    // the cell edge — so letterboxing the matte with sheet background makes detection miss by
+    // the size of the bands and hands the keyer a dark border with no matte in it. Filling the
+    // destination rect first costs one fillRect and makes the cell edge-to-edge magenta
+    // whatever shape the art inside turns out to be.
+    if (t.matte) {
+      ctx.fillStyle = "#ff00ff";
+      ctx.fillRect(t.x, t.y, t.w, t.h);
+    }
     // Aspect-true and centred inside the cell: a sprite whose pixels are not a whole number
     // of grid units (Stardew's 16x24 Dwarf in a 1x2 box) keeps its shape and pads, rather
     // than stretching to fill a box the game never drew it in.

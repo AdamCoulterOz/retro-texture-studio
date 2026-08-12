@@ -46,6 +46,17 @@ public static class SheetComposer
 {
     public const byte BgLevel = 32;
 
+    /// <summary>The matte a cutout cell is filled with before its art goes in.
+    ///
+    /// It has to reach the cell's own edges rather than just the art's. The slicer finds a cell
+    /// by detecting its content box and keys it by flooding in from the border, and both of
+    /// those read the cell edge — so a cell letterboxed with sheet background makes detection
+    /// miss by the height of the bands and hands the keyer a dark border with no matte in it,
+    /// which is a sprite that arrives still sitting on magenta.</summary>
+    public const byte MatteR = 255;
+    public const byte MatteG = 0;
+    public const byte MatteB = 255;
+
     /// <summary>Every tile is 1x1 — the lookup a uniform game wants.</summary>
     public static TileUnits Uniform(string tileKey) => TileUnits.Single;
 
@@ -280,6 +291,17 @@ public static class SheetComposer
         {
             var cell = byKey[key];
             var (scaled, dx, dy) = FitInto(image, cell.W, cell.H);
+            if (cell.Kind == TileKind.Cutout && (scaled.Width != cell.W || scaled.Height != cell.H))
+            {
+                // See MatteFill: a cutout's cell has to be matte edge to edge, or the slicer
+                // detects the art's box instead of the cell's and the keyer floods a background
+                // that is not the matte.
+                var matte = new RgbaImage(cell.W, cell.H);
+                matte.Fill(MatteR, MatteG, MatteB);
+                matte.Paste(scaled, dx, dy);
+                scaled = matte;
+                (dx, dy) = (0, 0);
+            }
             sheet.Paste(scaled, cell.X + dx, cell.Y + dy);
         }
         return (sheet, manifest);

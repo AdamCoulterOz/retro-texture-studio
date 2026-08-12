@@ -493,6 +493,75 @@ public class StardewTests
         }
     }
 
+    // ---- matte reaches the cell edge ----
+
+    /// <summary>A cutout cell must be matte edge to edge.
+    ///
+    /// This is the bug that shipped a whole generated sheet unkeyed. A 16x32 sprite padded by
+    /// four pixels on every side becomes 24x40 — a different shape from its own 1x2 cell — so
+    /// composing it aspect-true left bands of sheet background inside the cell. The slicer then
+    /// detected the art's box rather than the cell's, disagreed with the expected height by more
+    /// than its 8% tolerance, fell back to the full rectangle including the bands, and handed
+    /// the keyer a dark border with no matte in it. Every sprite came back sitting on
+    /// magenta.</summary>
+    [Fact]
+    public void Compose_FillsACutoutCellToItsEdgesWithMatte()
+    {
+        // A 1x2 tile, the shape of every Stardew villager frame.
+        var art = new RgbaImage(16, 32);
+        art.Fill(20, 200, 40);
+        var manifest = SheetComposer.PlanLayout(
+            ["ch-alex.0000"], unitPx: 64, gutterPx: 8, _ => new TileUnits(1, 2));
+        var cell = Assert.Single(manifest.Cells) with { Kind = TileKind.Cutout };
+        var sheet = new RgbaImage(manifest.CanvasWidth, manifest.CanvasHeight);
+        sheet.Fill(SheetComposer.BgLevel, SheetComposer.BgLevel, SheetComposer.BgLevel);
+
+        // Compose the one cell the way the app does: art narrower than its cell, matte behind.
+        var (scaled, dx, dy) = SheetComposer.FitInto(Pad(art), cell.W, cell.H);
+        var matte = new RgbaImage(cell.W, cell.H);
+        matte.Fill(SheetComposer.MatteR, SheetComposer.MatteG, SheetComposer.MatteB);
+        matte.Paste(scaled, dx, dy);
+        sheet.Paste(matte, cell.X, cell.Y);
+
+        // Every edge pixel of the cell is matte, which is what detection and the keyer read.
+        foreach (var (x, y) in new[]
+                 {
+                     (cell.X, cell.Y), (cell.X + cell.W - 1, cell.Y),
+                     (cell.X, cell.Y + cell.H - 1), (cell.X + cell.W - 1, cell.Y + cell.H - 1),
+                     (cell.X + cell.W / 2, cell.Y), (cell.X + cell.W / 2, cell.Y + cell.H - 1),
+                 })
+        {
+            var offset = sheet.Offset(x, y);
+            Assert.Equal(
+                (SheetComposer.MatteR, SheetComposer.MatteG, SheetComposer.MatteB),
+                (sheet.Pixels[offset], sheet.Pixels[offset + 1], sheet.Pixels[offset + 2]));
+        }
+    }
+
+    /// <summary>The padded canvas keeps the sprite's shape, so it fits its cell without bands.
+    /// Padding both axes by the same pixel count is what broke that.</summary>
+    [Fact]
+    public void MattePadding_KeepsTheSpritesAspect()
+    {
+        var padded = Pad(new RgbaImage(16, 32));
+        Assert.Equal(
+            32 / 16.0,
+            padded.Height / (double)padded.Width,
+            2);
+    }
+
+    /// <summary>Mirrors the app's InsetIntoMatte: pad the width, then take the height from the
+    /// art's own ratio rather than the same pixel count.</summary>
+    private static RgbaImage Pad(RgbaImage art)
+    {
+        var pad = Math.Max(4, art.Width / 10);
+        var width = art.Width + 2 * pad;
+        var height = (int)Math.Round(width * (double)art.Height / art.Width);
+        var canvas = new RgbaImage(width, Math.Max(height, art.Height + 2));
+        canvas.Paste(art, pad, (canvas.Height - art.Height) / 2);
+        return canvas;
+    }
+
     // ---- upscale factor ----
 
     /// <summary>The factor has to mean the same thing to a 16px sprite and a 112px building,

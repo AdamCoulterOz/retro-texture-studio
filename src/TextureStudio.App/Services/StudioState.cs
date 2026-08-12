@@ -1963,9 +1963,16 @@ public sealed class StudioState(
     /// side) so the composed magenta cell shows matte around all four edges.</summary>
     private static RgbaImage InsetIntoMatte(RgbaImage art)
     {
+        // The padded canvas keeps the art's aspect. Padding both axes by the same number of
+        // pixels does not: a 16x32 sprite became 24x40, which is a different shape from its own
+        // cell, so composing it aspect-true left bands of sheet background inside the cell —
+        // and those bands are what the slicer's detection and the keyer's border flood then
+        // read instead of matte.
         var pad = Math.Max(4, art.Width / 10);
-        var canvas = new RgbaImage(art.Width + 2 * pad, art.Height + 2 * pad);
-        canvas.Paste(art, pad, pad);
+        var width = art.Width + 2 * pad;
+        var height = (int)Math.Round(width * (double)art.Height / art.Width);
+        var canvas = new RgbaImage(width, Math.Max(height, art.Height + 2));
+        canvas.Paste(art, pad, (canvas.Height - art.Height) / 2);
         return canvas;
     }
 
