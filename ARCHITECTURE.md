@@ -97,11 +97,32 @@ centre. Exact pixels stay exact; the archive is the authority on them.
 That is what lets generation resolution be a **factor** instead of a pixel size. One sheet can
 hold a 16px terrain tile and a 112px barn, and "512px cells" would mean eight times life size
 for one and four and a half for the other. `GenerationSettings.UpscaleFactor` multiplies the
-unit: a cell goes out at `UnitPixels × units × factor`, and slicing returns each tile at its own
-size times the same factor, so the round trip is 1:1 by construction — which is why the separate
-slice-target setting is gone rather than moved. Blake Stone's 64px unit at the default factor of
-8 is the 512px cell this project always generated at, and a workspace saved before the change
-migrates its old `TilePx` to the factor that reproduces it.
+unit, and it is the **only** resolution input: it says what the workspace should end up with.
+Blake Stone's 64px unit at the default factor of 8 is the 512px cell this project always
+generated at, and a workspace saved before the change migrates its old pixel settings to the
+factor that reproduces them.
+
+What a sheet is actually *generated* at is derived, not asked for:
+
+- **What's available** — `ModelOutputSizes.MaxEdge` says how big a sheet the chosen model will
+  return, so `GeneratedFactorFor` drops the factor until the grid fits. A group too large for
+  the ceiling composes lower rather than failing.
+- **What's needed** — slicing returns each tile at its own size times the factor the user asked
+  for. Where the two agree, which is the normal case, nothing is resampled; where they differ
+  the slicer's proportional mapping bridges them. That is the resampling the old
+  Generated/Target pair provided, now derived instead of configured.
+
+Models are asked for a **precise size** where they take one. `ModelOutputSizes.Resolve` owns
+the per-provider rules and reports what will actually come back:
+
+| Model | What it accepts | Asked for |
+| --- | --- | --- |
+| `gpt-image-2` | any 16px multiple, ≤3840 edge | the sheet's real size, e.g. `2464x3840` |
+| earlier `gpt-image` | 1024² only | `1024x1024` |
+| Gemini | tier (1K/2K/4K) + one of ten aspect ratios | nearest tier and ratio, e.g. `4K` + `1:1` |
+
+`ModelOutputSize.Exact` says whether the reply will match the sheet, which is how the slicer
+knows whether it is mapping or copying.
 
 Layout packs those footprints on a unit grid. Placement is **monotonic**: a tile is never put
 somewhere earlier than the one before it, because the prompt lists cells in order and asks the
@@ -110,18 +131,12 @@ the sheet against its own instructions. Where every tile is 1×1 the packer repr
 square grid exactly, which a test pins so Blake Stone's layout cannot move.
 
 The limit that falls out of this is on the **canvas**, not the cell. A large cell is just a
-hi-res subject, which is the point; what has to fit a model's output is the sheet. At 8× every
-group measured stays inside 4K — Stardew's largest building alone (`Buildings/houses`, 17×27
-units) composes a 3904² sheet. 16× is where sheets go over, and it does so for an ordinary
-25-tile Blake Stone group (5216²) before it does for a barn, so the ceiling is a function of the
-factor and the tile count rather than of big subjects.
-
-What large subjects do cost is **waste**, because the canvas is square: `houses` needs 17×27
-units but gets a 27×27 grid, so 37% of the sheet is ghosts the model still has to paint. A
-non-square canvas would give identical tile resolution on 9.6M pixels instead of 15.2M. The
-manifest already carries width and height separately; `side` becoming `sideX`/`sideY` is the
-change, and `OpenAiImageClient.SizeFor` picking only square sizes is the thing it would have to
-stop doing.
+hi-res subject, which is the point; what has to fit a model's output is the sheet, and that is
+now negotiated rather than hoped for. What large subjects still cost is **waste**, because the
+canvas is square: `Buildings/houses` needs 17×27 units but gets a 27×27 grid, so 37% of the
+sheet is ghosts the model still has to paint. A non-square canvas would give identical tile
+resolution on 9.6M pixels instead of 15.2M; the manifest already carries width and height
+separately, so `side` becoming `sideX`/`sideY` is the change.
 
 **The cell is a property of the sheet.** There is no cell size worth sharing
 across a game: the greatest common divisor of Stardew's sheets is 1×1, and even

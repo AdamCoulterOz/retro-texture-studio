@@ -410,8 +410,17 @@ files for a few minutes after that.
   16), so a villager frame is 1×2 and a barn 7×8. `GenerationSettings.UpscaleFactor`
   multiplies the unit rather than naming a cell size, because one sheet can hold a
   16px tile and a 112px building and "512px cells" would mean different things to
-  each. Slicing returns a tile at its own size × the same factor, so the round trip
-  is 1:1 and the old separate slice target is gone.
+  each.
+- **One resolution input; the rest is derived.** The factor says what the workspace
+  should end up with. What a sheet is *generated* at comes from what the model can
+  actually return (`ModelOutputSizes.MaxEdge` → `GeneratedFactorFor`), and the
+  slicer resamples between them — which is what the old Generated/Target pair did
+  by hand. Equal factors, the normal case, resample not at all.
+- **Models are told a precise size where they take one.** `ModelOutputSizes` holds
+  the per-provider rules: gpt-image-2 takes any 16px multiple ≤3840 and gets the
+  sheet's real dimensions; Gemini takes a tier plus one of ten aspect ratios and
+  gets the nearest — with the ratio actually sent, since without it a non-square
+  sheet returns square and every cell lands wrong.
 - **Units round up; pixels do not.** A sprite that is not a whole number of units
   (Stardew's 16×24 Dwarf in a 1×2 box) is centred with the remainder as padding,
   never stretched — in both the C# composer and `interop.js`. Stretching would

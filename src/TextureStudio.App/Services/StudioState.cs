@@ -449,9 +449,22 @@ public sealed class StudioState(
         set => Project.Generation.UpscaleFactor = Math.Max(1, value);
     }
 
-    /// <summary>Pixel size of one grid unit on a composed sheet. A 1x1 tile is this square; a
-    /// 1x2 tile is twice as tall. This is the only place the factor becomes pixels.</summary>
+    /// <summary>Pixel size of one grid unit at the factor the user asked for. What a given group
+    /// actually composes at can be lower — see <see cref="GeneratedFactorFor"/>.</summary>
     public int UnitPx => Game.UnitPixels * UpscaleFactor;
+
+    /// <summary>The factor this group can actually be generated at.
+    ///
+    /// The setting is what the workspace should end up with; the model has its own ceiling, and
+    /// a big grid reaches it first. Planning the grid costs nothing but arithmetic, so it is
+    /// planned once at one pixel per unit purely to learn how many units across it is, and the
+    /// factor is chosen from that.</summary>
+    public int GeneratedFactorFor(TileGroup group)
+    {
+        var probe = SheetComposer.PlanLayoutRuns(
+            group.TileKeys, 1, 0, group.SeamlessRuns, UnitsOf, Game.KindOf);
+        return Project.Generation.GeneratedFactorFor(probe.Side, Game.UnitPixels, group.GutterPx);
+    }
 
     /// <summary>A tile's grid footprint, from the opened archive. Falls back to 1x1 so layout
     /// still works for a workspace whose archive has not loaded yet — every game that has no
@@ -1955,7 +1968,8 @@ public sealed class StudioState(
     /// from this so the preview always matches what gets composed.</summary>
     public PlannedLayout PlanGroup(TileGroup group) =>
         SheetComposer.PlanLayoutRuns(
-            group.TileKeys, UnitPx, group.GutterPx, group.SeamlessRuns, UnitsOf, Game.KindOf);
+            group.TileKeys, Game.UnitPixels * GeneratedFactorFor(group), group.GutterPx,
+            group.SeamlessRuns, UnitsOf, Game.KindOf);
 
     /// <summary>Predicted square cell-grid side and API size preset for a group, without
     /// composing — shown on the Generate button.</summary>
@@ -1963,8 +1977,14 @@ public sealed class StudioState(
     {
         var planned = PlanGroup(group);
         return (planned.Side, planned.Manifest.CanvasWidth,
-            ApiSizeFor(planned.Manifest.CanvasWidth));
+            OutputSizeFor(planned.Manifest).ApiSize);
     }
+
+    /// <summary>What the model will actually return for this sheet, and how to ask for it —
+    /// precise dimensions where the model takes them, its nearest tier where it does not.</summary>
+    public ModelOutputSize OutputSizeFor(SheetManifest manifest) =>
+        ModelOutputSizes.Resolve(
+            Project.Generation.ModelId, manifest.CanvasWidth, manifest.CanvasHeight);
 
     /// <summary>Drop seamless runs that are no longer an ordered contiguous slice of the
     /// group's tile keys — reorders and removals dissolve the runs they break.</summary>
@@ -1997,8 +2017,7 @@ public sealed class StudioState(
         group.SeamlessRuns.FirstOrDefault(run => run.Contains(key));
 
     /// <summary>Smallest Gemini size preset that keeps the requested per-tile resolution.</summary>
-    public static string ApiSizeFor(int canvasPx) =>
-        canvasPx <= 1024 ? "1K" : canvasPx <= 2048 ? "2K" : "4K";
+
 
     /// <summary>The payoff for the item/frame metadata: a per-cell map plus per-item context
     /// so the model knows exactly what every cell depicts.</summary>
@@ -2218,8 +2237,10 @@ public sealed class StudioState(
         {
             SetStatus($"Slicing… {placements.Count + 1}/{job.Manifest.Cells.Count}");
             await Task.Delay(1);
-            // Back at the tile's own resolution times the factor, so the round trip is 1:1 and a
-            // non-square tile stays non-square.
+            // Back at the tile's own resolution times the factor the user asked for. That is
+            // not always what the sheet was generated at — a grid too big for the model's
+            // ceiling composes lower — so this is where the slicer's resampling earns its keep,
+            // and where the two agree it is a straight 1:1 round trip.
             var native = GetOriginal(cell.TileKey);
             var result = SheetSlicer.SliceCell(
                 sheet, background, job.Manifest, cell,
@@ -3122,7 +3143,7 @@ public sealed class StudioState(
         _ = RunBatchAsync(batch, fullPrompt, inputPng);
         SetStatus($"{(versions > 1 ? $"{versions} generations" : "Generation")} started for " +
                   $"'{ActiveGroup.Name}', {manifest.Columns}×{manifest.Rows} sheet at " +
-                  $"{ApiSizeFor(manifest.CanvasWidth)}, running in the background.");
+                  $"{OutputSizeFor(manifest).ApiSize}, running in the background.");
         Notify();
     }
 
@@ -3201,13 +3222,14 @@ public sealed class StudioState(
                     // The Effort level rides the OpenAI quality parameter.
                     return await openai.GenerateImageAsync(
                         OpenAiApiKey, modelId, prompt, images,
-                        OpenAiImageClient.SizeFor(modelId, job.Manifest.CanvasWidth),
+                        OpenAiImageClient.SizeFor(modelId, job.Manifest.CanvasWidth, job.Manifest.CanvasHeight),
                         EffectiveThinkingLevel is { Length: > 0 } quality ? quality : null,
                         job.Cts.Token);
                 }
                 return await gemini.GenerateImageAsync(
                     ApiKey, modelId, prompt, images,
-                    ApiSizeFor(job.Manifest.CanvasWidth),
+                    OutputSizeFor(job.Manifest).ApiSize,
+                    OutputSizeFor(job.Manifest).AspectRatio,
                     job.TopP,
                     EffectiveThinkingLevel,
                     job.Cts.Token);

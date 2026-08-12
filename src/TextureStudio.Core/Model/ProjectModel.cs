@@ -275,28 +275,54 @@ public sealed class GenerationSettings
 
     public const int DefaultUpscaleFactor = 8;
 
+    /// <summary>Largest sheet edge the chosen model will return. Asked of the model rather
+    /// than stored, because it is a fact about the model and not a preference.</summary>
+    public int MaxCanvasPx => Generation.ModelOutputSizes.MaxEdge(ModelId);
+
+    /// <summary>What to actually generate at, given how big this sheet's grid is.
+    ///
+    /// The setting says what is <i>needed</i>; this says what is <i>available</i>. A group whose
+    /// grid would compose past the model's ceiling is generated at the largest factor that fits
+    /// and resampled up when sliced, rather than failing or being silently cropped. Equal
+    /// factors — the normal case — resample not at all.</summary>
+    public int GeneratedFactorFor(int sideUnits, int unitPixels, int gutterPx)
+    {
+        for (var factor = UpscaleFactor; factor > 1; factor--)
+        {
+            if (Imaging.SheetComposer.CanvasFor(sideUnits, unitPixels * factor, gutterPx) <= MaxCanvasPx)
+            {
+                return factor;
+            }
+        }
+        return 1;
+    }
+
     /// <summary>Superseded by <see cref="UpscaleFactor"/>; still read so a workspace saved
-    /// before the change keeps generating at the size it always did (see
-    /// <see cref="MigrateUpscaleFactor"/>). Never written.</summary>
+    /// before the change keeps its resolution (see <see cref="MigrateUpscaleFactor"/>).</summary>
     public int TilePx { get; set; }
 
-    /// <summary>Superseded by <see cref="UpscaleFactor"/> — slicing returns each cell to the
-    /// size it was composed at, so the two can no longer disagree.</summary>
+    /// <summary>Superseded by <see cref="UpscaleFactor"/>. Preferred over
+    /// <see cref="TilePx"/> when migrating: the old pair's <i>target</i> was what the workspace
+    /// kept, which is what the factor now means.</summary>
     public int SliceTargetPx { get; set; }
 
     /// <summary>Turn a pre-factor project's absolute cell size into the equivalent factor.
     ///
-    /// Only ever raises a factor that is still at its default, so re-running is harmless and an
-    /// explicit choice is never overwritten. A cell size that is not a whole multiple of the
-    /// game's unit rounds to the nearest factor rather than being ignored — the old value was a
-    /// square cell for square tiles, and any game where that was true divides exactly.</summary>
+    /// Only ever changes a factor still at its default, so re-running is harmless and an
+    /// explicit choice is never overwritten. A size that is not a whole multiple of the game's
+    /// unit rounds to the nearest factor rather than being ignored — the old values were square
+    /// cells for square tiles, and any game where that was true divides exactly.</summary>
     public void MigrateUpscaleFactor(int unitPixels)
     {
-        if (TilePx <= 0 || unitPixels <= 0 || UpscaleFactor != DefaultUpscaleFactor)
+        if (unitPixels <= 0 || UpscaleFactor != DefaultUpscaleFactor)
         {
             return;
         }
-        UpscaleFactor = Math.Max(1, (int)Math.Round((double)TilePx / unitPixels));
+        var px = SliceTargetPx > 0 ? SliceTargetPx : TilePx;
+        if (px > 0)
+        {
+            UpscaleFactor = Math.Max(1, (int)Math.Round((double)px / unitPixels));
+        }
         TilePx = 0;
         SliceTargetPx = 0;
     }

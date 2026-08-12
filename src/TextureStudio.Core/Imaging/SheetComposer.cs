@@ -52,6 +52,11 @@ public static class SheetComposer
     /// <summary>Smallest square cell grid that fits <paramref name="count"/> tiles.</summary>
     public static int SquareSide(int count) => (int)Math.Ceiling(Math.Sqrt(Math.Max(1, count)));
 
+    /// <summary>Edge of the sheet a grid of <paramref name="sideUnits"/> units composes to.
+    /// Public because choosing a generation factor means asking this before planning.</summary>
+    public static int CanvasFor(int sideUnits, int unitPx, int gutterPx) =>
+        gutterPx + sideUnits * (unitPx + gutterPx);
+
     /// <summary>Where grid column/row <paramref name="index"/> starts, in sheet pixels.</summary>
     private static int GridPos(int index, int unitPx, int gutterPx) =>
         gutterPx + index * (unitPx + gutterPx);
@@ -120,7 +125,7 @@ public static class SheetComposer
                 PackRuns(keys, side, unitPx, gutterPx, runStart, units, kindOf);
             if (rowsUsed <= side)
             {
-                var size = gutterPx + side * (unitPx + gutterPx);
+                var size = CanvasFor(side, unitPx, gutterPx);
                 var manifest = new SheetManifest(size, size, side, side, unitPx, gutterPx,
                     ReservedCorner.None, cells);
                 return new PlannedLayout(manifest, ghosts, side);

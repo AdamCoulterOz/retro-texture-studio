@@ -1,4 +1,5 @@
 using TextureStudio.Core.Formats;
+using TextureStudio.Core.Generation;
 using TextureStudio.Core.Games;
 using TextureStudio.Core.Games.StardewValley;
 using TextureStudio.Core.Imaging;
@@ -404,6 +405,98 @@ public class StardewTests
         var settings = new GenerationSettings();
         settings.MigrateUpscaleFactor(16);
         Assert.Equal(GenerationSettings.DefaultUpscaleFactor, settings.UpscaleFactor);
+    }
+
+    /// <summary>The old pair's <i>target</i> was what the workspace kept, which is what the one
+    /// factor now means — so it wins over the generated size when both are present.</summary>
+    [Fact]
+    public void MigrateUpscaleFactor_PrefersTheOldTargetOverTheOldGeneratedSize()
+    {
+        var settings = new GenerationSettings { TilePx = 512, SliceTargetPx = 1024 };
+        settings.MigrateUpscaleFactor(64);
+        Assert.Equal(16, settings.UpscaleFactor);
+    }
+
+    /// <summary>The setting says what is needed; a grid too big for the model composes lower and
+    /// the slicer resamples up. Without this a large group would silently ask for a sheet the
+    /// model cannot return.</summary>
+    [Fact]
+    public void GeneratedFactor_DropsUntilTheSheetFitsTheModel()
+    {
+        var settings = new GenerationSettings { UpscaleFactor = 16, ModelId = "gemini-3-pro-image" };
+
+        // 27 units across — Stardew's largest building. At 16× that is 7360px, past 4K.
+        Assert.Equal(8, settings.GeneratedFactorFor(sideUnits: 27, unitPixels: 16, gutterPx: 16));
+        // A small group is unconstrained and gets what was asked for.
+        Assert.Equal(16, settings.GeneratedFactorFor(sideUnits: 4, unitPixels: 16, gutterPx: 16));
+    }
+
+    [Fact]
+    public void GeneratedFactor_NeverGoesBelowOne()
+    {
+        var settings = new GenerationSettings { UpscaleFactor = 16, ModelId = "gemini-3-pro-image" };
+        Assert.Equal(1, settings.GeneratedFactorFor(sideUnits: 4000, unitPixels: 16, gutterPx: 16));
+    }
+
+    // ---- what each model can actually output ----
+
+    /// <summary>gpt-image-2 takes any 16px multiple, so it is told the sheet's real size rather
+    /// than the nearest round number.</summary>
+    [Fact]
+    public void ModelOutputSizes_AreExactOnGptImage2()
+    {
+        // Both edges already 16px multiples and inside the 3840 ceiling: asked for verbatim.
+        var size = ModelOutputSizes.Resolve("gpt-image-2", 2464, 3840);
+        Assert.Equal("2464x3840", size.ApiSize);
+        Assert.True(size.Exact);
+        Assert.Null(size.AspectRatio);
+    }
+
+    [Fact]
+    public void ModelOutputSizes_SnapToSixteensAndClampTheLongEdge()
+    {
+        var snapped = ModelOutputSizes.Resolve("gpt-image-2", 1000, 1000);
+        Assert.Equal("1008x1008", snapped.ApiSize);   // 1000 is not a multiple of 16
+        Assert.False(snapped.Exact);
+
+        // Over the ceiling: scaled as one so the sheet's shape survives the clamp.
+        var clamped = ModelOutputSizes.Resolve("gpt-image-2", 8000, 4000);
+        Assert.Equal(3840, clamped.Width);
+        Assert.Equal(1920, clamped.Height);
+        Assert.False(clamped.Exact);
+    }
+
+    /// <summary>Gemini takes a tier and one of a fixed set of ratios — no arbitrary dimensions —
+    /// so the nearest is chosen and reported as inexact for the slicer to map around.</summary>
+    [Fact]
+    public void ModelOutputSizes_AreTieredOnGemini()
+    {
+        var square = ModelOutputSizes.Resolve("gemini-3-pro-image", 3904, 3904);
+        Assert.Equal("4K", square.ApiSize);
+        Assert.Equal("1:1", square.AspectRatio);
+        Assert.False(square.Exact);
+
+        // A sheet that lands on a tier exactly is exact.
+        Assert.True(ModelOutputSizes.Resolve("gemini-3-pro-image", 2048, 2048).Exact);
+
+        // Smallest tier that covers the sheet, not always the largest.
+        Assert.Equal("2K", ModelOutputSizes.Resolve("gemini-3-pro-image", 1600, 1600).ApiSize);
+    }
+
+    [Fact]
+    public void ModelOutputSizes_PickTheNearestGeminiAspect()
+    {
+        // Twice as tall as wide: 9:16 is nearer than 3:4 or 2:3.
+        Assert.Equal("9:16", ModelOutputSizes.Resolve("gemini-3-pro-image", 1000, 2000).AspectRatio);
+        Assert.Equal("16:9", ModelOutputSizes.Resolve("gemini-3-pro-image", 2000, 1000).AspectRatio);
+    }
+
+    [Fact]
+    public void ModelOutputSizes_KnowEachModelsCeiling()
+    {
+        Assert.Equal(3840, ModelOutputSizes.MaxEdge("gpt-image-2"));
+        Assert.Equal(1024, ModelOutputSizes.MaxEdge("gpt-image-1"));
+        Assert.Equal(4096, ModelOutputSizes.MaxEdge("gemini-3-pro-image"));
     }
 
     // ---- pack planning ----

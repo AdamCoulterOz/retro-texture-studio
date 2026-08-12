@@ -386,19 +386,21 @@
         else
         {
             <div class="drawer-body dark-panel">
-            @* A factor, not a pixel count. One sheet can hold a 16px terrain tile and a 112px
-               barn, and "512px cells" would mean eight times life size for one and four and a
-               half for the other. A multiplier means the same thing to both, and slicing
-               returns each tile at the same factor so the round trip is 1:1 by construction —
-               which is why the second dropdown this replaces is gone rather than moved. *@
-            <span><strong class="ref-heading">Upscale factor</strong></span>
+            @* The same two settings as before, as multiples of the game's own resolution rather
+               than pixel counts. One sheet can hold a 16px terrain tile and a 112px barn, and
+               "512px cells" would mean eight times life size for one and four and a half for
+               the other; a multiplier means the same thing to both. They stay independent —
+               what the model is asked to paint and what the workspace keeps are different
+               decisions, and the slicer resamples between them. *@
+            <span><strong class="ref-heading">Sprite size (× game resolution)</strong></span>
             <div class="settings-card">
-            <span class="hint">How many times @State.Game.Name&rsquo;s own resolution to redraw
-                at. Each tile is generated and sliced back at its own size times this, so
-                sprites of different sizes stay in proportion. Persists with the project.</span>
+            <span class="hint">Multiples of @State.Game.Name&rsquo;s own resolution. Equal
+                factors round-trip 1:1; different ones scale on the way back. Each tile uses its
+                own size times the factor, so sprites of different shapes stay in proportion.
+                Both persist with the project.</span>
             <div class="inline-selects">
                 <span class="field-col">
-                    <label title="multiple of the game's own resolution that redraws are generated at">Factor
+                    <label title="multiple of the game's own resolution that cells are composed into generation sheets at">Generated
                         <select @bind="State.UpscaleFactor" @bind:after="State.Notify">
                             <option value="2">2×</option>
                             <option value="4">4×</option>
@@ -406,11 +408,9 @@
                             <option value="16">16×</option>
                         </select>
                     </label>
-                    <span class="hint">
-                        @State.Game.UnitPixels px grid unit &rarr; @State.UnitPx px per unit on
-                        the sheet; a sheet&rsquo;s output size is computed per group from its
-                        cell grid
-                    </span>
+                    <span class="hint">what the model paints each cell at &mdash;
+                        @State.Game.UnitPixels px grid unit &rarr; @State.UnitPx px per unit;
+                        the sheet&rsquo;s output size is computed per group from its cell grid</span>
                 </span>
             </div>
             </div>

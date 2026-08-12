@@ -16,6 +16,7 @@ public sealed class GeminiImageClient(HttpClient http)
         string prompt,
         IReadOnlyList<byte[]> inputPngs,
         string? imageSize,
+        string? aspectRatio = null,
         double? topP = null,
         string? thinkingLevel = null,
         CancellationToken ct = default)
@@ -31,7 +32,11 @@ public sealed class GeminiImageClient(HttpClient http)
         };
         if (imageSize is not null)
         {
-            generationConfig["imageConfig"] = new { imageSize };
+            // Gemini picks dimensions from a tier and a ratio; without the ratio a non-square
+            // sheet comes back square and every cell lands somewhere it was not asked to.
+            generationConfig["imageConfig"] = aspectRatio is null
+                ? new { imageSize }
+                : (object)new { imageSize, aspectRatio };
         }
         if (topP is not null)
         {

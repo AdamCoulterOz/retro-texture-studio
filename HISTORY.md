@@ -1122,3 +1122,35 @@ Blake Stone group (5216²) before a barn, so the ceiling follows the factor and
 the tile count rather than subject size. The cost large subjects *do* carry is
 the square canvas: `houses` needs 17×27 units and gets 27×27, so 37% of the
 sheet is empty and the model paints it anyway.
+
+## 2026-08-12: One Resolution Input, and Models Told the Size to Return
+
+A correction and a consolidation, both from the owner pushing back on the
+previous entry.
+
+- **The 4K warning was wrong.** Measuring instead of reasoning: at 8× every group
+  fits, Stardew's largest building alone included (3904²). Sheets go over at 16×,
+  and they do it for an ordinary 25-tile Blake Stone group (5216²) before a barn
+  — so the ceiling follows the factor and the tile count, not subject size. A
+  2176×3456 cell is just a hi-res farmhouse.
+- **One resolution input, not two.** The old Generated/Target pair was designed
+  before the factor idea and the factor subsumes it. `UpscaleFactor` is now the
+  only input and means what the workspace should end up with; what a sheet is
+  *generated* at is derived from what the model can return, and the slicer's
+  resampling — which the pair already relied on — bridges the two. A group whose
+  grid overruns the model's ceiling composes at a lower factor and is resampled
+  up, rather than failing or being cropped.
+- **Models are told a precise size where they take one.** `ModelOutputSizes` owns
+  the per-provider rules: gpt-image-2 takes any 16px multiple up to a 3840 edge
+  and is now asked for the sheet's real dimensions instead of the nearest round
+  square; Gemini takes a tier plus one of ten aspect ratios and gets the nearest
+  of those, with the aspect ratio now actually sent — without it a non-square
+  sheet would come back square and every cell would land somewhere it was not
+  asked to. `ModelOutputSize.Exact` reports whether the reply will match, so the
+  slicer knows whether it is mapping or copying.
+- Snapping rounds away from zero, because the default banker's rounding put a
+  1000px sheet on 992 rather than 1008 — a surprising place to lose eight pixels.
+
+Still open: the canvas is square, so `Buildings/houses` gets a 27×27 grid for a
+17×27 subject and the model paints 37% empty. Non-square canvases are the fix and
+the manifest already carries width and height separately.

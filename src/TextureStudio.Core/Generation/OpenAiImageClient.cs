@@ -15,16 +15,11 @@ public sealed class OpenAiImageClient(HttpClient http)
     public static bool IsOpenAiModel(string modelId) =>
         modelId.StartsWith("gpt-image", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Square output size for a composed sheet: gpt-image-2 supports flexible
-    /// resolutions (16px multiples, ≤3840 edge); the earlier models cap at 1024².</summary>
-    public static string SizeFor(string modelId, int canvasPx)
-    {
-        if (!modelId.StartsWith("gpt-image-2", StringComparison.OrdinalIgnoreCase))
-        {
-            return "1024x1024";
-        }
-        return canvasPx <= 1024 ? "1024x1024" : canvasPx <= 2048 ? "2048x2048" : "3072x3072";
-    }
+    /// <summary>Output size for a composed sheet. Precise on gpt-image-2, which takes any
+    /// 16px multiple up to a 3840 edge — see <see cref="ModelOutputSizes"/>, which owns the
+    /// rules for every provider so the studio has one place to ask.</summary>
+    public static string SizeFor(string modelId, int width, int height) =>
+        ModelOutputSizes.Resolve(modelId, width, height).ApiSize;
 
     public async Task<byte[]> GenerateImageAsync(
         string apiKey,
