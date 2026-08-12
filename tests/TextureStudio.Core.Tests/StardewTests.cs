@@ -562,6 +562,68 @@ public class StardewTests
         return canvas;
     }
 
+    // ---- matte spill on the silhouette ----
+
+    /// <summary>A blue edge blended with magenta used to keep its spill at full alpha.
+    ///
+    /// The main despill skips anything with |R−B| over 60, so purple and violet art survives
+    /// it; the warm-glow rescue only takes R-dominant pixels. A blue-shorted sprite's rim is
+    /// neither, so it fell through both and came back with a magenta fringe.</summary>
+    [Fact]
+    public void KeyOutMatte_ClearsCoolMatteSpillOnTheSilhouette()
+    {
+        // Matte surround, a blue sprite, and one rim pixel that is blue blended with magenta.
+        var img = new RgbaImage(9, 9);
+        img.Fill(AlphaKeyer.MatteR, AlphaKeyer.MatteG, AlphaKeyer.MatteB);
+        for (var y = 3; y < 6; y++)
+        {
+            for (var x = 3; x < 6; x++)
+            {
+                Write(img, x, y, 40, 70, 170);
+            }
+        }
+        // Half blue, half magenta: R and B pushed up, G pulled down. |R−B| is 65, so both the
+        // balance gate and the warm test skip it.
+        Write(img, 4, 2, 147, 35, 212);
+
+        AlphaKeyer.KeyOutMatte(img);
+
+        var rim = img.Offset(4, 2);
+        var spill = Math.Min(img.Pixels[rim], img.Pixels[rim + 2]) - img.Pixels[rim + 1];
+        Assert.True(
+            img.Pixels[rim + 3] < 255 || spill < 100,
+            $"rim kept its magenta: rgba({img.Pixels[rim]},{img.Pixels[rim + 1]}," +
+            $"{img.Pixels[rim + 2]},{img.Pixels[rim + 3]})");
+    }
+
+    /// <summary>The rescue must not reach past the silhouette: art two pixels in keeps its
+    /// colour, which is what stops it eating genuinely purple sprites.</summary>
+    [Fact]
+    public void KeyOutMatte_LeavesInteriorPurpleArtAlone()
+    {
+        var img = new RgbaImage(21, 21);
+        img.Fill(AlphaKeyer.MatteR, AlphaKeyer.MatteG, AlphaKeyer.MatteB);
+        for (var y = 6; y < 15; y++)
+        {
+            for (var x = 6; x < 15; x++)
+            {
+                Write(img, x, y, 128, 0, 255);   // the purple the balance gate exists to protect
+            }
+        }
+
+        AlphaKeyer.KeyOutMatte(img);
+
+        // Untouched: uniformly purple art has no magenta in excess of the art behind it, so
+        // the rim comparison finds nothing to take off — at the edge or in the middle.
+        foreach (var (x, y) in new[] { (10, 10), (6, 10), (6, 6) })
+        {
+            var offset = img.Offset(x, y);
+            Assert.Equal(255, img.Pixels[offset + 3]);
+            Assert.Equal(128, img.Pixels[offset]);
+            Assert.Equal(255, img.Pixels[offset + 2]);
+        }
+    }
+
     // ---- upscale factor ----
 
     /// <summary>The factor has to mean the same thing to a 16px sprite and a 112px building,

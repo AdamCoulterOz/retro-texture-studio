@@ -15,6 +15,19 @@ public static class AlphaKeyer
     /// never occurs in the game's art.</summary>
     public const byte MatteR = 255, MatteG = 0, MatteB = 255;
 
+    /// <summary>How far from the keyed background a pixel still counts as silhouette rim. Two
+    /// pixels: a fringe is the outline's own antialiasing plus whatever the resample added, and
+    /// anything wider is art.</summary>
+    private const int EdgeSpillBand = 2;
+
+    /// <summary>How much more magenta than the art behind it a rim pixel must be before it is
+    /// treated as spill rather than colour.</summary>
+    private const int EdgeSpillMargin = 40;
+
+    /// <summary>Ceiling on how much matte a rim pixel is assumed to hold, so a single pass can
+    /// soften a fringe without betting the pixel was pure matte.</summary>
+    private const double MaxEdgeSpill = 0.6;
+
     /// <summary>Picks the right strategy per cell. Cells that already carry real transparency
     /// are trusted as-is (margin + dust cleanup only): the model sometimes keys the matte
     /// itself and returns true alpha, and transparent pixels decode as black — flood-filling
@@ -84,7 +97,118 @@ public static class AlphaKeyer
             img.Pixels[i + 3] = Math.Min(img.Pixels[i + 3], (byte)Math.Round(artFraction * 255));
         }
         UnmixWarmGlow(img);
+        SuppressEdgeSpill(img);
         SuppressFringe(img);
+    }
+
+    /// <summary>Take matte back off the silhouette's outermost pixels.
+    ///
+    /// The passes above judge a pixel by its own colour, and at the silhouette that is not
+    /// enough: a blue edge blended with magenta and a genuinely purple sprite are the same
+    /// colour. The main despill's balance gate skips both to protect the purple, so a
+    /// blue-shorted sprite came back with a magenta rim; loosening that gate destroys purple
+    /// art instead, which a test has caught since long before this existed.
+    ///
+    /// So this compares rather than classifies. A rim pixel is measured against the art
+    /// <i>behind</i> it — its neighbours further from the edge — and only the magenta it has in
+    /// <i>excess</i> of theirs is removed. Uniformly purple art has no excess and is untouched;
+    /// a rim over blue art has a lot and loses it. A pixel with no art behind it at all, like a
+    /// lone speck surrounded by matte, is left alone: there is nothing to compare it to and it
+    /// is more likely art than fringe.</summary>
+    private static void SuppressEdgeSpill(RgbaImage img)
+    {
+        var w = img.Width;
+        var h = img.Height;
+        var dist = DistanceFromKeyed(img, EdgeSpillBand + 1);
+        var source = (byte[])img.Pixels.Clone();
+
+        int Magenta(int i) => Math.Min(source[i * 4], source[i * 4 + 2]) - source[i * 4 + 1];
+
+        for (var i = 0; i < w * h; i++)
+        {
+            var o = i * 4;
+            if (source[o + 3] == 0 || dist[i] < 1 || dist[i] > EdgeSpillBand)
+            {
+                continue;
+            }
+
+            // The art behind this pixel: neighbours further in. The least magenta of them is
+            // the reference, so one contaminated neighbour cannot mask a real fringe.
+            var reference = int.MaxValue;
+            var x = i % w;
+            foreach (var j in stackalloc[] { i - 1, i + 1, i - w, i + w })
+            {
+                if (j < 0 || j >= w * h || (j == i - 1 && x == 0) || (j == i + 1 && x == w - 1))
+                {
+                    continue;
+                }
+                if (dist[j] > dist[i] && source[j * 4 + 3] > 0)
+                {
+                    reference = Math.Min(reference, Magenta(j));
+                }
+            }
+            if (reference == int.MaxValue)
+            {
+                continue;
+            }
+
+            var excess = Magenta(i) - reference;
+            if (excess < EdgeSpillMargin)
+            {
+                continue;
+            }
+            var tau = Math.Min(excess / 255.0, MaxEdgeSpill);
+            var art = 1.0 - tau;
+            var r = source[o];
+            var g = source[o + 1];
+            var b = source[o + 2];
+            img.Pixels[o] = (byte)Math.Clamp((r - tau * MatteR) / art, 0, 255);
+            img.Pixels[o + 1] = (byte)Math.Clamp(g / art, 0, 255);
+            img.Pixels[o + 2] = (byte)Math.Clamp((b - tau * MatteB) / art, 0, 255);
+            img.Pixels[o + 3] = Math.Min(img.Pixels[o + 3], (byte)Math.Round(art * 255));
+        }
+    }
+
+    /// <summary>Pixel distance from the nearest fully keyed pixel, breadth-first and capped at
+    /// <paramref name="band"/>. Shared because both spill passes ask the same question: how far
+    /// in from the silhouette is this?</summary>
+    private static int[] DistanceFromKeyed(RgbaImage img, int band)
+    {
+        var w = img.Width;
+        var h = img.Height;
+        var dist = new int[w * h];
+        Array.Fill(dist, int.MaxValue);
+        var queue = new Queue<int>();
+        for (var i = 0; i < w * h; i++)
+        {
+            if (img.Pixels[i * 4 + 3] == 0)
+            {
+                dist[i] = 0;
+                queue.Enqueue(i);
+            }
+        }
+        while (queue.Count > 0)
+        {
+            var i = queue.Dequeue();
+            if (dist[i] >= band)
+            {
+                continue;
+            }
+            var x = i % w;
+            foreach (var j in stackalloc[] { i - 1, i + 1, i - w, i + w })
+            {
+                if (j < 0 || j >= w * h || (j == i - 1 && x == 0) || (j == i + 1 && x == w - 1))
+                {
+                    continue;
+                }
+                if (dist[j] > dist[i] + 1)
+                {
+                    dist[j] = dist[i] + 1;
+                    queue.Enqueue(j);
+                }
+            }
+        }
+        return dist;
     }
 
     /// <summary>Warm-glow rescue: within a band near the keyed background, pixels that are
