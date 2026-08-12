@@ -491,6 +491,42 @@ public class StardewTests
         Assert.Equal("16:9", ModelOutputSizes.Resolve("gemini-3-pro-image", 2000, 1000).AspectRatio);
     }
 
+    /// <summary>The extreme ratios are the point of searching the whole list — a sheet six times
+    /// taller than it is wide has somewhere to land instead of being forced square.</summary>
+    [Theory]
+    [InlineData(400, 1600, "1:4")]
+    [InlineData(400, 3200, "1:8")]
+    [InlineData(1600, 400, "4:1")]
+    [InlineData(3200, 400, "8:1")]
+    [InlineData(1000, 1000, "1:1")]
+    public void ModelOutputSizes_ReachGeminisExtremeAspects(int width, int height, string expected)
+    {
+        Assert.Equal(expected, ModelOutputSizes.Resolve("gemini-3-pro-image", width, height).AspectRatio);
+    }
+
+    /// <summary>A tier is a pixel budget, not a cap on the long edge. Treating it as a long-edge
+    /// cap under-asked by a third on wide sheets — 16:9 at 1K really is about 1344×768, not
+    /// 1024×576.</summary>
+    [Fact]
+    public void ModelOutputSizes_SpreadATierAsAnAreaNotALongEdge()
+    {
+        var wide = ModelOutputSizes.Resolve("gemini-3-pro-image", 1300, 740);
+        Assert.Equal("1K", wide.ApiSize);
+        Assert.Equal("16:9", wide.AspectRatio);
+        // Within a few percent of one megapixel, and wider than the tier's own 1024.
+        Assert.InRange(wide.Width, 1300, 1400);
+        Assert.InRange((long)wide.Width * wide.Height, 950_000, 1_150_000);
+    }
+
+    /// <summary>512 is a real tier, so a small sheet is not rounded up to a megapixel.</summary>
+    [Fact]
+    public void ModelOutputSizes_UseTheSmallestTierThatCovers()
+    {
+        var small = ModelOutputSizes.Resolve("gemini-3-pro-image", 400, 400);
+        Assert.Equal("512", small.ApiSize);
+        Assert.Equal(512, small.Width);
+    }
+
     [Fact]
     public void ModelOutputSizes_KnowEachModelsCeiling()
     {

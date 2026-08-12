@@ -119,10 +119,22 @@ the per-provider rules and reports what will actually come back:
 | --- | --- | --- |
 | `gpt-image-2` | any 16px multiple, ≤3840 edge | the sheet's real size, e.g. `2464x3840` |
 | earlier `gpt-image` | 1024² only | `1024x1024` |
-| Gemini | tier (1K/2K/4K) + one of ten aspect ratios | nearest tier and ratio, e.g. `4K` + `1:1` |
+| Gemini | tier (512/1K/2K/4K) + one of fourteen aspect ratios | nearest ratio, then smallest tier that covers — e.g. `4K` + `2:3` |
 
 `ModelOutputSize.Exact` says whether the reply will match the sheet, which is how the slicer
-knows whether it is mapping or copying.
+knows whether it is mapping or copying. In practice gpt-image-2 is exact for most real sheets
+and Gemini rarely is, because its sizes are tiers.
+
+A Gemini tier is a **pixel budget**, not a cap on the long edge: 1K is 1024×1024 at 1:1,
+1344×768 at 16:9 and 1536×640 at 21:9 — all within a few percent of a megapixel. Reading it as
+a long-edge limit under-asks by a third on wide sheets, so dimensions are predicted by spreading
+the tier's area over the chosen ratio. Those predictions land within a few percent of Gemini's
+published numbers, which is well inside what the slicer's proportional mapping absorbs.
+
+Ratio is chosen before tier, because the two fail differently: a wrong ratio squashes every
+sprite on the sheet, while a small tier only costs detail that can be rescaled. The full ratio
+list runs to 8:1 and 1:8, so a seamless mural strip lands on 21:9 rather than being forced
+square — which is most of what makes a non-square canvas worth doing.
 
 Layout packs those footprints on a unit grid. Placement is **monotonic**: a tile is never put
 somewhere earlier than the one before it, because the prompt lists cells in order and asks the

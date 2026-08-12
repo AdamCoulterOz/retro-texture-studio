@@ -37,19 +37,38 @@ public static class ModelOutputSizes
     /// <summary>Everything before gpt-image-2 returns one square and nothing else.</summary>
     private const int LegacyOpenAiEdge = 1024;
 
-    /// <summary>Gemini's tiers, largest edge each stands for at 1:1.</summary>
+    /// <summary>Gemini's tiers. The number is the edge at 1:1, and the tier is really a
+    /// <i>pixel budget</i> of that squared rather than a cap on the long edge: 1K is 1024×1024
+    /// at 1:1, 1344×768 at 16:9 and 1536×640 at 21:9 — all within a few percent of one
+    /// megapixel. Treating the tier as a long-edge limit under-asked by a third on wide
+    /// sheets.</summary>
     private static readonly (string Name, int Edge)[] GeminiTiers =
-        [("1K", 1024), ("2K", 2048), ("4K", 4096)];
+        [("512", 512), ("1K", 1024), ("2K", 2048), ("4K", 4096)];
 
-    /// <summary>The aspect ratios Gemini's imageConfig accepts, as width/height.</summary>
+    /// <summary>Every aspect ratio Gemini's imageConfig accepts, as width/height. The extremes
+    /// are what make this worth searching: a sheet three times taller than it is wide has a 1:4
+    /// to land on rather than being forced square.</summary>
     private static readonly (string Name, double Ratio)[] GeminiAspects =
     [
-        ("1:1", 1.0), ("2:3", 2.0 / 3), ("3:2", 3.0 / 2), ("3:4", 3.0 / 4), ("4:3", 4.0 / 3),
-        ("4:5", 4.0 / 5), ("5:4", 5.0 / 4), ("9:16", 9.0 / 16), ("16:9", 16.0 / 9),
-        ("21:9", 21.0 / 9),
+        ("1:1", 1.0),
+        ("1:4", 1.0 / 4), ("1:8", 1.0 / 8), ("4:1", 4.0), ("8:1", 8.0),
+        ("2:3", 2.0 / 3), ("3:2", 3.0 / 2), ("3:4", 3.0 / 4), ("4:3", 4.0 / 3),
+        ("4:5", 4.0 / 5), ("5:4", 5.0 / 4),
+        ("9:16", 9.0 / 16), ("16:9", 16.0 / 9), ("21:9", 21.0 / 9),
     ];
 
-    /// <summary>Largest edge this model will return — the ceiling a sheet has to plan under.</summary>
+    /// <summary>Gemini rounds its own dimensions to tidy numbers (16:9 at 1K is 1344×768, not
+    /// the 1365×768 the budget alone implies), so predictions are snapped the same way. They
+    /// stay predictions: the slicer maps whatever actually arrives proportionally, so a few
+    /// pixels either way cost nothing.</summary>
+    private const int GeminiEdgeStep = 16;
+
+    /// <summary>Largest edge this model will return for a <i>square</i> sheet — the ceiling the
+    /// layout plans under, since the canvas is square today.
+    ///
+    /// A per-edge cap for OpenAI, where that is what the API enforces. For Gemini it is the top
+    /// tier's 1:1 edge: the budget is an area, so a wide sheet could legitimately go past this on
+    /// its long edge. When canvases stop being square this wants to become an area.</summary>
     public static int MaxEdge(string modelId)
     {
         if (!OpenAiImageClient.IsOpenAiModel(modelId))
@@ -96,20 +115,41 @@ public static class ModelOutputSizes
             OpenAiEdgeStep, OpenAiMaxEdge);
     }
 
+    /// <summary>Pick the tier and ratio whose result sits closest to the sheet.
+    ///
+    /// Aspect first and resolution second, because they fail differently: a wrong ratio squashes
+    /// every sprite on the sheet, while a small tier only costs detail the slicer can rescale.
+    /// So the nearest ratio is chosen outright, then the smallest tier that still covers the
+    /// sheet — 56 combinations, cheap enough to just search.</summary>
     private static ModelOutputSize ResolveGemini(int width, int height)
     {
         var wanted = (double)width / height;
+        // Compared in log space so 8:1 and 1:8 are judged as far from square as each other.
         var aspect = GeminiAspects.MinBy(a => Math.Abs(Math.Log(a.Ratio / wanted)));
 
-        // The smallest tier that still covers the sheet's long edge; the largest when none does,
-        // because returning less than asked beats refusing.
-        var longest = Math.Max(width, height);
-        var tier = GeminiTiers.FirstOrDefault(t => t.Edge >= longest, GeminiTiers[^1]);
+        foreach (var tier in GeminiTiers)
+        {
+            var (w, h) = GeminiSize(tier.Edge, aspect.Ratio);
+            if (w >= width && h >= height)
+            {
+                return new ModelOutputSize(
+                    w, h, tier.Name, aspect.Name, Exact: w == width && h == height);
+            }
+        }
+        // Nothing covers it: take the largest and let the slicer scale up, which beats refusing.
+        var (bw, bh) = GeminiSize(GeminiTiers[^1].Edge, aspect.Ratio);
+        return new ModelOutputSize(bw, bh, GeminiTiers[^1].Name, aspect.Name, Exact: false);
+    }
 
-        var (w, h) = aspect.Ratio >= 1
-            ? (tier.Edge, (int)Math.Round(tier.Edge / aspect.Ratio))
-            : ((int)Math.Round(tier.Edge * aspect.Ratio), tier.Edge);
-        return new ModelOutputSize(
-            w, h, tier.Name, aspect.Name, Exact: w == width && h == height);
+    /// <summary>Dimensions for a tier and ratio: the tier's pixel budget spread over that shape,
+    /// snapped to Gemini's own granularity.</summary>
+    private static (int Width, int Height) GeminiSize(int edge, double ratio)
+    {
+        var side = Math.Sqrt(ratio);
+        return (Snap(edge * side), Snap(edge / side));
+
+        static int Snap(double value) => Math.Max(
+            GeminiEdgeStep,
+            (int)Math.Round(value / GeminiEdgeStep, MidpointRounding.AwayFromZero) * GeminiEdgeStep);
     }
 }

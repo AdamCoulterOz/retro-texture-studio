@@ -418,9 +418,13 @@ files for a few minutes after that.
   by hand. Equal factors, the normal case, resample not at all.
 - **Models are told a precise size where they take one.** `ModelOutputSizes` holds
   the per-provider rules: gpt-image-2 takes any 16px multiple ≤3840 and gets the
-  sheet's real dimensions; Gemini takes a tier plus one of ten aspect ratios and
-  gets the nearest — with the ratio actually sent, since without it a non-square
-  sheet returns square and every cell lands wrong.
+  sheet's real dimensions; Gemini takes a tier (512/1K/2K/4K) plus one of fourteen
+  aspect ratios and gets the nearest — with the ratio actually sent, since without
+  it a non-square sheet returns square and every cell lands wrong.
+- **A Gemini tier is a pixel budget, not a long-edge cap.** 1K is 1024² at 1:1 but
+  1344×768 at 16:9 — about a megapixel either way. Reading it as a long-edge limit
+  under-asked by a third on wide sheets. Ratio is picked before tier: a wrong ratio
+  squashes every sprite, a small tier only costs rescalable detail.
 - **Units round up; pixels do not.** A sprite that is not a whole number of units
   (Stardew's 16×24 Dwarf in a 1×2 box) is centred with the remainder as padding,
   never stretched — in both the C# composer and `interop.js`. Stretching would

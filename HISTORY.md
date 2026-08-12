@@ -1154,3 +1154,23 @@ previous entry.
 Still open: the canvas is square, so `Buildings/houses` gets a 27×27 grid for a
 17×27 subject and the model paints 37% empty. Non-square canvases are the fix and
 the manifest already carries width and height separately.
+
+## 2026-08-12: Gemini's Full Size Grid
+
+The owner supplied the real capability list, which was larger than the docs
+found: tiers of 512/1K/2K/4K and fourteen aspect ratios out to 8:1 and 1:8. Two
+things were wrong as a result.
+
+- **A tier is a pixel budget, not a cap on the long edge.** 1K is 1024×1024 at
+  1:1, 1344×768 at 16:9, 1536×640 at 21:9 — all about a megapixel. Treating it as
+  a long-edge limit under-asked by a third on wide sheets. Dimensions are now
+  predicted by spreading the tier's area over the ratio, which lands within a few
+  percent of Gemini's published numbers.
+- **The ratio list was ten, not fourteen, and 512 was missing.** 56 reachable
+  sizes instead of 30, and the extremes are the useful part: a 3-wide seamless
+  mural strip now asks for 21:9 rather than being forced square.
+
+Ratio is chosen before tier, because they fail differently — a wrong ratio
+squashes every sprite on the sheet, a small tier only costs detail the slicer can
+rescale. The upshot is that gpt-image-2 is now exact for most real sheets, where
+before every one was rounded to a 1024/2048/3072 square.
