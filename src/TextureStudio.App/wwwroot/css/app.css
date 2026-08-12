@@ -1874,9 +1874,22 @@ which is why the split went unnoticed. */
     background: var(--danger-solid); color: #fff; }
 .toast-cancel:hover { background: var(--danger-solid-hover); }
 .toast-cancel:disabled { background: var(--danger-solid); }
-.jobs-popup { position: fixed; right: 10px; bottom: 40px; z-index: var(--z-menu); width: 330px;
-    overflow-y: auto; padding: 0; background: none; border: none; box-shadow: none;
-    max-height: min(560px, 72vh); }
+/* The cards' shadows need somewhere to land. This scrolls, and a scroll container clips at its
+   padding edge — overflow-y: auto quietly makes overflow-x auto too — so at padding: 0 and
+   exactly one card wide, every shadow was sliced flush on all four sides.
+
+   The padding is the shadow's own reach rather than a guess: --e-2 is 0 6px 20px, so 20px
+   sideways, 20-6 above and 20+6 below. The box grows by that much and the translate puts the
+   card column back where it was, so the only thing that moves is the clip. Card width and
+   scroll height are stated as their own values and the room added on top, which keeps the two
+   readable separately. */
+.jobs-popup { --card-w: 330px; --shadow-x: 20px; --shadow-t: 14px; --shadow-b: 26px;
+    position: fixed; right: 10px; bottom: 40px; z-index: var(--z-menu);
+    width: calc(var(--card-w) + var(--shadow-x) * 2);
+    padding: var(--shadow-t) var(--shadow-x) var(--shadow-b);
+    translate: var(--shadow-x) var(--shadow-b);
+    overflow-y: auto; background: none; border: none; box-shadow: none;
+    max-height: calc(min(560px, 72vh) + var(--shadow-t) + var(--shadow-b)); }
 @media (max-width: 520px) { .wizard-choices { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .wizard-stores { grid-template-columns: 1fr; } }
 
@@ -1926,7 +1939,12 @@ which is why the split went unnoticed. */
 .region.dragging { border-style: dashed; }
 figure { margin: 0; }
 figcaption { color: var(--ink-body); font-size: 11px; }
-.dark-panel { margin-top: 0; padding-top: 0; }
+/* .dark-panel is a scoping hook and nothing else: it sits on exactly one element, the Generate
+   drawer's body, so its label and heading rules can reach children the drawer does not own.
+   It used to also carry `margin-top: 0; padding-top: 0`, which never applied — that element is
+   a .drawer-body too, and .drawer-body's padding shorthand was written later in the file and
+   won. Ordering by component made this the later rule and woke both declarations up, which
+   took the 28px off the top of the drawer. Dead where it was written, wrong anywhere else. */
 .dark-panel h4 { margin: 0 0 6px; }
 .spinner { width: 12px; height: 12px; border: 2px solid var(--ink-body); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
 .jobs-btn { font-size: 16px; height: var(--ctl-h); display: inline-flex; align-items: center; }

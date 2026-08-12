@@ -1017,3 +1017,27 @@ Three changes that each pick one job for one mark.
   that mattered. It caught the dark-mode mistake above and one worse: both
   `textarea` rules had been filed under the reset, which let `input, textarea`'s
   `padding: 0 8px` beat the `6px 8px` a textarea is supposed to have.
+- **The Generate drawer got its top padding back, and the checker learned why it
+  lost it.** That drawer's body is the one element carrying both `.drawer-body`
+  and `.dark-panel`, and `.dark-panel` set `padding-top: 0`. It had never applied
+  — `.drawer-body`'s padding shorthand was written later and won — so ordering by
+  component woke a dead declaration up and jammed "Sprite Size (px)" against the
+  tab strip. The declarations are gone; the class stays, because its real job is
+  scoping the label and heading rules under it.
+  The checker missed this, and the miss is the interesting part. It only compared
+  two rules when their selectors shared a class or a tag, on the assumption that
+  nothing else could match one element. An element carrying two classes breaks
+  that: `.drawer-body` and `.dark-panel` have nothing in common and sit on the
+  same div. The overlap test now assumes two selectors may collide unless a tag
+  mismatch proves otherwise, which is sound but generous — 7017 candidate pairs
+  where the old test found 56. Deciding between them needs a DOM, so the pairs go
+  to a file and a loaded page answers "does any element match both?". Against a
+  real workspace, four of the 7017 co-matched, and all four were artifacts of the
+  test's own approximations.
+- **Job card shadows are no longer sliced off.** The jobs popup scrolls, and a
+  scroll container clips at its padding edge — `overflow-y: auto` quietly makes
+  `overflow-x` auto too — so at `padding: 0` and exactly one card wide, every
+  card's shadow was cut flush on all four sides. It now carries padding equal to
+  the shadow's own reach (`--e-2` is `0 6px 20px`, so 20 sideways, 14 above, 26
+  below) and translates back by the same amount, so the cards do not move and the
+  only thing that changed is where the clip falls.

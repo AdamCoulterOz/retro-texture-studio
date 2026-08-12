@@ -93,6 +93,36 @@ def spec(sel):
     return best
 
 @lru_cache(maxsize=None)
+def leaves(sel):
+    """The final compound of each selector in the list — what the rule targets."""
+    out = []
+    for part in re.split(r',(?![^(]*\))', sel):
+        part = part.strip()
+        if not part: continue
+        out.append(re.split(r'[\s>+~]+', part)[-1])
+    return tuple(out)
+
+@lru_cache(maxsize=None)
+def may_share_element(a, b):
+    """Could one element match both selectors?
+
+    Deliberately generous. The first version of this asked whether the two
+    selectors shared a class or tag anywhere, which is not the same question and
+    is wrong in the case that matters: an element carrying two classes matches
+    two selectors that have nothing in common. `.drawer-body` and `.dark-panel`
+    share no token and sit on the same div, and moving one past the other took
+    the padding off a drawer. Only a tag mismatch on the final compound is
+    treated as proof of disjointness; everything else is assumed to overlap and
+    gets reported."""
+    for la in leaves(a):
+        for lb in leaves(b):
+            ta = re.match(r'^([a-z][\w-]*)', la)
+            tb = re.match(r'^([a-z][\w-]*)', lb)
+            if ta and tb and ta.group(1) != tb.group(1): continue
+            return True
+    return False
+
+@lru_cache(maxsize=None)
 def tokens(sel):
     return frozenset(re.findall(r'[.#][\w-]+', sel)) | frozenset(re.findall(r'(?:^|[\s>+~,(])([a-z][\w-]*)', ' ' + sel))
 
@@ -160,7 +190,7 @@ def critical(rows):
                 i, j = idxs[a], idxs[b]
                 si, sj = rows[i][1], rows[j][1]
                 if spec(si) != spec(sj): continue
-                if not (tokens(si) & tokens(sj)): continue
+                if not may_share_element(si, sj): continue
                 if (i, j) in seen: continue
                 seen.add((i, j)); pairs.append((i, j))
     return pairs
@@ -183,6 +213,7 @@ def report(a_path, b_path):
     pa, pb = pairset(A), pairset(B)
     flipped = [(x, y) for (x, y) in pa if (y, x) in pb]
 
+    import json, os
     print(f"A: {len(A)} declarations   B: {len(B)} declarations")
     print(f"lost:    {len(lost)}")
     print(f"added:   {len(added)}")
@@ -191,8 +222,19 @@ def report(a_path, b_path):
         print("  LOST  ", d[0] or '()', '|', d[1][:62], '|', d[2], ':', d[3][:44])
     for d in added[:25]:
         print("  ADDED ", d[0] or '()', '|', d[1][:62], '|', d[2], ':', d[3][:44])
-    for x, y in flipped[:15]:
-        print("  FLIP  ", x[1][:44], '/', y[1][:44], '->', x[2])
+    # A flip is a CANDIDATE, not a defect: the overlap test is deliberately generous,
+    # so most pairs are selectors no single element ever carries at once. Deciding that
+    # needs a DOM, which this cannot see — so the pairs go to a file, and the browser
+    # answers "does any element match both?" against a page with real content loaded.
+    if flipped:
+        out = sorted({(x[1], y[1]) for x, y in flipped})
+        path = os.environ.get('CSS_FLIPS_OUT', 'css-flips.json')
+        json.dump(out, open(path, 'w'))
+        print(f"  {len(out)} unique selector pairs written to {path}")
+        print( "  These are candidates. Check them against a loaded page:")
+        print( "    for each pair, is there an element matching BOTH? Only those can differ.")
+        for x, y in out[:8]:
+            print(f"    {x[:46]:46} vs {y[:40]}")
     ok = not lost and not added and not flipped
     print("EQUIVALENT" if ok else "DIFFERS")
     return ok
