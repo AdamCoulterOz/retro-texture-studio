@@ -127,6 +127,69 @@ public class StardewTests
         Assert.Null(StardewSheets.FamilyFor("TileSheets/furniture"));
     }
 
+    // ---- blank cells ----
+
+    /// <summary>Sheets are fixed grids and villagers do not all have the same number of
+    /// expressions, so slots go unused. A cell with nothing visible in it cannot be art, in any
+    /// family.</summary>
+    [Fact]
+    public void Archive_DropsCellsWithNothingVisible()
+    {
+        // Two 64x64 portrait cells: the left has art, the right is fully transparent.
+        var sheet = new RgbaImage(128, 64);
+        PaintNoise(sheet, 0, 0, 64, 64);
+
+        var archive = OpenOneSheet("Content/Portraits/Test.xnb", sheet);
+
+        Assert.Equal("po-test.0000", Assert.Single(archive.Tiles).Id);
+        Assert.Equal(1, archive.BlankCellsSkipped);
+    }
+
+    /// <summary>A cutout is a subject standing on transparency, so one flat opaque colour edge
+    /// to edge has no subject in it — which is what the unused tail of a portrait sheet looks
+    /// like.</summary>
+    [Fact]
+    public void Archive_DropsFlatColourCutouts()
+    {
+        var sheet = new RgbaImage(128, 64);
+        PaintNoise(sheet, 0, 0, 64, 64);
+        Fill(sheet, 64, 0, 64, 64, 255, 255, 255, 255);   // the white filler slot
+
+        var archive = OpenOneSheet("Content/Portraits/Test.xnb", sheet);
+
+        Assert.Equal("po-test.0000", Assert.Single(archive.Tiles).Id);
+    }
+
+    /// <summary>The trap, and the reason the rule above is limited to cutouts. Stardew's terrain
+    /// holds plenty of legitimately flat squares — translucent water, plain grass, solid voids —
+    /// and dropping those would quietly delete real art from the pack.</summary>
+    [Fact]
+    public void Archive_KeepsFlatTerrainTiles()
+    {
+        // Two 16x16 world tiles: one noisy, one a flat translucent cyan — i.e. water.
+        var sheet = new RgbaImage(32, 16);
+        PaintNoise(sheet, 0, 0, 16, 16);
+        Fill(sheet, 16, 0, 16, 16, 160, 248, 233, 116);
+
+        var archive = OpenOneSheet("Content/Maps/townInterior.xnb", sheet);
+
+        Assert.Equal(2, archive.Tiles.Count);
+        Assert.Equal(0, archive.BlankCellsSkipped);
+    }
+
+    /// <summary>Fully transparent still goes, even for terrain: invisible is invisible.</summary>
+    [Fact]
+    public void Archive_DropsTransparentTerrainTiles()
+    {
+        var sheet = new RgbaImage(32, 16);
+        PaintNoise(sheet, 0, 0, 16, 16);
+
+        var archive = OpenOneSheet("Content/Maps/townInterior.xnb", sheet);
+
+        Assert.Single(archive.Tiles);
+        Assert.Equal(1, archive.BlankCellsSkipped);
+    }
+
     // ---- naming and grouping ----
 
     /// <summary>Every frame of a sheet shares one family, which is what makes the item layer
@@ -738,6 +801,65 @@ public class StardewTests
     }
 
     // ---- fixtures ----
+
+    /// <summary>An archive over one synthetic sheet, so blank-cell rules can be stated as
+    /// pictures rather than described. Two files because a single one is refused — the folder
+    /// route is the only importable one.</summary>
+    private static StardewArchive OpenOneSheet(string path, RgbaImage sheet)
+    {
+        var xnb = BuildUncompressedTextureXnb(sheet.Width, sheet.Height, Premultiplied(sheet));
+        return new StardewArchive(
+            [new GameAssetFile(path, xnb), new GameAssetFile("Content/Data/Ignored.xnb", [])],
+            "Content");
+    }
+
+    /// <summary>The reader un-premultiplies, so a fixture has to premultiply going in or its
+    /// colours come back changed.</summary>
+    private static byte[] Premultiplied(RgbaImage image)
+    {
+        var pixels = (byte[])image.Pixels.Clone();
+        for (var i = 0; i < pixels.Length; i += 4)
+        {
+            var alpha = pixels[i + 3];
+            for (var c = 0; c < 3; c++)
+            {
+                pixels[i + c] = (byte)(pixels[i + c] * alpha / 255);
+            }
+        }
+        return pixels;
+    }
+
+    /// <summary>Varying opaque pixels — the simplest thing that is unambiguously art.</summary>
+    private static void PaintNoise(RgbaImage image, int x, int y, int width, int height)
+    {
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                var offset = image.Offset(x + column, y + row);
+                image.Pixels[offset] = (byte)(column * 7 + row * 3);
+                image.Pixels[offset + 1] = (byte)(row * 5);
+                image.Pixels[offset + 2] = (byte)(column * 11);
+                image.Pixels[offset + 3] = 255;
+            }
+        }
+    }
+
+    private static void Fill(
+        RgbaImage image, int x, int y, int width, int height, byte r, byte g, byte b, byte a)
+    {
+        for (var row = 0; row < height; row++)
+        {
+            for (var column = 0; column < width; column++)
+            {
+                var offset = image.Offset(x + column, y + row);
+                image.Pixels[offset] = r;
+                image.Pixels[offset + 1] = g;
+                image.Pixels[offset + 2] = b;
+                image.Pixels[offset + 3] = a;
+            }
+        }
+    }
 
     private static RgbaImage Solid(int width, int height, byte r, byte g, byte b)
     {

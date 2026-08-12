@@ -18,6 +18,24 @@
         "DOTNET_USE_POLLING_FILE_WATCHER": "1",
         "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "1"
       }
+    },
+    {
+      "name": "texture-studio-5612",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": [
+        "watch",
+        "--project",
+        "src/TextureStudio.App",
+        "--non-interactive",
+        "--",
+        "--urls",
+        "http://localhost:5612"
+      ],
+      "port": 5612,
+      "env": {
+        "DOTNET_USE_POLLING_FILE_WATCHER": "1",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "1"
+      }
     }
   ]
 }

@@ -1174,3 +1174,31 @@ Ratio is chosen before tier, because they fail differently — a wrong ratio
 squashes every sprite on the sheet, a small tier only costs detail the slicer can
 rescale. The upshot is that gpt-image-2 is now exact for most real sheets, where
 before every one was rounded to a 1024/2048/3072 square.
+
+## 2026-08-12: Blank Grid Slots Stop Becoming Tiles
+
+The first real Stardew import turned up three portrait tiles that looked broken —
+two flat white, one fully transparent. They decoded correctly: the source cells
+are blank. Sheets are fixed grids and villagers do not all have the same number
+of expressions, so the spares are simply empty, and `IGameArchive.Tiles` had been
+promising "slots that actually hold art" without delivering it.
+
+776 of 15,573 tiles on a full import (5.9%) are blank. Two signals, and the third
+candidate was a trap:
+
+- **Nothing visible at all.** Definitive in any family.
+- **One flat colour, cutouts only.** A cutout is a subject on transparency, so a
+  single opaque colour edge to edge has no subject in it. Most sit in a tail of
+  three unused frames; a few are interior rows a sheet reserves.
+- **Not flat `Full` tiles.** Measuring first paid for itself here: the flat
+  terrain cells are translucent water (26 of one cyan alone), plain grass and
+  solid voids — 145 genuine tiles that a blanket rule would have deleted from the
+  pack, against 133 flat cutouts that are all padding.
+
+Detecting this needs the pixels, so the archive now fully decodes each sheet at
+construction instead of reading only its header. Measured at 2.4s for all 268
+sheets, which is cheap next to the import it precedes.
+
+One consequence to know: an unused slot has no original to stitch from, so a
+packed sheet leaves it transparent rather than reproducing its filler colour.
+Safe because nothing draws those slots, and stated here rather than discovered.

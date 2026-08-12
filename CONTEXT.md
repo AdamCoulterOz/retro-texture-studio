@@ -697,6 +697,16 @@ files for a few minutes after that.
   stale, the fallback is a 1× Content Patcher pack — redraw without the
   resolution gain — which is a `PlanPack` and `InstallGuide` change, not an
   architectural one.
+- **Blank grid slots are dropped on import** (776 of 15,573 on a full 1.6 import).
+  Sheets are fixed grids and villagers do not all have the same number of
+  expressions, so slots go unused — they are not a decode failure, the source
+  really is blank. Two signals only: nothing visible at all (definitive anywhere),
+  or one flat colour **and the tile is a cutout** (a subject on transparency with
+  no subject in it). Flat *terrain* is kept, because Stardew's tilesheets hold
+  real translucent water, plain grass and solid voids — measured at 145 genuine
+  flat terrain tiles against 133 flat cutouts that are all padding. Consequence
+  worth knowing: an unused slot has no original to stitch from, so it packs
+  transparent rather than its filler colour. Safe because nothing draws it.
 - **`TileSheets/furniture` is left out.** Its pieces run from 16×16 to whole
   couches and rugs with the bounds held per item in `Data/Furniture`, so no grid
   cuts it without splitting sprites. Including it would need a non-texture XNB

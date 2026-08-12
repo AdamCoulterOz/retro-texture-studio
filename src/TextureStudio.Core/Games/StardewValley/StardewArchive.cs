@@ -1,5 +1,6 @@
 using TextureStudio.Core.Formats;
 using TextureStudio.Core.Imaging;
+using TextureStudio.Core.Model;
 
 namespace TextureStudio.Core.Games.StardewValley;
 
@@ -38,6 +39,7 @@ public sealed class StardewArchive : IGameArchive
     {
         SourceName = sourceName;
         var skipped = new List<string>();
+        var blankCells = 0;
 
         foreach (var file in files.OrderBy(f => f.Path, StringComparer.Ordinal))
         {
@@ -48,16 +50,17 @@ public sealed class StardewArchive : IGameArchive
                 continue;
             }
 
-            int width, height;
+            RgbaImage sheetImage;
             try
             {
-                (width, height) = XnbFile.ReadTextureSize(file.Bytes, file.Path);
+                sheetImage = XnbFile.ReadTexture(file.Bytes, file.Path).Image;
             }
             catch (InvalidDataException ex)
             {
                 skipped.Add($"{asset}: {ex.Message}");
                 continue;
             }
+            var (width, height) = (sheetImage.Width, sheetImage.Height);
 
             // A zero dimension means "one sprite per file" — a building, or a sheet that only
             // makes sense whole.
@@ -85,6 +88,13 @@ public sealed class StardewArchive : IGameArchive
             var units = TileUnits.For(cellWidth, cellHeight, StardewGame.WorldTilePixels);
             for (var cell = 0; cell < columns * rows; cell++)
             {
+                var x = cell % columns * cellWidth;
+                var y = cell / columns * cellHeight;
+                if (IsBlank(sheetImage, x, y, cellWidth, cellHeight, family.Kind))
+                {
+                    blankCells++;
+                    continue;
+                }
                 _tiles.Add(new GameTile(StardewSheets.TileId(key, cell), family.Kind, units));
             }
         }
@@ -97,7 +107,13 @@ public sealed class StardewArchive : IGameArchive
                 "the macOS app bundle).");
         }
         SkippedAssets = skipped;
+        BlankCellsSkipped = blankCells;
     }
+
+    /// <summary>Grid slots that held no art and so produced no tile. Reported rather than
+    /// silent: a sheet whose villager is missing three walk frames should be explicable, and
+    /// the number is how anyone would notice the rule had gone wrong.</summary>
+    public int BlankCellsSkipped { get; }
 
     /// <summary>Strip any directory prefix above <c>Content/</c> and the extension, leaving the
     /// asset name the game itself uses ("Characters/Abigail").</summary>
@@ -133,6 +149,56 @@ public sealed class StardewArchive : IGameArchive
             pair => new SheetLayout(pair.Value.Asset, pair.Value.Width, pair.Value.Height,
                                     pair.Value.CellWidth, pair.Value.CellHeight, pair.Value.Columns),
             StringComparer.Ordinal);
+
+    /// <summary>Whether a cell holds no art, and so should never have become a tile.
+    ///
+    /// Sheets are fixed grids and villagers do not all have the same number of expressions or
+    /// animations, so slots go unused — 5.9% of a full import. They are not a decoding failure;
+    /// the source really is blank. Two signals, and only two, because the third candidate is a
+    /// trap:
+    ///
+    /// <list type="bullet">
+    /// <item>Nothing visible at all. Definitive in any family — a cell with no opaque pixel
+    /// cannot be art.</item>
+    /// <item>One flat colour, <b>and only for a cutout</b>. A cutout is a subject standing on
+    /// transparency, so a single opaque colour edge to edge has no subject in it.</item>
+    /// </list>
+    ///
+    /// The trap is applying that second rule to <see cref="TileKind.Full"/> tiles. Stardew's
+    /// terrain sheets hold plenty of legitimately flat squares — translucent water, plain grass,
+    /// solid dark voids — and dropping them would quietly delete real art from the pack. Measured
+    /// against a real install: 145 flat terrain tiles that are all genuine, against 133 flat
+    /// cutouts that are all padding.</summary>
+    private static bool IsBlank(RgbaImage sheet, int x, int y, int width, int height, TileKind kind)
+    {
+        var first = sheet.Offset(x, y);
+        var uniform = true;
+        var invisible = true;
+        for (var row = 0; row < height; row++)
+        {
+            var offset = sheet.Offset(x, y + row);
+            for (var column = 0; column < width; column++, offset += 4)
+            {
+                if (sheet.Pixels[offset + 3] != 0)
+                {
+                    invisible = false;
+                }
+                if (uniform && (
+                        sheet.Pixels[offset] != sheet.Pixels[first] ||
+                        sheet.Pixels[offset + 1] != sheet.Pixels[first + 1] ||
+                        sheet.Pixels[offset + 2] != sheet.Pixels[first + 2] ||
+                        sheet.Pixels[offset + 3] != sheet.Pixels[first + 3]))
+                {
+                    uniform = false;
+                }
+                if (!invisible && !uniform)
+                {
+                    return false; // has content and varies: art, decided early
+                }
+            }
+        }
+        return invisible || (uniform && kind == TileKind.Cutout);
+    }
 
     private (Sheet Sheet, int Cell) Locate(string tileId)
     {

@@ -150,6 +150,14 @@ sheet is ghosts the model still has to paint. A non-square canvas would give ide
 resolution on 9.6M pixels instead of 15.2M; the manifest already carries width and height
 separately, so `side` becoming `sideX`/`sideY` is the change.
 
+**Blank slots never become tiles.** `IGameArchive.Tiles` promises slots that actually hold art,
+and a fixed grid always has spares — the tail of a portrait sheet, rows a villager's animation
+set does not use. `StardewArchive` drops a cell that has nothing visible in it (definitive in any
+family) or that is one flat colour *and* is a cutout, since a subject-on-transparency with no
+subject is padding. It deliberately does **not** apply that second rule to `Full` tiles: flat
+terrain is real art, and dropping it would quietly delete water and grass from the pack. The
+count is reported as `BlankCellsSkipped` rather than left silent.
+
 **The cell is a property of the sheet.** There is no cell size worth sharing
 across a game: the greatest common divisor of Stardew's sheets is 1×1, and even
 16×16 halves every villager frame, quarters every portrait and cuts every big
