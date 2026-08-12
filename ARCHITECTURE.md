@@ -150,6 +150,20 @@ sheet is ghosts the model still has to paint. A non-square canvas would give ide
 resolution on 9.6M pixels instead of 15.2M; the manifest already carries width and height
 separately, so `side` becoming `sideX`/`sideY` is the change.
 
+**The item layer arrives sorted.** `IGameMetadata.Hints` returns a `TileHints` per tile — the
+family it groups into, the category it is filed under, and the frame set it belongs to — and
+`ItemLayerBuilder` builds category → item → frame set from that. The user's own `TileMeta` wins
+wherever it says anything; hints only fill blanks. A game that overrides nothing gets the flat
+uncategorised layer this produced before hints existed.
+
+Stardew reads all three off the tile id. A villager's family is the *person*, not the sheet, so
+`ch-abigail`, `ch-abigail-beach` and `po-abigail` are one Abigail: the first slug segment names
+the subject and whatever follows names the variant, which becomes a frame set fed by the walk
+sheet and the portrait set alike. On a real import that turns 4,583 tiles into 102 items across
+Buildings and Characters, with sets like beach, winter, jojamart and hospital falling out of the
+file names — where before it was 259 items in one uncategorised list that the panel tried to
+render at once.
+
 **Blank slots never become tiles.** `IGameArchive.Tiles` promises slots that actually hold art,
 and a fixed grid always has spares — the tail of a portrait sheet, rows a villager's animation
 set does not use. `StardewArchive` drops a cell that has nothing visible in it (definitive in any

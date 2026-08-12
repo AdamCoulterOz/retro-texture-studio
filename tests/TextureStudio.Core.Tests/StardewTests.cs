@@ -192,45 +192,108 @@ public class StardewTests
 
     // ---- naming and grouping ----
 
-    /// <summary>Every frame of a sheet shares one family, which is what makes the item layer
-    /// collect them into a single item instead of 56 one-frame ones.</summary>
+    /// <summary>A villager is one subject however many sheets they are spread over: walk frames,
+    /// portraits and every seasonal variant share a family and a name, so the item layer
+    /// collects them into one item instead of six.</summary>
     [Fact]
-    public void Metadata_GivesEveryFrameOfASheetTheSameFamilyAndName()
+    public void Metadata_TreatsEveryOneOfAVillagersSheetsAsTheSameSubject()
     {
         var metadata = new StardewMetadata();
         var edition = StardewGame.Standard;
+        string[] sheets = ["ch-abigail", "ch-abigail-beach", "ch-abigail-winter",
+                           "po-abigail", "po-abigail-beach", "po-abigail-winter"];
 
-        var families = Enumerable.Range(0, 56)
-            .Select(cell => metadata.ActorFamily(edition, StardewSheets.TileId("ch-abigail", cell)))
+        var families = sheets
+            .Select(sheet => metadata.ActorFamily(edition, StardewSheets.TileId(sheet, 0)))
             .Distinct()
             .ToList();
-        Assert.Equal("ch-abigail", Assert.Single(families));
+        Assert.Equal("npc-abigail", Assert.Single(families));
 
-        var names = Enumerable.Range(0, 56)
-            .Select(cell => metadata.Lookup(edition, StardewSheets.TileId("ch-abigail", cell))!.EngineName)
+        var names = sheets
+            .Select(sheet => metadata.Lookup(edition, StardewSheets.TileId(sheet, 0))!.EngineName)
             .Distinct()
             .ToList();
         Assert.Equal("Abigail", Assert.Single(names));
     }
 
-    /// <summary>The item layer is the thing that actually has to collapse, so assert on it
-    /// rather than only on the family key it reads.</summary>
+    /// <summary>An import that lands as one flat uncategorised list is one nobody can find
+    /// anything in — and rendering all of it at once is what wedged the panel.</summary>
+    [Theory]
+    [InlineData("bl-barn.0000", "Buildings")]
+    [InlineData("ch-abigail.0007", "Characters")]
+    [InlineData("po-abigail.0003", "Characters")]
+    [InlineData("ts-maps-spring-outdoorstilesheet.0142", "World")]
+    public void Metadata_FilesEveryTileOnImport(string tileId, string category)
+    {
+        Assert.Equal(category, new StardewMetadata().Hints(StardewGame.Standard, tileId).Category);
+    }
+
+    /// <summary>The variant, not the sheet: a villager's beach frames belong to a "beach" set on
+    /// that villager, and the walk sheet and portrait set feed the same one.</summary>
+    [Theory]
+    [InlineData("ch-abigail.0007", null)]
+    [InlineData("po-abigail.0003", null)]
+    [InlineData("ch-abigail-beach.0019", "beach")]
+    [InlineData("po-abigail-beach.0003", "beach")]
+    [InlineData("ch-abigail-winter.0054", "winter")]
+    public void Metadata_NamesTheSetFromTheVariant(string tileId, string? set)
+    {
+        Assert.Equal(set, new StardewMetadata().Hints(StardewGame.Standard, tileId).SetName);
+    }
+
+    /// <summary>The whole hierarchy in one assertion: category, then item, then frame set. Six
+    /// sheets and 190 frames arrive as one Abigail in Characters, with beach and winter as sets
+    /// and her base sprites and portraits sharing the spare row.</summary>
     [Fact]
-    public void ItemLayer_CollapsesASheetIntoOneItem()
+    public void ItemLayer_CollapsesAVillagersSheetsIntoOneCategorisedItem()
     {
         var metadata = new StardewMetadata();
-        var keys = Enumerable.Range(0, 56).Select(c => StardewSheets.TileId("ch-abigail", c))
-            .Concat(Enumerable.Range(0, 10).Select(c => StardewSheets.TileId("po-abigail", c)))
+        string[] sheets = ["ch-abigail", "ch-abigail-beach", "ch-abigail-winter",
+                           "po-abigail", "po-abigail-beach", "po-abigail-winter"];
+        var keys = sheets
+            .SelectMany(sheet => Enumerable.Range(0, 10).Select(c => StardewSheets.TileId(sheet, c)))
             .ToList();
 
         var items = ItemLayerBuilder.Build(
             keys, new Dictionary<string, TileMeta>(),
-            key => metadata.ActorFamily(StardewGame.Standard, key));
+            key => metadata.Hints(StardewGame.Standard, key));
 
-        Assert.Equal(2, items.Count);   // the walk sheet and the portrait set, not 66 items
-        Assert.Equal(56, items[0].TileKeys.Count);
-        Assert.Equal(10, items[1].TileKeys.Count);
-        Assert.All(items, item => Assert.True(item.IsAnimation));
+        var abigail = Assert.Single(items);
+        Assert.Equal("Characters", abigail.Category);
+        Assert.Equal(60, abigail.TileKeys.Count);
+        Assert.True(abigail.IsAnimation);
+
+        Assert.Equal(["beach", "winter"], abigail.FrameSets.Select(set => set.Name));
+        Assert.All(abigail.FrameSets, set => Assert.Equal(FrameSetKind.Variant, set.Kind));
+
+        // Each set draws from BOTH the walk sheet and the portrait set — the merge the owner
+        // asked for, at the frame-set layer rather than only at the item.
+        var beach = abigail.FrameSets.Single(set => set.Name == "beach");
+        Assert.Equal(20, beach.TileKeys.Count);
+        Assert.Contains(beach.TileKeys, key => key.StartsWith("ch-"));
+        Assert.Contains(beach.TileKeys, key => key.StartsWith("po-"));
+
+        // The base sheets carry no variant, so they stay in the item's spare row.
+        var inSets = abigail.FrameSets.SelectMany(set => set.TileKeys).ToHashSet();
+        Assert.Equal(20, abigail.TileKeys.Count(key => !inSets.Contains(key)));
+    }
+
+    /// <summary>Buildings are one subject per sheet and get no sets — the villager rule must not
+    /// leak into them and turn "Big Shed" into a "shed" set on "Big".</summary>
+    [Fact]
+    public void ItemLayer_LeavesBuildingsAsOneItemEach()
+    {
+        var metadata = new StardewMetadata();
+        var items = ItemLayerBuilder.Build(
+            ["bl-barn.0000", "bl-big-shed.0000", "bl-big-coop.0000"],
+            new Dictionary<string, TileMeta>(),
+            key => metadata.Hints(StardewGame.Standard, key));
+
+        Assert.Equal(3, items.Count);
+        Assert.All(items, item => Assert.Equal("Buildings", item.Category));
+        Assert.All(items, item => Assert.Empty(item.FrameSets));
+        Assert.Contains(items, item =>
+            metadata.Lookup(StardewGame.Standard, item.TileKeys[0])!.EngineName == "Big Shed");
     }
 
     [Fact]

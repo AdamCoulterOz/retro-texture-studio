@@ -697,6 +697,15 @@ files for a few minutes after that.
   stale, the fallback is a 1× Content Patcher pack — redraw without the
   resolution gain — which is a `PlanPack` and `InstallGuide` change, not an
   architectural one.
+- **Imports arrive filed, not as one list.** `IGameMetadata.Hints` gives each tile
+  a family, a category and a frame set; `ItemLayerBuilder` builds category → item →
+  set from that, and the user's own `TileMeta` overrides any of it. Stardew files
+  `bl-` under Buildings, `ch-`/`po-` under Characters and `ts-` under World.
+- **A villager is one item, however many sheets they span.** The first slug
+  segment is the subject and the rest is the variant, so `ch-abigail`,
+  `ch-abigail-beach` and `po-abigail` merge into one "Abigail" whose beach set
+  holds both walk frames and portraits. 4,583 tiles become 102 items; before
+  hints it was 259 uncategorised ones and the panel rendered all of them at once.
 - **Blank grid slots are dropped on import** (776 of 15,573 on a full 1.6 import).
   Sheets are fixed grids and villagers do not all have the same number of
   expressions, so slots go unused — they are not a decode failure, the source

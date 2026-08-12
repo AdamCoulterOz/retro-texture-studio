@@ -20,9 +20,69 @@ public sealed class StardewMetadata : IGameMetadata
 
     public void Load(byte[] json) => IsLoaded = true;
 
-    /// <summary>Every tile of a sheet shares one family, so a sheet becomes one item.</summary>
-    public string? ActorFamily(GameEdition edition, string tileId) =>
-        StardewSheets.FamilyOfTile(tileId) is null ? null : StardewSheets.SheetKeyOf(tileId);
+    /// <summary>The subject a tile belongs to.
+    ///
+    /// For a villager that is the person, not the sheet: <c>ch-abigail</c>,
+    /// <c>ch-abigail-beach</c> and <c>po-abigail</c> are all Abigail, so her walk frames, her
+    /// beach outfit and her portraits arrive as one item rather than six. Everything else groups
+    /// by its sheet, which is already one subject.</summary>
+    public string? ActorFamily(GameEdition edition, string tileId)
+    {
+        var family = StardewSheets.FamilyOfTile(tileId);
+        if (family is null)
+        {
+            return null;
+        }
+        var (subject, _) = SplitSubject(tileId, family);
+        // Prefixed so a villager cannot collide with a building of the same name, and so the
+        // key still says what kind of thing it is.
+        return IsCharacter(family) ? $"npc-{subject}" : StardewSheets.SheetKeyOf(tileId);
+    }
+
+    public Model.TileHints Hints(GameEdition edition, string tileId)
+    {
+        var family = StardewSheets.FamilyOfTile(tileId);
+        if (family is null)
+        {
+            return Model.TileHints.None;
+        }
+        var (_, set) = SplitSubject(tileId, family);
+        return new Model.TileHints(
+            ActorFamily(edition, tileId), CategoryFor(family), IsCharacter(family) ? set : null);
+    }
+
+    /// <summary>Where a tile is filed on import, so a few hundred items arrive sorted instead of
+    /// as one list nobody can find anything in.</summary>
+    private static string CategoryFor(StardewSheets.Family family) => family.Prefix switch
+    {
+        "bl" => "Buildings",
+        "ch" or "po" => "Characters",
+        _ => "World",
+    };
+
+    /// <summary>Portraits and walk sheets are the same person, so they share a category and an
+    /// item.</summary>
+    private static bool IsCharacter(StardewSheets.Family family) =>
+        family.Prefix is "ch" or "po";
+
+    /// <summary>Split a tile's sheet slug into the subject and the variant.
+    ///
+    /// The slug is everything after the family prefix: <c>abigail</c>, <c>abigail-beach</c>,
+    /// <c>maps-spring-outdoorstilesheet</c>. The first segment names the subject and whatever
+    /// follows names the variant — so Abigail's beach sheet becomes a "beach" set on Abigail
+    /// rather than a separate item called "Abigail Beach".</summary>
+    private static (string Subject, string? Set) SplitSubject(
+        string tileId, StardewSheets.Family family)
+    {
+        var slug = SlugOf(StardewSheets.SheetKeyOf(tileId), family);
+        var dash = slug.IndexOf('-');
+        return dash < 0 ? (slug, null) : (slug[..dash], slug[(dash + 1)..]);
+    }
+
+    private static string SlugOf(string sheetKey, StardewSheets.Family family) =>
+        sheetKey.StartsWith(family.Prefix + "-", StringComparison.Ordinal)
+            ? sheetKey[(family.Prefix.Length + 1)..]
+            : sheetKey;
 
     public CanonicalTile? Lookup(GameEdition edition, string tileId)
     {
@@ -47,9 +107,16 @@ public sealed class StardewMetadata : IGameMetadata
     /// typed.</summary>
     private static string DisplayName(string sheetKey, StardewSheets.Family family)
     {
-        var slug = sheetKey.StartsWith(family.Prefix + "-", StringComparison.Ordinal)
-            ? sheetKey[(family.Prefix.Length + 1)..]
-            : sheetKey;
+        var slug = SlugOf(sheetKey, family);
+
+        // A villager's item is the person, so the name is the subject alone — Abigail's beach
+        // sheet reads "Abigail" and files its frames under a "beach" set, rather than becoming a
+        // second item called "Abigail Beach".
+        if (IsCharacter(family))
+        {
+            var subjectDash = slug.IndexOf('-');
+            return Humanize(subjectDash < 0 ? slug : slug[..subjectDash]);
+        }
 
         // Tilesheet keys keep their directory ("maps-spring-outdoorstilesheet") because that
         // family sweeps no single one. The directory is noise in a name, so the FIRST segment
@@ -60,7 +127,11 @@ public sealed class StardewMetadata : IGameMetadata
         {
             slug = slug[(firstDash + 1)..];
         }
+        return Humanize(slug);
+    }
 
+    private static string Humanize(string slug)
+    {
         var words = slug.Split('-', StringSplitOptions.RemoveEmptyEntries)
             .Select(word => char.ToUpperInvariant(word[0]) + word[1..]);
         return string.Join(' ', words);

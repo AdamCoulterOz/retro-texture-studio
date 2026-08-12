@@ -1202,3 +1202,31 @@ sheets, which is cheap next to the import it precedes.
 One consequence to know: an unused slot has no original to stitch from, so a
 packed sheet leaves it transparent rather than reproducing its filler colour.
 Safe because nothing draws those slots, and stated here rather than discovered.
+
+## 2026-08-12: The Item Layer Arrives Filed
+
+The first real import produced 259 items, 258 of them Uncategorized — one flat
+list with no way to narrow it, which the Items panel then tried to render all of
+at once. The grouping was working; the filing did not exist.
+
+- **`IGameMetadata.Hints` replaced `ActorFamily` as what the item layer reads.**
+  A `TileHints` carries the family, the category and the frame set. All three are
+  hints — the user's own `TileMeta` wins wherever it says anything — and a game
+  that overrides nothing gets exactly the flat layer as before, which is what
+  keeps Blake Stone unchanged.
+- **`ItemLayerBuilder` gained the set layer.** Category → item → frame set, with
+  hinted sets created as `Variant`: a season or a location is alternative art for
+  one subject, not steps through a motion.
+- **A villager is one item across every sheet they appear on.** The first slug
+  segment names the subject and the rest names the variant, so `ch-abigail`,
+  `ch-abigail-beach` and `po-abigail` merge into one Abigail — and her "beach"
+  set is fed by the walk sheet and the portrait set alike, which is the merge at
+  the set layer rather than only at the item.
+
+Measured on a real characters+portraits+buildings import: 4,583 tiles to **102
+items** across Buildings (35) and Characters (67), with 62 sets — beach, winter,
+jojamart, hospital — falling straight out of the file names. Buildings stay one
+item each and get no sets, so "Big Shed" does not become a "shed" set on "Big".
+
+Note for existing workspaces: the layer is only built when a project has no items,
+so a workspace imported before this keeps its old flat one until it is re-imported.

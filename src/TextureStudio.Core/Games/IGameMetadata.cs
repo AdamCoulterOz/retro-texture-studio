@@ -26,6 +26,14 @@ public interface IGameMetadata
     /// <summary>Grouping key that collects one actor's frames into a single item during the
     /// item-layer build; null means the tile stands alone.</summary>
     string? ActorFamily(GameEdition edition, string tileId);
+
+    /// <summary>What the game suggests for a tile before anyone curates it — its item family,
+    /// where that item is filed, and which set the frame belongs to.
+    ///
+    /// Defaults to the family alone, which is what every provider did before categories and
+    /// sets were hinted, so a game that overrides nothing behaves exactly as it used to.</summary>
+    Model.TileHints Hints(GameEdition edition, string tileId) =>
+        new(ActorFamily(edition, tileId));
 }
 
 /// <summary>Engine-derived facts about a single tile — all optional except the constant.</summary>

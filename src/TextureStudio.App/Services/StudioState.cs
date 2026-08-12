@@ -1582,7 +1582,7 @@ public sealed class StudioState(
         {
             await EnsureMetadataAsync();
             var allKeys = TileKeys.ToList();
-            Project.Items = ItemLayerBuilder.Build(allKeys, Project.Meta, ActorFamilyFor);
+            Project.Items = ItemLayerBuilder.Build(allKeys, Project.Meta, HintsFor);
             SetStatus($"Item layer built: {Project.Items.Count} items from {allKeys.Count} tiles.");
         }
         ReconcileDuplicateItems();
@@ -1646,6 +1646,11 @@ public sealed class StudioState(
     /// null means the tile stands alone.</summary>
     private string? ActorFamilyFor(string key) =>
         Archive is null ? null : Game.Metadata?.ActorFamily(Edition, key);
+
+    /// <summary>Everything the game suggests for a tile — its item family, category and set.
+    /// Nothing at all before an archive is open, since ids mean nothing without one.</summary>
+    private TileHints HintsFor(string key) =>
+        Archive is null ? TileHints.None : Game.Metadata?.Hints(Edition, key) ?? TileHints.None;
 
     /// <summary>Grey placeholder for an empty item name: the engine's own name for the first
     /// frame (statinfo name, in-game label, or humanized constant family).</summary>

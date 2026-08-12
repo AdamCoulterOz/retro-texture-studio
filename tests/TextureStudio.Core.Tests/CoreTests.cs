@@ -332,7 +332,7 @@ public class CoreTests
             // 3 and 4 unnamed but same engine family; 5 unnamed standalone
         };
         var items = ItemLayerBuilder.Build(keys, meta,
-            k => k is "sprite:3" or "sprite:4" ? "OOZE" : null);
+            k => new TileHints(k is "sprite:3" or "sprite:4" ? "OOZE" : null));
 
         Assert.Equal(3, items.Count);
         var guard = items.Single(i => i.Name == "Guard");
