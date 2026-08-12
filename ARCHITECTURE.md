@@ -109,9 +109,19 @@ model to leave every one where it is — a small tile backfilling an earlier gap
 the sheet against its own instructions. Where every tile is 1×1 the packer reproduces the plain
 square grid exactly, which a test pins so Blake Stone's layout cannot move.
 
-One practical limit falls out of this: a cell's pixel size is `units × UnitPixels × factor`, so
-Stardew's largest building (`Buildings/houses`, 17×27 units) is 2176×3456 at 8×. Big subjects
-want a smaller factor, and the setting is per project.
+The limit that falls out of this is on the **canvas**, not the cell. A large cell is just a
+hi-res subject, which is the point; what has to fit a model's output is the sheet. At 8× every
+group measured stays inside 4K — Stardew's largest building alone (`Buildings/houses`, 17×27
+units) composes a 3904² sheet. 16× is where sheets go over, and it does so for an ordinary
+25-tile Blake Stone group (5216²) before it does for a barn, so the ceiling is a function of the
+factor and the tile count rather than of big subjects.
+
+What large subjects do cost is **waste**, because the canvas is square: `houses` needs 17×27
+units but gets a 27×27 grid, so 37% of the sheet is ghosts the model still has to paint. A
+non-square canvas would give identical tile resolution on 9.6M pixels instead of 15.2M. The
+manifest already carries width and height separately; `side` becoming `sideX`/`sideY` is the
+change, and `OpenAiImageClient.SizeFor` picking only square sizes is the thing it would have to
+stop doing.
 
 **The cell is a property of the sheet.** There is no cell size worth sharing
 across a game: the greatest common divisor of Stardew's sheets is 1×1, and even

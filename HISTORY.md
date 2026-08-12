@@ -1114,6 +1114,11 @@ built for one square size. This is the other half of that change.
   to the *target's* rather than to square — treating a 1×2 tile's tall crop as
   skew would have matted away half of every villager.
 
-One limit worth knowing: a cell is `units × UnitPixels × factor` pixels, so
-Stardew's `Buildings/houses` at 17×27 units is 2176×3456 at 8×. Large subjects
-want a smaller factor.
+One limit worth knowing, and it is not the one it first looked like. A large
+cell is fine — it is a hi-res subject. What has to fit the model is the sheet,
+and at 8× every group measured stays inside 4K, Stardew's biggest building
+included (3904²). Sheets go over at 16×, and they do it for an ordinary 25-tile
+Blake Stone group (5216²) before a barn, so the ceiling follows the factor and
+the tile count rather than subject size. The cost large subjects *do* carry is
+the square canvas: `houses` needs 17×27 units and gets 27×27, so 37% of the
+sheet is empty and the model paints it anyway.
