@@ -930,6 +930,47 @@ public sealed class StudioState(
             Game.KnownAssetVersions.FirstOrDefault(v => v.Sha1 == sha1), sha1);
     }
 
+    /// <summary>Whether an import group is currently included. Empty means all of them, so an
+    /// untouched project — and every project made before the picker existed — reads as
+    /// everything ticked.</summary>
+    public bool ImportsGroup(string id) =>
+        Project.ImportGroups.Count == 0 || Project.ImportGroups.Contains(id);
+
+    /// <summary>How many groups are included right now, so the UI can refuse to untick the
+    /// last one.</summary>
+    public int SelectedImportGroupCount =>
+        Project.ImportGroups.Count == 0 ? Game.ImportGroups.Count : Project.ImportGroups.Count;
+
+    /// <summary>Include or exclude one import group.
+    ///
+    /// "Empty means all" keeps the default free, but it also means an empty list cannot be used
+    /// to say "none" — the two would be the same stored value. So unticking the last group is
+    /// refused here as well as disabled in the UI, and a full selection is stored back as empty
+    /// so "everything" has exactly one representation.</summary>
+    public void SetImportGroup(string id, bool include)
+    {
+        var all = Game.ImportGroups.Select(group => group.Id).ToList();
+        var selected = Project.ImportGroups.Count == 0 ? [.. all] : Project.ImportGroups.ToList();
+        if (include)
+        {
+            if (!selected.Contains(id))
+            {
+                selected.Add(id);
+            }
+        }
+        else
+        {
+            if (selected.Count <= 1)
+            {
+                return; // importing nothing is not a state worth being able to reach
+            }
+            selected.Remove(id);
+        }
+        // Keep the game's own order rather than click order, so the stored list reads sensibly.
+        Project.ImportGroups = selected.Count == all.Count ? [] : [.. all.Where(selected.Contains)];
+        Notify();
+    }
+
     /// <summary>Read every file the game wants out of a located copy.
     ///
     /// The game names the files and the app fetches them, because only the app can read a
@@ -938,7 +979,7 @@ public sealed class StudioState(
     private async Task<IReadOnlyList<GameAssetFile>> ReadAssetFilesAsync(GameSource source)
     {
         var listing = await ListContentFilesAsync(source.DirectoryPath);
-        var wanted = Game.AssetPathsFor(source.Edition, listing);
+        var wanted = Game.AssetPathsFor(source.Edition, listing, Project.ImportGroups);
         var files = new List<GameAssetFile>(wanted.Count);
         var read = 0;
         foreach (var relative in wanted)
@@ -1270,6 +1311,14 @@ public sealed class StudioState(
         // workspace switches; only a switch to a different game needs a fetch.
         if (Game.Metadata is not { IsLoaded: false } metadata)
         {
+            return;
+        }
+        if (metadata.AssetPath.Length == 0)
+        {
+            // A provider that computes its answers from tile ids has no table to fetch. Load it
+            // with nothing so it flips to loaded, rather than fetching "" and reporting a
+            // failure for reference data that is working fine.
+            metadata.Load([]);
             return;
         }
         try

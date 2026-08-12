@@ -89,14 +89,17 @@ public sealed class StardewGame : IGame
     /// <summary>Every sliceable XNB in the granted copy. The listing is the whole point: the
     /// catalogue decides membership by asset path, and only the caller can enumerate a
     /// folder.</summary>
-    public IReadOnlyList<string> AssetPathsFor(GameEdition edition, IReadOnlyList<string> listing)
+    public IReadOnlyList<ImportGroup> ImportGroups => StardewSheets.ImportGroups;
+
+    public IReadOnlyList<string> AssetPathsFor(
+        GameEdition edition, IReadOnlyList<string> listing, IReadOnlyCollection<string> groups)
     {
         var contentFiles = listing
             .Select(path => path.Replace('\\', '/'))
             .Where(path => path.Contains("Content/", StringComparison.OrdinalIgnoreCase))
             .ToList();
         var wanted = StardewSheets.AssetsIn(
-            [.. contentFiles.Select(StripToContentRelative)]);
+            [.. contentFiles.Select(StripToContentRelative)], groups);
         var byAsset = wanted.ToHashSet(StringComparer.Ordinal);
         return [.. contentFiles.Where(path => byAsset.Contains(StripToContentRelative(path)[..^4]))];
     }
@@ -199,10 +202,10 @@ public sealed class StardewGame : IGame
         "copy the pack's 'assets' folder into the HD Sprites mod folder, replacing its own",
         "https://www.nexusmods.com/stardewvalley/mods/49679");
 
-    /// <summary>No engine reference table yet: Stardew's in-game names live in Content/Strings
-    /// and its sprite constants in the game's own source, neither of which this plugin
-    /// reads.</summary>
-    public IGameMetadata? Metadata => null;
+    /// <summary>Computed from tile ids rather than shipped as a table — see
+    /// <see cref="StardewMetadata"/>. It is what collects a sheet's frames into one named
+    /// item.</summary>
+    public IGameMetadata? Metadata { get; } = new StardewMetadata();
 
     public IGameLocator? Locator { get; } = new StardewLocator();
 }

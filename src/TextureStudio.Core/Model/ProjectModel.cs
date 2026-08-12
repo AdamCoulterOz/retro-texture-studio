@@ -293,6 +293,10 @@ public sealed class Project
     /// generation sheets as light art (the model then redraws them light, and the dark
     /// transform re-darkens the result for display/pack).</summary>
     public DarkParams LightenParams { get; set; } = new(1.55, 0.85, 1.00);
+    /// <summary>Which of the game's <see cref="Games.ImportGroup"/>s to import. Empty means all
+    /// of them, so a workspace made before the picker existed — or for a game that offers no
+    /// choice — behaves exactly as it did.</summary>
+    public List<string> ImportGroups { get; set; } = [];
     /// <summary>Sheet grids recorded at import, keyed by sheet id — how a sheet-stitching game
     /// rebuilds a full texture out of individual tiles at pack time.
     ///

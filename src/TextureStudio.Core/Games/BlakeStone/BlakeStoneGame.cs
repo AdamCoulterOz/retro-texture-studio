@@ -130,10 +130,15 @@ public sealed class BlakeStoneGame : IGame
             "Planet Strike v1.0", "ps", "v1.0"),
     ];
 
-    /// <summary>One VSWAP is the whole game as far as art goes, so the listing is not consulted
-    /// — the locator already decided which file this copy's is.</summary>
-    public IReadOnlyList<string> AssetPathsFor(GameEdition edition, IReadOnlyList<string> listing) =>
+    /// <summary>One VSWAP is the whole game as far as art goes, so neither the listing nor the
+    /// import groups are consulted — the locator already decided which file this copy's is, and
+    /// ~1,000 tiles arrive in one piece.</summary>
+    public IReadOnlyList<string> AssetPathsFor(
+        GameEdition edition, IReadOnlyList<string> listing, IReadOnlyCollection<string> groups) =>
         [edition.ImportFile];
+
+    /// <summary>Nothing to choose between.</summary>
+    public IReadOnlyList<ImportGroup> ImportGroups { get; } = [];
 
     public IGameArchive OpenArchive(IReadOnlyList<GameAssetFile> files)
     {

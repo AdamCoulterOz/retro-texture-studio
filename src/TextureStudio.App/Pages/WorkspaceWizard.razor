@@ -241,6 +241,44 @@
                 Last step. Supply your own legally owned copy of @State.ImportHint. It is
                 copied into the workspace and decoded into <code>originals/</code>.
             </p>
+            @* What to import, for a game that has enough art for the answer to matter. It sits
+               above the copy-picker because it changes what picking a copy will do, and it is
+               absent entirely for a game whose art arrives in one piece — the studio does not
+               show a control that has one possible answer. Once an archive is loaded the choice
+               is spent, so it disappears rather than sitting there inert. *@
+            @if (State.Game.ImportGroups is { Count: > 0 } importGroups && State.Archive is null)
+            {
+                <div class="settings-card">
+                    <span><strong class="ref-heading">What to import</strong></span>
+                    <span class="hint">
+                        Everything is decoded and mirrored into the workspace, so leaving out
+                        what you will not redraw is the difference between a quick import and a
+                        long one. You can start a second workspace for the rest.
+                    </span>
+                    @foreach (var choice in importGroups)
+                    {
+                        var group = choice;
+                        <label class="setting-row">
+                            <span class="row-text">
+                                <span class="row-label">@group.Label</span>
+                                <span class="hint">@group.Description</span>
+                            </span>
+                            <span class="row-controls">
+                                @* The last one standing is disabled rather than left to be
+                                   unticked into an import of nothing. *@
+                                <input type="checkbox"
+                                       checked="@State.ImportsGroup(group.Id)"
+                                       disabled="@(State.ImportsGroup(group.Id) && State.SelectedImportGroupCount == 1)"
+                                       title="@(State.ImportsGroup(group.Id) && State.SelectedImportGroupCount == 1
+                                                ? "at least one kind has to be imported"
+                                                : $"import {group.Label.ToLowerInvariant()}")"
+                                       @onchange="e => State.SetImportGroup(group.Id, (bool)e.Value!)" />
+                            </span>
+                        </label>
+                    }
+                </div>
+            }
+
             @* Four states, one at a time, rather than a card of settings rows with the results
                hanging off the bottom. The step has one question — which copy? — so whatever
                answers it is the whole of the page, and the ways to change the question sit

@@ -53,7 +53,18 @@ public interface IGame
     /// is what keeps Core off the File System Access API.</summary>
     /// <param name="listing">Every file under the copy's directory, root-relative and
     /// forward-slashed, so a game can filter a content tree it does not have memorised.</param>
-    IReadOnlyList<string> AssetPathsFor(GameEdition edition, IReadOnlyList<string> listing);
+    /// <param name="groups">Ids from <see cref="ImportGroups"/> the user kept. Empty means
+    /// "everything", which is also what a game with no groups always gets.</param>
+    IReadOnlyList<string> AssetPathsFor(
+        GameEdition edition, IReadOnlyList<string> listing, IReadOnlyCollection<string> groups);
+
+    /// <summary>Kinds of art the user can include or leave out at import.
+    ///
+    /// Empty for a game whose art is small enough to take whole — Blake Stone's ~1,000 tiles
+    /// arrive in one piece and there is nothing to choose between. A game with tens of thousands
+    /// offers them, because importing everything decodes and mirrors every tile whether the user
+    /// wanted terrain or not.</summary>
+    IReadOnlyList<ImportGroup> ImportGroups { get; }
 
     /// <summary>Open the game's asset container. Throws <see cref="InvalidDataException"/> when
     /// the files are not this game's format — which includes being handed one file by the manual

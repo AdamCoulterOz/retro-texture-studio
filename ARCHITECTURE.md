@@ -46,7 +46,8 @@ the tiles are decoded is game-agnostic. One workspace targets one game
 
 | Concern | Interface member | Blake Stone | Stardew Valley |
 | --- | --- | --- | --- |
-| Which files to read | `AssetPathsFor(edition, listing)` | `VSWAP.<ext>` | every catalogued `Content/**.xnb` |
+| Which files to read | `AssetPathsFor(edition, listing, groups)` | `VSWAP.<ext>` | every catalogued `Content/**.xnb` in the chosen groups |
+| What the user may skip | `ImportGroups` | none — ~1,000 tiles arrive whole | characters / portraits / buildings / tilesheets |
 | Asset container | `OpenArchive(files)` → `IGameArchive` | `VswapArchive` over `VswapFile` + `TileDecoders` + `BlakeStonePalette` | `StardewArchive` over `XnbFile` + `LzxDecoder` |
 | Tile identity | `IGameArchive.Tiles` (`GameTile`), `KindOf` | `w22` walls (Full), `s53` sprites (Cutout) | `ch-abigail.0007` frames (Cutout), `ts-…` terrain (Full) |
 | Workspace file names | `WorkspaceFileName` | `w12` → `wall_00012.png` | `ch-abigail.0007.png` |
@@ -56,7 +57,7 @@ the tiles are decoded is game-agnostic. One workspace targets one game
 | Sheet grids | `IGameArchive.SheetLayouts` → `Project.SheetLayouts` | none | one per sliced XNB |
 | Pack contents | `PlanPack(project, edition, redrawKeys)` → `PackPlan` | `aog/wall_00000012.png`, darks synthesized | `assets/Characters/Abigail.png`, stitched at 2× |
 | Install steps | `InstallGuide` | links to BStone + its addon and external-texture docs | links to HD Sprites |
-| Engine reference data | `Metadata` → `IGameMetadata` | `canonical-sprites.json`, `SPR_*` constant parsing | none |
+| Engine reference data | `Metadata` → `IGameMetadata` | `canonical-sprites.json`, `SPR_*` constant parsing | computed from ids; sheet key is the item family |
 | Finding installed copies | `Locator` → `IGameLocator` | bounded walk for `AUDIOHED.*` markers, `VSWAP.*` art | bounded walk for a `Content/` holding Characters+Portraits+Maps |
 
 ### One texture per file, or sheets
@@ -78,6 +79,24 @@ sees ordinary small tiles and never learns a sheet was involved.
 Slicing and stitching must be exact inverses. A test stitches a real sliced
 sheet straight back and requires the source bytes, because an off-by-one row in
 a 14-row walk sheet is not something a looser check would catch.
+
+**The cell is a property of the sheet.** There is no cell size worth sharing
+across a game: the greatest common divisor of Stardew's sheets is 1×1, and even
+16×16 halves every villager frame, quarters every portrait and cuts every big
+craftable in two. So a family carries a default and individual sheets override
+it — villagers 16×32 but Dwarf 16×24 and robot 35×42, portraits 64×64,
+craftables 16×32, terrain 16×16, a building its whole sheet. Where no grid fits
+at all the sheet is taken whole or left out; **one logical sprite must never be
+split across cells**, because everything downstream treats a tile as a complete
+subject to redraw.
+
+**A sheet is one item.** `IGameMetadata.ActorFamily` returns the sheet key, so
+the item layer collects all of a sheet's frames into a single item and
+`ItemNamePlaceholder` names it from the asset — Abigail's 56 frames arrive as
+"Abigail" with 56 frames, ready to group and generate as one subject. Stardew
+needs no shipped table for this: its ids already carry their sheet, so its
+provider computes every answer and declares an empty `AssetPath`, which the app
+takes as "nothing to fetch".
 
 ### Tile identity and tile kind
 

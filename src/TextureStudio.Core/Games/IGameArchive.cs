@@ -9,6 +9,13 @@ namespace TextureStudio.Core.Games;
 /// <param name="Kind">Which pipeline treatment this tile needs.</param>
 public sealed record GameTile(string Id, TileKind Kind);
 
+/// <summary>One kind of art a user can choose to import or skip.</summary>
+/// <param name="Id">Stable and persisted in <see cref="Model.Project.ImportGroups"/>.</param>
+/// <param name="Label">Short name for the checkbox, e.g. "Characters".</param>
+/// <param name="Description">What it covers and roughly how much of it there is — the size is
+/// the point, since that is what the user is deciding about.</param>
+public sealed record ImportGroup(string Id, string Label, string Description);
+
 /// <summary>One file the studio reads a game's art out of.</summary>
 /// <param name="Path">Relative to the copy of the game it came from, forward-slashed —
 /// "VSWAP.BS6", or "Content/Characters/Abigail.xnb". Also the path it is mirrored to inside the

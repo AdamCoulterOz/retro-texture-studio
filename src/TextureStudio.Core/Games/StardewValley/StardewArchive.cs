@@ -59,9 +59,11 @@ public sealed class StardewArchive : IGameArchive
                 continue;
             }
 
-            // A cell of 0 means the family is one sprite per file (buildings).
-            var cellWidth = family.CellWidth == 0 ? width : family.CellWidth;
-            var cellHeight = family.CellHeight == 0 ? height : family.CellHeight;
+            // A zero dimension means "one sprite per file" — a building, or a sheet that only
+            // makes sense whole.
+            var declared = StardewSheets.CellFor(asset, family);
+            var cellWidth = declared.Width == 0 ? width : declared.Width;
+            var cellHeight = declared.Height == 0 ? height : declared.Height;
             if (width % cellWidth != 0 || height % cellHeight != 0)
             {
                 skipped.Add(

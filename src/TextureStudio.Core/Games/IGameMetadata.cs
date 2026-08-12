@@ -8,7 +8,8 @@ namespace TextureStudio.Core.Games;
 /// <see cref="AssetPath"/> once and hands the bytes to <see cref="Load"/>.</summary>
 public interface IGameMetadata
 {
-    /// <summary>App-relative path of the JSON table in wwwroot.</summary>
+    /// <summary>App-relative path of the JSON table in wwwroot, or empty when the provider
+    /// computes its answers and has nothing to fetch.</summary>
     string AssetPath { get; }
 
     /// <summary>False until <see cref="Load"/> has run; lookups return null before then.</summary>

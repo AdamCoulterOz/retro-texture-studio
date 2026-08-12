@@ -70,7 +70,7 @@ different engine system, out of scope for external textures).
 | `src/TextureStudio.Core/` | Pure logic, no UI. Game plugins, sheet compose/slice, alpha keying, dark generation, model clients. |
 | `src/TextureStudio.Core/Games/` | `IGame` / `IGameArchive` / `IGameMetadata` / `IGameLocator` / `IDirectoryTree`, plus `GameTile`, `GameEdition`, `PackPlan` and `GameCatalog` — everything a source game dictates. See ARCHITECTURE.md for the member-by-member map. |
 | `src/TextureStudio.Core/Games/BlakeStone/` | One of two shipped plugins: `BlakeStoneGame` (editions, pairing, pack plan, install links), `BlakeStoneTiles` (the only place `w`/`s` ids mean anything), `VswapArchive`, `BlakeStonePalette`, `BlakeStoneMetadata`, `BlakeStoneLocator`. Ported from bstone, hence GPL. |
-| `src/TextureStudio.Core/Games/StardewValley/` | The sheet-slicing plugin: `StardewGame` (catalogue wiring, 2× stitched pack plan, HD Sprites links), `StardewSheets` (which Content assets are sliced and on what grid — the only place tile ids mean anything), `StardewArchive` (slices XNBs into tiles, one-sheet decode cache), `StardewLocator`. |
+| `src/TextureStudio.Core/Games/StardewValley/` | The sheet-slicing plugin: `StardewGame` (catalogue wiring, 2× stitched pack plan, import groups, HD Sprites links), `StardewSheets` (which Content assets are sliced, **on what grid**, and the import groups — the only place tile ids mean anything), `StardewArchive` (slices XNBs into tiles, one-sheet decode cache), `StardewMetadata` (names and frame labels computed from ids, and the family key that collapses a sheet into one item), `StardewLocator`. |
 | `src/TextureStudio.App/Services/ContentSearchService.cs` | The read-only folder granted for the locator to search — an `IDirectoryTree` over a second File System Access handle, remembered separately from the workspace. |
 | `src/TextureStudio.App/wwwroot/{manifest.webmanifest,service-worker.js,service-worker.published.js}` | PWA install + offline cache. Dev worker never caches but *does* wait, so the update flow is exercisable locally. |
 | `src/TextureStudio.App/Services/AppUpdateService.cs` | Watches for a waiting service worker and offers the title-bar update button. |
@@ -401,9 +401,32 @@ files for a few minutes after that.
 - **Stardew's catalogue is hand-written and deliberately partial.**
   `StardewSheets` names its terrain sheets one at a time rather than sweeping
   `Content/Maps`, because 16×16 granularity over all 77 of them is ~87,000 tiles
-  and import decodes and mirrors every tile. The eight named sheets plus
-  characters, portraits and buildings come to ~18,700, which is already large.
-  Adding a sheet is one line; the cost of that line is written next to it.
+  and import decodes and mirrors every tile. The seven named sheets plus
+  characters, portraits and buildings come to ~15,600. Adding a sheet is one
+  line; the cost of that line is written next to it.
+- **Cell size belongs to the sheet, not the game.** There is no useful size
+  shared across a game's sheets: the greatest common divisor here is 1×1, and
+  even 16×16 halves every villager frame, quarters every portrait and cuts every
+  big craftable in two. Families carry a default and `CellOverrides` names the
+  sheets that differ. **Splitting one logical sprite across cells is the thing
+  slicing must never do** — a sheet with no grid that fits is left out
+  (`TileSheets/furniture`) or taken whole (`Buildings/*`, `Characters/Grandpa`).
+- **Every override was measured against the art, never guessed.** Stardew keeps
+  real sprite sizes in `Data/Characters`, which this plugin does not read, so the
+  six non-standard villagers (Baby 22×16, Dwarf and Krobus 16×24, robot 35×42,
+  Grandpa whole) were read off the sheets themselves. A wrong height slices a
+  sprite in half and looks plausible doing it.
+- **Naming and grouping come from the id, not a table.** `StardewMetadata`
+  implements `IGameMetadata` with an empty `AssetPath` — a provider that computes
+  its answers has nothing to fetch, and the app skips the round trip. Its
+  `ActorFamily` returns the sheet key, which is what makes all 56 of Abigail's
+  frames arrive as one item called "Abigail" rather than 56 one-frame items.
+- **Import groups are the user's dial on import size.** `IGame.ImportGroups` is
+  empty for a game whose art arrives in one piece, so no picker is shown; Stardew
+  offers its four families with their tile counts, because that count is what the
+  user is actually deciding about. `Project.ImportGroups` **empty means all** —
+  which is why unticking the last group is refused rather than stored, since
+  empty cannot also mean none.
 - **Nothing is claimed about Stardew asset versions.** `KnownAssetVersions` is
   empty on purpose: one VSWAP is a whole game and can be named by SHA-1, but
   Stardew's art is hundreds of files that move independently across point
@@ -630,14 +653,14 @@ files for a few minutes after that.
   `?demo` flag opening a bundled read-only workspace) would close the remaining
   gap; that's a product change and needs the owner's call.
 - **Stardew Valley has not been run in the browser yet.** Core is verified against
-  a real 1.6 install — 1,019 textures decoded, 18,764 tiles sliced, slice/stitch
-  round-tripping byte-for-byte — and the whole solution builds and tests green.
-  What has *not* been exercised is the Blazor side of it: granting a folder,
-  walking ~3,550 entries over interop, and decoding plus mirroring ~18,700 tiles
-  in one import. That last number is the risk; Blake Stone's largest import is
-  ~939. If it drags, the fix is the established one — chunk harder, report
-  progress — and the catalogue is the other dial, since terrain is ~14,000 of
-  the 18,700.
+  a real 1.6 install — 1,019 textures decoded, 15,573 tiles sliced from 268
+  sheets with none skipped, slice/stitch round-tripping byte-for-byte — and the
+  whole solution builds and tests green. What has *not* been exercised is the
+  Blazor side of it: granting a folder, walking ~3,550 entries over interop, and
+  decoding plus mirroring the tiles in one import. That last number is the risk;
+  Blake Stone's largest import is ~939. If it drags, the fix is the established
+  one — chunk harder, report progress — and the import picker is the user's own
+  dial, since world tilesheets alone are 10,708 of the 15,573.
 - **HD Sprites' 1.6 support is unverified.** Nexus blocks fetching, so the mod's
   current state is second-hand. The pack format itself is verified (2×, mirroring
   `Content/` paths, from the mod's own repo), but whether it still loads on a
@@ -645,11 +668,11 @@ files for a few minutes after that.
   stale, the fallback is a 1× Content Patcher pack — redraw without the
   resolution gain — which is a `PlanPack` and `InstallGuide` change, not an
   architectural one.
-- **Six villagers are skipped** (Baby, Baby_dark, Dwarf, Grandpa, Krobus, robot):
-  their sheets do not divide by 16×32, and Stardew keeps per-NPC sprite sizes in
-  `Data/Characters`, which the plugin does not read. Reading it would need a
-  non-texture XNB reader; guessing frame heights would slice sprites in half.
-  They are reported by name at import rather than dropped.
+- **`TileSheets/furniture` is left out.** Its pieces run from 16×16 to whole
+  couches and rugs with the bounds held per item in `Data/Furniture`, so no grid
+  cuts it without splitting sprites. Including it would need a non-texture XNB
+  reader for `Data/Furniture` — which would also give real item names, so it is
+  the obvious next thing if furniture matters.
 - **No deploy CI** — revisit once the .NET SDK for this app is on a stable
   channel rather than a preview band. Until then every deploy is the manual
   recipe above, so the published build silently lags `main` between releases.

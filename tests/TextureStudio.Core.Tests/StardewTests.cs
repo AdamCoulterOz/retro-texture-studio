@@ -87,6 +87,158 @@ public class StardewTests
         Assert.Equal(TileKind.Full, game.KindOf("ts-maps-spring-outdoorstilesheet.0142"));
     }
 
+    // ---- cell sizes ----
+
+    /// <summary>Cell size is a property of the sheet, not the game. Big craftables are 16x32 and
+    /// were being halved by the family's 16x16; the villagers below are not on the 16x32 walk
+    /// grid and were being skipped entirely.</summary>
+    [Theory]
+    [InlineData("TileSheets/Craftables", 16, 32)]
+    [InlineData("Characters/Baby", 22, 16)]
+    [InlineData("Characters/Dwarf", 16, 24)]
+    [InlineData("Characters/Krobus", 16, 24)]
+    [InlineData("Characters/robot", 35, 42)]
+    [InlineData("Characters/Abigail", 16, 32)]   // the family default, unchanged
+    [InlineData("Portraits/Abigail", 64, 64)]
+    [InlineData("Maps/spring_outdoorsTileSheet", 16, 16)]
+    public void CellFor_UsesTheSheetsOwnGrid(string asset, int width, int height)
+    {
+        var family = StardewSheets.FamilyFor(asset)!;
+        Assert.Equal((width, height), StardewSheets.CellFor(asset, family));
+    }
+
+    /// <summary>A zero dimension means "one sprite", which is how a sheet with no grid at all
+    /// stays a single tile rather than becoming none.</summary>
+    [Fact]
+    public void CellFor_TreatsGridlessSheetsAsOneSprite()
+    {
+        Assert.Equal((0, 0),
+            StardewSheets.CellFor("Characters/Grandpa", StardewSheets.FamilyFor("Characters/Grandpa")!));
+        Assert.Equal((0, 0),
+            StardewSheets.CellFor("Buildings/Barn", StardewSheets.FamilyFor("Buildings/Barn")!));
+    }
+
+    /// <summary>Furniture pieces run from 16x16 to whole couches with their bounds in
+    /// Data/Furniture, so no grid cuts it without splitting sprites.</summary>
+    [Fact]
+    public void Sheets_LeaveOutTheFurnitureSheetThatHasNoGrid()
+    {
+        Assert.Null(StardewSheets.FamilyFor("TileSheets/furniture"));
+    }
+
+    // ---- naming and grouping ----
+
+    /// <summary>Every frame of a sheet shares one family, which is what makes the item layer
+    /// collect them into a single item instead of 56 one-frame ones.</summary>
+    [Fact]
+    public void Metadata_GivesEveryFrameOfASheetTheSameFamilyAndName()
+    {
+        var metadata = new StardewMetadata();
+        var edition = StardewGame.Standard;
+
+        var families = Enumerable.Range(0, 56)
+            .Select(cell => metadata.ActorFamily(edition, StardewSheets.TileId("ch-abigail", cell)))
+            .Distinct()
+            .ToList();
+        Assert.Equal("ch-abigail", Assert.Single(families));
+
+        var names = Enumerable.Range(0, 56)
+            .Select(cell => metadata.Lookup(edition, StardewSheets.TileId("ch-abigail", cell))!.EngineName)
+            .Distinct()
+            .ToList();
+        Assert.Equal("Abigail", Assert.Single(names));
+    }
+
+    /// <summary>The item layer is the thing that actually has to collapse, so assert on it
+    /// rather than only on the family key it reads.</summary>
+    [Fact]
+    public void ItemLayer_CollapsesASheetIntoOneItem()
+    {
+        var metadata = new StardewMetadata();
+        var keys = Enumerable.Range(0, 56).Select(c => StardewSheets.TileId("ch-abigail", c))
+            .Concat(Enumerable.Range(0, 10).Select(c => StardewSheets.TileId("po-abigail", c)))
+            .ToList();
+
+        var items = ItemLayerBuilder.Build(
+            keys, new Dictionary<string, TileMeta>(),
+            key => metadata.ActorFamily(StardewGame.Standard, key));
+
+        Assert.Equal(2, items.Count);   // the walk sheet and the portrait set, not 66 items
+        Assert.Equal(56, items[0].TileKeys.Count);
+        Assert.Equal(10, items[1].TileKeys.Count);
+        Assert.All(items, item => Assert.True(item.IsAnimation));
+    }
+
+    [Fact]
+    public void Metadata_NamesSheetsFromTheirAssetNotTheirDirectory()
+    {
+        var metadata = new StardewMetadata();
+        var edition = StardewGame.Standard;
+
+        Assert.Equal("Big Shed", metadata.Lookup(edition, "bl-big-shed.0000")!.EngineName);
+        // A tilesheet key carries its directory ("maps-"); the name should not.
+        Assert.Equal("Spring Outdoorstilesheet",
+            metadata.Lookup(edition, "ts-maps-spring-outdoorstilesheet.0142")!.EngineName);
+        Assert.Equal("Craftables", metadata.Lookup(edition, "ts-tilesheets-craftables.0000")!.EngineName);
+    }
+
+    /// <summary>Walk sheets are four frames to a row in a fixed facing order, so the label can
+    /// say which; rows past the four directions are numbered rather than invented.</summary>
+    [Fact]
+    public void Metadata_LabelsWalkFramesByFacingAndStep()
+    {
+        var metadata = new StardewMetadata();
+        var edition = StardewGame.Standard;
+
+        Assert.Equal("down · step 1/4", metadata.Lookup(edition, "ch-abigail.0000")!.FrameLabel);
+        Assert.Equal("right · step 4/4", metadata.Lookup(edition, "ch-abigail.0007")!.FrameLabel);
+        Assert.Equal("row 6 · 1/4", metadata.Lookup(edition, "ch-abigail.0020")!.FrameLabel);
+        Assert.Equal("frame 3", metadata.Lookup(edition, "po-abigail.0003")!.FrameLabel);
+    }
+
+    /// <summary>Nothing to fetch: the app skips the HTTP round trip when AssetPath is empty,
+    /// so a provider that computes its answers must still report itself loaded.</summary>
+    [Fact]
+    public void Metadata_NeedsNoTable()
+    {
+        var metadata = new StardewMetadata();
+        Assert.Equal("", metadata.AssetPath);
+        metadata.Load([]);
+        Assert.True(metadata.IsLoaded);
+    }
+
+    // ---- import groups ----
+
+    [Fact]
+    public void ImportGroups_FilterWhatGetsRead()
+    {
+        var game = new StardewGame();
+        string[] listing =
+        [
+            "Content/Characters/Abigail.xnb",
+            "Content/Portraits/Abigail.xnb",
+            "Content/Buildings/Barn.xnb",
+            "Content/Maps/spring_outdoorsTileSheet.xnb",
+        ];
+
+        Assert.Equal(4, game.AssetPathsFor(StardewGame.Standard, listing, []).Count);
+
+        var portraitsOnly = game.AssetPathsFor(StardewGame.Standard, listing, ["po"]);
+        Assert.Equal("Content/Portraits/Abigail.xnb", Assert.Single(portraitsOnly));
+
+        var twoKinds = game.AssetPathsFor(StardewGame.Standard, listing, ["ch", "bl"]);
+        Assert.Equal(2, twoKinds.Count);
+    }
+
+    [Fact]
+    public void ImportGroups_CoverEveryFamilyAndBlakeStoneOffersNone()
+    {
+        Assert.Equal(
+            StardewSheets.All.Select(family => family.Prefix).OrderBy(id => id),
+            new StardewGame().ImportGroups.Select(group => group.Id).OrderBy(id => id));
+        Assert.Empty(new Games.BlakeStone.BlakeStoneGame().ImportGroups);
+    }
+
     // ---- pack planning ----
 
     /// <summary>The load-bearing behaviour of the whole plugin: a sheet is replaced whole, so
@@ -261,7 +413,7 @@ public class StardewTests
             .Select(path => "Content/" +
                 Path.GetRelativePath(ContentPath, path).Replace(Path.DirectorySeparatorChar, '/'))
             .ToList();
-        var files = game.AssetPathsFor(StardewGame.Standard, listing)
+        var files = game.AssetPathsFor(StardewGame.Standard, listing, [])
             .Select(path => new GameAssetFile(
                 path, File.ReadAllBytes(Path.Combine(ContentPath, path["Content/".Length..]))))
             .ToList();

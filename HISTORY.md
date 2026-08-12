@@ -1045,3 +1045,39 @@ adding it meant spanning the axis rather than special-casing one game.
 - **Nothing is claimed about Stardew versions.** `KnownAssetVersions` stays empty:
   hundreds of independently-moving files cannot be named by a digest the way one
   VSWAP can.
+
+## 2026-08-12: Cell Size per Sheet, Sheets as Items, and a Choice About Import Size
+
+Three follow-ups to the Stardew plugin, all of them the same underlying point:
+a tile has to be a whole subject someone can redraw.
+
+- **The cell became a property of the sheet, not the family.** There is no cell
+  size worth sharing across a game — the greatest common divisor here is 1×1, and
+  16×16 halves every villager frame and quarters every portrait. Families keep a
+  default and `CellOverrides` names the sheets that differ. This was not
+  cosmetic: `TileSheets/Craftables` is 16×32 and the family's 16×16 had been
+  cutting all 368 big craftables into 736 half-objects.
+- **The six skipped villagers came back.** Baby 22×16, Dwarf and Krobus 16×24,
+  robot 35×42, Grandpa whole — each measured against the art rather than guessed,
+  because Stardew keeps real sprite sizes in `Data/Characters` and a wrong height
+  slices a sprite in half while looking plausible. Nothing is skipped now.
+- **`TileSheets/furniture` was dropped instead.** Its pieces run from 16×16 to
+  whole couches with the bounds in `Data/Furniture`, so no grid cuts it without
+  splitting sprites. Leaving it out beats slicing it wrongly; reading
+  `Data/Furniture` would need a non-texture XNB reader and is the obvious next
+  step if furniture matters.
+- **A sheet is one item.** `StardewMetadata` implements `IGameMetadata` with
+  `ActorFamily` returning the sheet key, so Abigail's 56 frames arrive as one
+  item named "Abigail" instead of 56 one-frame items — which is what makes them
+  group and generate as a single subject. It ships no table: the ids already
+  carry their sheet, so every answer is computed and `AssetPath` is empty, which
+  the app now reads as "nothing to fetch" rather than failing a round trip.
+- **Import is now a choice.** `IGame.ImportGroups` is empty for a game whose art
+  arrives in one piece, so Blake Stone shows no picker; Stardew offers its four
+  families with their tile counts, since the count is the thing being decided
+  about. `Project.ImportGroups` empty means all — so unticking the last group is
+  refused rather than stored, because empty cannot also mean none.
+
+Net effect on a real 1.6 install: 15,573 tiles from 268 sheets with none
+skipped, down from 18,764 with six skipped, and every slice/stitch round trip
+still byte-identical.

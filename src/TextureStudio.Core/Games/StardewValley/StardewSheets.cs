@@ -29,7 +29,8 @@ public static class StardewSheets
         TileKind Kind,
         bool Recursive = false);
 
-    /// <summary>Villager walk cycles: 16x32 frames, four to a row.
+    /// <summary>Villager walk cycles: 16x32 frames, four to a row — for most of them, see
+    /// <see cref="CellOverrides"/>.
     ///
     /// <c>Characters/Farmer</c> and <c>Characters/Monsters</c> are deliberately not here.
     /// Neither is a walk sheet — Farmer holds colour ramps and hat atlases, and every monster
@@ -52,6 +53,27 @@ public static class StardewSheets
 
     public static readonly IReadOnlyList<Family> All = [Characters, Portraits, Buildings, TileSheets];
 
+    /// <summary>The families as import choices. Counts are from a real 1.6 install and are the
+    /// whole reason the picker exists: terrain alone is three quarters of the tiles, and a user
+    /// after villager portraits should not pay for it.</summary>
+    public static readonly IReadOnlyList<ImportGroup> ImportGroups =
+    [
+        new(Characters.Prefix, "Characters",
+            "Villager walk sheets — 125 characters, about 4,000 frames."),
+        new(Portraits.Prefix, "Portraits",
+            "Conversation portraits — 101 sets, about 700 faces."),
+        new(Buildings.Prefix, "Buildings",
+            "Farm and town buildings — 35, one sprite each."),
+        new(TileSheets.Prefix, "World tilesheets",
+            "Seasonal terrain, interiors and craftables — 7 sheets, about 14,000 tiles."),
+    ];
+
+    /// <summary>Whether a family survives the user's import choice. An empty choice is
+    /// "everything", so a workspace saved before the picker existed keeps importing what it
+    /// always did.</summary>
+    public static bool IsSelected(Family family, IReadOnlyCollection<string> groups) =>
+        groups.Count == 0 || groups.Contains(family.Prefix);
+
     /// <summary>Terrain sheets the studio offers, named one by one rather than swept up by
     /// directory.
     ///
@@ -69,8 +91,49 @@ public static class StardewSheets
         "Maps/townInterior",
         "Maps/farmhouse_tiles",
         "TileSheets/Craftables",
-        "TileSheets/furniture",
+        // TileSheets/furniture is deliberately absent. Its pieces run from 16x16 to whole
+        // couches and rugs, with the bounds held per item in Data/Furniture, so no grid cuts it
+        // without splitting sprites — and splitting one logical sprite across cells is the one
+        // thing slicing must never do. Reading Data/Furniture would need a non-texture XNB
+        // reader; until then, leaving it out is the honest option.
     ];
+
+    /// <summary>Sheets whose cells are not their family's default, with the grid read off the
+    /// art itself.
+    ///
+    /// There is no useful cell size shared across a game's sheets — the greatest common divisor
+    /// of everything here is 1x1, and even 16x16 would halve every villager frame, quarter every
+    /// portrait and cut every big craftable in two. So the cell is a property of the sheet, and
+    /// this is where the sheets that differ say so.</summary>
+    private static readonly Dictionary<string, (int Width, int Height)> CellOverrides =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            // Big craftables are 16x32, eight to a row — the same rectangle the game's own
+            // getSourceRectForBigCraftable cuts. At the family's 16x16 every one of the 368
+            // objects came out as two half-objects.
+            ["TileSheets/Craftables"] = (16, 32),
+
+            // Villagers who are not built on the 16x32 walk grid. Each was measured against the
+            // sheet rather than guessed: Stardew keeps real sprite sizes in Data/Characters,
+            // which this plugin does not read, and a wrong height slices a sprite in half.
+            ["Characters/Baby"] = (22, 16),
+            ["Characters/Baby_dark"] = (22, 16),
+            ["Characters/Dwarf"] = (16, 24),
+            ["Characters/Krobus"] = (16, 24),
+            ["Characters/robot"] = (35, 42),
+            // A 1x1 placeholder. Whole-sheet keeps it as one tile instead of no tile.
+            ["Characters/Grandpa"] = WholeSheet,
+        };
+
+    /// <summary>Cell size meaning "this sheet is one sprite".</summary>
+    private static readonly (int Width, int Height) WholeSheet = (0, 0);
+
+    /// <summary>The cell this sheet is cut into: its own if it declares one, otherwise its
+    /// family's. A zero dimension means the whole sheet is a single sprite.</summary>
+    public static (int Width, int Height) CellFor(string assetPath, Family family) =>
+        CellOverrides.TryGetValue(assetPath, out var cell)
+            ? cell
+            : (family.CellWidth, family.CellHeight);
 
     /// <summary><c>_PaintMask</c> files are channel masks for the building painter, not art.
     /// Redrawing one would produce a beautiful picture the game reads as three colour
@@ -109,11 +172,12 @@ public static class StardewSheets
 
     /// <summary>Every Content asset the studio wants out of a listing of the content tree.
     /// Order is the listing's, so tile order is stable across imports.</summary>
-    public static IReadOnlyList<string> AssetsIn(IReadOnlyList<string> contentRelativeFiles) =>
+    public static IReadOnlyList<string> AssetsIn(
+        IReadOnlyList<string> contentRelativeFiles, IReadOnlyCollection<string> groups) =>
         [.. contentRelativeFiles
             .Where(path => path.EndsWith(".xnb", StringComparison.OrdinalIgnoreCase))
             .Select(path => path[..^4])
-            .Where(asset => FamilyFor(asset) is not null)
+            .Where(asset => FamilyFor(asset) is { } family && IsSelected(family, groups))
             .OrderBy(asset => asset, StringComparer.Ordinal)];
 
     /// <summary>Id-safe short name for an asset: the family prefix and a slug of the path below
