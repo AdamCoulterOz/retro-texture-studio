@@ -1264,3 +1264,28 @@ this did not read; the length prefix after it looks like a plausible length, so
 the parse drifted a byte per string and died several entries later. A silent catch
 around the load hid the first for a while, so failures are now recorded rather
 than swallowed.
+
+## 2026-08-12: A Cell Size That Is Merely Wrong Is Invisible
+
+Asked how the odd frame sizes were arrived at — "aren't they just sprites you
+deterministically cut out?" — the honest answer is that slicing is deterministic
+and *choosing the cell* is not, and the follow-up found a real bug.
+
+Nothing in a sheet says what its cell size is. Sprites are packed edge to edge
+with no gutters or header, so 64×120 fits 16×24, 32×24 and 16×30 equally well.
+The game sets it per entity in its own C#: `Data/Characters`'s `Size` for
+villagers, hardcoded for everything else. So the overrides were read off rendered
+art, and the docs now say so rather than calling it a method.
+
+The consequence is sharper than the admission. The divisibility check rejects
+sizes that are *impossible*, never ones that merely disagree with the art —
+`Characters/Junimo` is 128×128 of 16×16 forest spirits, divides perfectly by the
+family's 16×32, and every tile held two Junimos stacked with nothing complaining.
+Found by scanning all 268 sheets for cells with a transparent band across their
+middle; Junimo was the only hit, and it is now a 16×16 override.
+
+That scan bounds the problem rather than closing it: it only catches the
+stacked-with-a-gap case, so a cell that is too wide, or too tall over touching
+sprites, would still pass. Closing it properly means `Data/Characters.Size`,
+which is behind the reflective-reader wall — and even that covers only villagers.
+Junimo, Crow and Bear have no data source anywhere in Content.

@@ -440,11 +440,20 @@ files for a few minutes after that.
   sheets that differ. **Splitting one logical sprite across cells is the thing
   slicing must never do** — a sheet with no grid that fits is left out
   (`TileSheets/furniture`) or taken whole (`Buildings/*`, `Characters/Grandpa`).
-- **Every override was measured against the art, never guessed.** Stardew keeps
-  real sprite sizes in `Data/Characters`, which this plugin does not read, so the
-  six non-standard villagers (Baby 22×16, Dwarf and Krobus 16×24, robot 35×42,
-  Grandpa whole) were read off the sheets themselves. A wrong height slices a
-  sprite in half and looks plausible doing it.
+- **Cell sizes are read off the art, and that is a weakness, not a method.**
+  Slicing is exact once a size is known — it round-trips byte for byte — but
+  nothing in a sheet says what the size *is*: sprites are packed edge to edge with
+  no gutters or header, so 64×120 fits 16×24, 32×24 and 16×30 equally well. The
+  game sets it per entity in its own C#, from `Data/Characters`'s `Size` for
+  villagers and hardcoded for everything else.
+- **The divisibility check only rejects impossible sizes, never merely wrong
+  ones.** `Characters/Junimo` is 128×128 of 16×16 forest spirits; it divides
+  perfectly by the family's 16×32, so nothing complained while every tile held two
+  Junimos stacked. Found by scanning every cell for a transparent band across its
+  middle — one sheet out of 268, but that scan only catches the stacked-with-a-gap
+  case, so it bounds the problem rather than closing it. Reading
+  `Data/Characters.Size` would close it for villagers; nothing in Content covers
+  Junimo, Crow or Bear at all.
 - **Naming and grouping come from the id, not a table.** `StardewMetadata`
   implements `IGameMetadata` with an empty `AssetPath` — a provider that computes
   its answers has nothing to fetch, and the app skips the round trip. Its

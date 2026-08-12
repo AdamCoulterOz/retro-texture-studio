@@ -104,7 +104,16 @@ public static class StardewSheets
     /// There is no useful cell size shared across a game's sheets — the greatest common divisor
     /// of everything here is 1x1, and even 16x16 would halve every villager frame, quarter every
     /// portrait and cut every big craftable in two. So the cell is a property of the sheet, and
-    /// this is where the sheets that differ say so.</summary>
+    /// this is where the sheets that differ say so.
+    ///
+    /// <b>These were read off the rendered art, not derived.</b> Slicing is exact once a cell
+    /// size is known, but nothing in a sheet says what that size is: sprites are packed edge to
+    /// edge with no gutters or header, so 64x120 fits 16x24, 32x24 and 16x30 equally well. The
+    /// game sets it per entity in its own C# — for villagers from <c>Data/Characters</c>'s
+    /// <c>Size</c>, for everything else hardcoded — and only the villager half of that is
+    /// readable data. Until it is read, a wrong entry here is a silent mis-slice, because the
+    /// divisibility check below only rejects sizes that are impossible, never ones that merely
+    /// disagree with the art.</summary>
     private static readonly Dictionary<string, (int Width, int Height)> CellOverrides =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -123,6 +132,12 @@ public static class StardewSheets
             ["Characters/robot"] = (35, 42),
             // A 1x1 placeholder. Whole-sheet keeps it as one tile instead of no tile.
             ["Characters/Grandpa"] = WholeSheet,
+
+            // Not a villager and not on the walk grid: 8x8 of 16x16 forest spirits. This one is
+            // the reason the divisibility check is not enough — 128x128 divides perfectly by
+            // 16x32, so nothing complained while every tile held two Junimos stacked. A cell
+            // size that is merely wrong, rather than impossible, is invisible to that check.
+            ["Characters/Junimo"] = (16, 16),
         };
 
     /// <summary>Cell size meaning "this sheet is one sprite".</summary>

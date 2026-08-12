@@ -99,6 +99,7 @@ public class StardewTests
     [InlineData("Characters/Dwarf", 16, 24)]
     [InlineData("Characters/Krobus", 16, 24)]
     [InlineData("Characters/robot", 35, 42)]
+    [InlineData("Characters/Junimo", 16, 16)]   // divides by 16x32 too, and wrongly
     [InlineData("Characters/Abigail", 16, 32)]   // the family default, unchanged
     [InlineData("Portraits/Abigail", 64, 64)]
     [InlineData("Maps/spring_outdoorsTileSheet", 16, 16)]
