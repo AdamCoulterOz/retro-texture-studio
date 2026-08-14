@@ -501,13 +501,19 @@ files for a few minutes after that.
 
 ### Generating
 
-- **A frame set owns its redraw sheet.** Every set row (and the spare row)
-  carries a sheet button that opens the set's sheet as a panel: underneath it is
-  still a `TileGroup` (the whole pipeline runs on groups), but an owned group
-  (`OwnerKey` set) never appears in the group dropdown, shows as a closable chip
-  instead, and refreshes its keys from the set every time it opens. Generation is
-  the sheet's own Generate press, same as any hand-built group. Legacy named
-  sheets are adopted by name on first open, so no twins linger.
+- **A frame set owns its redraw sheet — and sheets are the only groups.** Every
+  set row (and the spare row) carries a sheet button that opens the set's sheet
+  as a panel: underneath it is still a `TileGroup` (the whole pipeline runs on
+  groups), but there is no group dropdown and no way to name or create one — the
+  sheet header only ever shows the open sheet as a closable chip, or a hint
+  pointing at the item column. Keys refresh from the owning set every open;
+  legacy named sheets are adopted by name on first open, so no twins linger;
+  ownerless empty groups are swept on load (ones still carrying revisions are
+  kept for adoption). Generation is the sheet's own Generate press.
+- **The sheet is a three-step workflow, and each bar says which step it is.**
+  The layout platter is "Layout · step 1 of 3", a pending result's bar is
+  "Review & Revise · step 2 of 3", placement is "Adjust & Apply · step 3 of 3" —
+  the steps only ever appear in that order under one open sheet.
 - **The spare row is selectable like a set.** "Unassigned"/"Frames" opens in the
   set column with labels editable; it just has no name/kind/description, because
   it is not a set.

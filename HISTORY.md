@@ -1479,3 +1479,23 @@ test workspace.
   analytic inverse — scale (W+2·pad)/W with offsets cancelling the pad and the
   vertical centring — so sprites land at native size and Reset returns there,
   not to the undersized identity.
+
+## 2026-08-14: The Group Dropdown Goes Away Entirely
+
+Follow-through on the same thread: **"I don't want to keep named redraw sheet
+'Groups' at all"**, then **"the layout view just becomes step 1 in the 3 step
+workflow."**
+
+- The header's group `<select>` and the create-group "+" menu are gone, and with
+  them `NamedGroups()`/`AddGroup()`. A redraw sheet opens from its frame set (or
+  the spare row) and the header only ever shows that one open sheet — a closable
+  chip when open, a hint pointing at the item column when not. `TileGroup` stays
+  as the engine underneath; it just has no user-facing existence of its own.
+- Ownerless groups with no tiles and no revisions are swept on workspace load.
+  Ones still holding revisions are kept invisible so adoption-by-name can claim
+  them when their sheet next opens — verified live: Abigail · beach reopened
+  with its applied revision intact ("revisions: 1").
+- The three bars now name their place in the one workflow: "Layout · step 1 of
+  3" beside the chip, "step 2 of 3" in Review & Revise, "step 3 of 3" in Adjust
+  & Apply. Steps 2 and 3 only render while a job is in Ready/Placing state —
+  the labels sit inside those pre-existing branches.

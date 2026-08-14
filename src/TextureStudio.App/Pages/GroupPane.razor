@@ -54,40 +54,24 @@
        the sidebar's ITEMS header instead of sitting inside the pane's padding. *@
     <div class="pane-header @(State.OpenTabs.Count == 0 ? "as-title-bar" : "")">
         <div class="group-select-wrap">
-        @{ var namedGroups = State.NamedGroups(); }
-        <select @onchange="OnGroupSelected">
-            <option value="-1" selected="@(State.ActiveGroup is null or { OwnerKey: not null })">select group</option>
-            @for (var i = 0; i < namedGroups.Count; i++)
-            {
-                var index = i;
-                <option value="@index" selected="@(namedGroups[index] == State.ActiveGroup)">
-                    @namedGroups[index].Name (@namedGroups[index].TileKeys.Count)
-                </option>
-            }
-        </select>
-        @if (State.ActiveGroup is { OwnerKey: not null } ownedSheet)
+        @* There is no "group" to pick or create: a redraw sheet belongs to a frame set (or an
+           item's spare frames) and opens from its row in the item column. This bar only ever
+           names the sheet that is open. *@
+        @if (State.ActiveGroup is { } openSheet)
         {
-            @* A set's sheet is a panel of that set, not a peer of the named groups — so it
-               shows as what it is, with its way back to nothing. *@
             <span class="owned-sheet-chip" title="this sheet belongs to its frame set">
-                @ownedSheet.Name
+                @openSheet.Name (@openSheet.TileKeys.Count)
                 <button class="close-btn" title="close this sheet"
                         @onclick="() => { State.ActiveGroup = null; State.Notify(); }"><IconDismiss /></button>
             </span>
+            @* One workflow, three steps: arrange the sheet, review the result, place and
+               apply. This is the first, and it says so the way the other two do. *@
+            <span class="sheet-step" title="arrange the cells, then Generate">Layout &#183; step 1 of 3</span>
         }
-        <div class="new-group-wrap">
-            <button class="icon-btn" title="create a new group" @onclick="() => _newGroupOpen = !_newGroupOpen"><IconAdd /></button>
-            @if (_newGroupOpen)
-            {
-                <div class="menu-backdrop" @onclick="() => _newGroupOpen = false"></div>
-                <div class="new-group-menu">
-                    <input placeholder="new group name" @bind="_newGroupName"
-                           @bind:event="oninput" @onkeydown="OnNewGroupKey" />
-                    <button disabled="@(string.IsNullOrWhiteSpace(_newGroupName))"
-                            @onclick="CreateGroupFromMenu">Create</button>
-                </div>
-            }
-        </div>
+        else
+        {
+            <span class="hint">open a redraw sheet from a set in the item column</span>
+        }
         </div>
         @if (State.ActiveGroup is { } hdrGroup)
         {
@@ -383,7 +367,7 @@
                                 disabled="@(!canRevise)" @onclick="() => State.ReviseJobAsync(job)">Revise</button>
                         <button class="@(_showPrompt ? "active" : "")"
                                 @onclick="() => _showPrompt = !_showPrompt">Prompt</button>
-                        <span class="pending-title">Review &amp; Revise</span>
+                        <span class="pending-title">Review &amp; Revise <span class="sheet-step">step 2 of 3</span></span>
                         <span class="bar-spacer"></span>
                         <button class="cta-btn" title="key and position this sheet's tiles"
                                 @onclick="() => State.PrepareSliceAsync(job)">Next</button>
@@ -461,7 +445,7 @@
                         </div>
                         <button class="@(_placementHelpOpen ? "active" : "")"
                                 @onclick="() => _placementHelpOpen = !_placementHelpOpen">Help</button>
-                        <span class="pending-title">Adjust &amp; Apply</span>
+                        <span class="pending-title">Adjust &amp; Apply <span class="sheet-step">step 3 of 3</span></span>
                         <span class="bar-spacer"></span>
                         <button class="cta-btn" disabled="@(includedCount == 0)"
                                 @onclick="() => State.ApplySliceAsync(job)">
@@ -642,8 +626,6 @@
     private double _placementPx = 240;
     private bool _placementHelpOpen;
 
-    private string _newGroupName = "";
-    private bool _newGroupOpen;
     private bool _ctaMenuOpen;
     private int _activeBlock;
     private bool _showPrompt;
@@ -1023,37 +1005,8 @@
 
     public void Dispose() => State.OnChange -= StateHasChanged;
 
-    private void OnGroupSelected(ChangeEventArgs e)
-    {
-        var index = int.Parse((string)e.Value!);
-        var named = State.NamedGroups();
-        State.ActiveGroup = index >= 0 && index < named.Count ? named[index] : null;
-        _platterSel.Clear();
-        _platterAnchor = -1;
-        State.Notify();
-    }
 
-    private void CreateGroupFromMenu()
-    {
-        if (!string.IsNullOrWhiteSpace(_newGroupName))
-        {
-            State.AddGroup(_newGroupName.Trim());
-            _newGroupName = "";
-            _newGroupOpen = false;
-        }
-    }
 
-    private void OnNewGroupKey(KeyboardEventArgs e)
-    {
-        if (e.Key == "Enter")
-        {
-            CreateGroupFromMenu();
-        }
-        else if (e.Key == "Escape")
-        {
-            _newGroupOpen = false;
-        }
-    }
 
     private void DropOn(TileGroup group, int index)
     {

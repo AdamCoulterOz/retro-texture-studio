@@ -1710,11 +1710,6 @@ public sealed class StudioState(
         Notify();
     }
 
-    /// <summary>The named groups a person built by hand — what the group dropdown lists.
-    /// Owned sheets are their sets' panels and open from the set, not from here.</summary>
-    public List<TileGroup> NamedGroups() =>
-        [.. Project.Groups.Where(g => g.OwnerKey is null)];
-
     /// <summary>Whether the item's spare frames are open in the set column.</summary>
     public bool SpareSelected { get; private set; }
 
@@ -2121,14 +2116,6 @@ public sealed class StudioState(
 
     // ---- Groups ----
 
-    public TileGroup AddGroup(string name)
-    {
-        var group = new TileGroup { Name = name };
-        Project.Groups.Add(group);
-        ActiveGroup = group;
-        Notify();
-        return group;
-    }
 
     /// <summary>Derived darks are generated from their light sources and never belong on
     /// generation sheets.</summary>
@@ -3816,6 +3803,12 @@ public sealed class StudioState(
             // size; turn it into the factor that reproduces it, so nobody's sheets change size
             // because the setting was renamed.
             Project.Generation.MigrateUpscaleFactor(Game.UnitPixels);
+            // Groups are no longer a user-facing concept: a sheet belongs to a frame set and
+            // opens from it. Ownerless groups that hold nothing — no art, no history — are
+            // deleted outright; ones with revisions are kept in the model (their history and
+            // files stay valid) and a matching set adopts them by name when it first opens.
+            Project.Groups.RemoveAll(g =>
+                g.OwnerKey is null && g.TileKeys.Count == 0 && g.Revisions.Count == 0);
             NormaliseItems();
             ActiveGroup = Project.Groups.FirstOrDefault();
             RestoreJobHistory();
