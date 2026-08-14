@@ -1499,3 +1499,27 @@ workflow."**
   3" beside the chip, "step 2 of 3" in Review & Revise, "step 3 of 3" in Adjust
   & Apply. Steps 2 and 3 only render while a job is in Ready/Placing state —
   the labels sit inside those pre-existing branches.
+
+## 2026-08-14: The Restore That Copied the Workspace Into Itself
+
+"It is loading incredibly slow." Measured before touching anything — a
+sampler polling the loading overlay's step text through a live reload — and
+the modal itself turned out to be ~10s. The minutes people actually sat
+through were three different things stacked up: a wedged dev server that
+could not serve the module graph at all, the one-time originals backfill
+after the first import was interrupted, and two genuine per-boot wastes:
+
+- **Every restore re-wrote all 269 source XNBs into `source/`** — the very
+  folder they had just been read from. "Copying game data into the
+  workspace…" on a pure reload was the tell.
+- **The decode-all pass ran on every load** even when there was nothing to
+  persist, grinding 14,829 tile slices through the single WASM thread in
+  200-tile bursts exactly when the URL pump was trying to fill first thumbs.
+
+The data now remembers where it came from: `GameDataRoute.Workspace` marks a
+restore, which skips the mirror write, and a complete `originals/` skips the
+eager decode — tiles decode lazily on first sight (the archive's one-sheet
+cache keeps that cheap per sheet). An incomplete mirror still falls through
+and heals, which is what an interrupted import needs. Restore measured after:
+"already up to date" at 671ms past WASM boot, overlay down at ~4s, platter
+and thumbs filling on demand.

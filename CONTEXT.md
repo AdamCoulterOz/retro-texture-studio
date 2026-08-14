@@ -533,6 +533,14 @@ files for a few minutes after that.
   is ~50 chars. Whoever drops a URL must revoke it (`ImageCodec.RevokeUrlsAsync`)
   — eviction, invalidation and the wholesale resets all do, because a forgotten
   blob string leaks its pixels.
+- **A restore decodes nothing up front.** Data loaded back out of the workspace
+  is tagged `GameDataRoute.Workspace`: the source mirror is not re-written (the
+  bytes were just read from `source/` itself), and when `originals/` already
+  holds every tile the eager decode-all pass is skipped entirely — tiles decode
+  lazily on first sight through the archive's one-sheet cache, so boot is
+  seconds and the cost lands where art is actually shown. An incomplete mirror
+  (an interrupted import) still falls through to the full decode-and-write pass
+  and heals itself.
 - **URL building is a single sequential pump, not a call per rendered cell.**
   Misses queue (`QueueUrl`); one loop drains them, notifying every 16 with a
   yield. The old fire-and-forget-per-miss launched ~2,000 concurrent encodes for

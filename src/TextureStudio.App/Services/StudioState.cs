@@ -44,7 +44,7 @@ public sealed class StudioState(
     /// <summary>How the loaded game data arrived, so the Game drawer can mark the route that
     /// was used and retire the other. A restore from the workspace reports Search: the file
     /// is already on disk, so offering the file picker again is the misleading option.</summary>
-    public enum GameDataRoute { None, Search, File }
+    public enum GameDataRoute { None, Search, File, Workspace }
 
     /// <summary>Which of the two import routes produced <see cref="Archive"/>.</summary>
     public GameDataRoute GameDataVia { get; private set; } = GameDataRoute.None;
@@ -1159,18 +1159,24 @@ public sealed class StudioState(
     {
         var allKeys = TileKeys.ToList();
         var persist = workspace.IsOpen && !workspace.WritesBlocked;
+        // On a restore the bytes were just read out of source/ itself — writing them back is
+        // several seconds of File System Access ceremony to change nothing.
+        var restored = GameDataVia == GameDataRoute.Workspace;
         if (persist)
         {
             try
             {
-                // Batched: a write is ~100ms of File System Access ceremony, so per-file the
-                // source mirror alone took a minute and the originals took hours.
-                foreach (var chunk in _sourceFiles.Chunk(16))
+                if (!restored)
                 {
-                    await workspace.WriteFilesAsync("source",
-                        [.. chunk.Select(f => new WorkspaceService.FileWrite(
-                            FlattenSourcePath(f.Path), f.Bytes))]);
-                    SetLoadingOrStatus($"Copying game data into the workspace…", "Progress");
+                    // Batched: a write is ~100ms of File System Access ceremony, so per-file the
+                    // source mirror alone took a minute and the originals took hours.
+                    foreach (var chunk in _sourceFiles.Chunk(16))
+                    {
+                        await workspace.WriteFilesAsync("source",
+                            [.. chunk.Select(f => new WorkspaceService.FileWrite(
+                                FlattenSourcePath(f.Path), f.Bytes))]);
+                        SetLoadingOrStatus($"Copying game data into the workspace…", "Progress");
+                    }
                 }
                 // Skip re-writing originals when the workspace already holds this set.
                 var existing = await workspace.ListAsync("originals");
@@ -1183,6 +1189,17 @@ public sealed class StudioState(
                 SetStatus($"⚠ Workspace write failed ({FirstLine(ex.Message)}). Decoding " +
                           "in memory only. Close and re-open the workspace.");
             }
+        }
+        if (restored && !persist)
+        {
+            // A restore over a complete mirror has nothing to write, so there is no reason to
+            // decode 15k tiles up front either: each decodes on first sight, which moves the
+            // cost from a minutes-long boot grind to the moments that actually show the art.
+            // An INCOMPLETE mirror (an interrupted import) still falls through and heals.
+            SetLoadingOrStatus(kind: "Progress",
+                message: $"{label}: {TileKeys.Count} tiles, workspace '{workspace.Name}' already up to date.");
+            await EnsureItemLayerAsync();
+            return;
         }
         var done = 0;
         var batch = new List<WorkspaceService.TilePngWrite>(64);
@@ -3830,7 +3847,7 @@ public sealed class StudioState(
             {
                 try
                 {
-                    LoadGameData(mirrored);
+                    LoadGameData(mirrored, GameDataRoute.Workspace);
                 }
                 catch (Exception ex)
                 {
