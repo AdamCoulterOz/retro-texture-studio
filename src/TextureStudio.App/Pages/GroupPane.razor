@@ -54,16 +54,27 @@
        the sidebar's ITEMS header instead of sitting inside the pane's padding. *@
     <div class="pane-header @(State.OpenTabs.Count == 0 ? "as-title-bar" : "")">
         <div class="group-select-wrap">
+        @{ var namedGroups = State.NamedGroups(); }
         <select @onchange="OnGroupSelected">
-            <option value="-1">select group</option>
-            @for (var i = 0; i < State.Project.Groups.Count; i++)
+            <option value="-1" selected="@(State.ActiveGroup is null or { OwnerKey: not null })">select group</option>
+            @for (var i = 0; i < namedGroups.Count; i++)
             {
                 var index = i;
-                <option value="@index" selected="@(State.Project.Groups[index] == State.ActiveGroup)">
-                    @State.Project.Groups[index].Name (@State.Project.Groups[index].TileKeys.Count)
+                <option value="@index" selected="@(namedGroups[index] == State.ActiveGroup)">
+                    @namedGroups[index].Name (@namedGroups[index].TileKeys.Count)
                 </option>
             }
         </select>
+        @if (State.ActiveGroup is { OwnerKey: not null } ownedSheet)
+        {
+            @* A set's sheet is a panel of that set, not a peer of the named groups — so it
+               shows as what it is, with its way back to nothing. *@
+            <span class="owned-sheet-chip" title="this sheet belongs to its frame set">
+                @ownedSheet.Name
+                <button class="close-btn" title="close this sheet"
+                        @onclick="() => { State.ActiveGroup = null; State.Notify(); }"><IconDismiss /></button>
+            </span>
+        }
         <div class="new-group-wrap">
             <button class="icon-btn" title="create a new group" @onclick="() => _newGroupOpen = !_newGroupOpen"><IconAdd /></button>
             @if (_newGroupOpen)
@@ -1015,9 +1026,8 @@
     private void OnGroupSelected(ChangeEventArgs e)
     {
         var index = int.Parse((string)e.Value!);
-        State.ActiveGroup = index >= 0 && index < State.Project.Groups.Count
-            ? State.Project.Groups[index]
-            : null;
+        var named = State.NamedGroups();
+        State.ActiveGroup = index >= 0 && index < named.Count ? named[index] : null;
         _platterSel.Clear();
         _platterAnchor = -1;
         State.Notify();

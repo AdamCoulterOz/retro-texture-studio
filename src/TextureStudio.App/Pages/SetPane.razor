@@ -51,6 +51,33 @@
             }
         </div>
     }
+    else if (State.SpareSelected && State.SelectedItem is { } spareItem)
+    {
+        @* The unassigned frames, in the same column the named sets use. No name, kind or
+           description — this is not a set, just the frames no set has claimed — but every
+           frame's label is editable exactly as it is in a set. *@
+        var spareFrames = State.UnassignedFrames(spareItem);
+        <div class="set-frames">
+            @if (spareFrames.Count == 0)
+            {
+                <p class="hint">Every frame belongs to a set.</p>
+            }
+            @foreach (var key in spareFrames)
+            {
+                var spareFrameKey = key;
+                var spareFrameMeta = State.GetMeta(spareFrameKey);
+                <div class="set-frame-row">
+                    <img class="frame-thumb" src="@State.GetUrl(spareFrameKey)" alt="@spareFrameKey"
+                         loading="lazy" decoding="async"
+                         style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(spareFrameKey)"
+                         title="@spareFrameKey" />
+                    <input class="frame-label" value="@spareFrameMeta.Label"
+                           placeholder="@State.FrameLabelPlaceholder(spareFrameKey)"
+                           @onchange="e => { spareFrameMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                </div>
+            }
+        </div>
+    }
     else if (State.SelectedItem is not { } item || State.SelectedSet is not { } frameSet ||
              !item.FrameSets.Contains(frameSet))
     {

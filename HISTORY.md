@@ -1455,3 +1455,27 @@ Delete) — verified live taking Abigail · beach from 29 to 25 in one press.
 Dev-loop fact learned from the owner: after every server restart the page runs
 the OLD build until the yellow Update button is pressed — the dev service worker
 waits on purpose. "My change isn't showing" starts there.
+
+## 2026-08-14: Sheets Belong to Their Sets, and the Inset Undoes Itself
+
+Three owner requests in quick succession, all landed live against the running
+test workspace.
+
+- **"I don't want to continue using the redraw sheet as named groups."** The
+  generate-from-set flow had materialised groups named "Abigail · beach" into the
+  group dropdown. Sheets are still `TileGroup`s underneath — the whole pipeline
+  runs on groups — but a group with `OwnerKey` set is its set's panel: hidden
+  from the dropdown, shown as a closable chip, keys refreshed from the owner on
+  every open, and the set's button now opens the panel rather than firing a
+  generation. Legacy named sheets are adopted by name so no twins linger.
+- **"Unassigned should also open into the frameset column."** The spare row was
+  the one row that could not open in the set column; now it does, with frame
+  labels editable and no set chrome, because it is not a set.
+- **"I want the inverse scaling applied automatically in Adjust & Apply."** The
+  inset (pad = max(4, W/10) per side) is undone implicitly by content matching —
+  except when the original fills >85% of its cell, where ComputePlacement
+  declines and identity left full-cell sprites at the inset size: a 16px-wide
+  walk frame arrived at two thirds. The auto placement now defaults to the
+  analytic inverse — scale (W+2·pad)/W with offsets cancelling the pad and the
+  vertical centring — so sprites land at native size and Reset returns there,
+  not to the undersized identity.

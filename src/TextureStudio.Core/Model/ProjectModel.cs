@@ -212,6 +212,11 @@ public sealed class TileItem
 public sealed class TileGroup
 {
     public string Name { get; set; } = "";
+    /// <summary>Identity of the frame set or item this sheet belongs to, or null for a
+    /// hand-built group. An owned sheet is its set's panel, not a peer of the named groups:
+    /// it never appears in the group dropdown, its keys refresh from the owner every time it
+    /// opens, and its name is display only.</summary>
+    public string? OwnerKey { get; set; }
     /// <summary>Ordered tile keys; order is the platter arrangement (row-major).</summary>
     public List<string> TileKeys { get; set; } = [];
     public List<GroupRevisionInfo> Revisions { get; set; } = [];

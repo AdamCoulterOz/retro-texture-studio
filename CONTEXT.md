@@ -501,12 +501,23 @@ files for a few minutes after that.
 
 ### Generating
 
-- **A frame set generates directly.** Every set row (and the spare row) carries a
-  generate button that materialises a group named `<Item> · <set>`, refreshes its
-  keys from the set, makes it active and starts the sheet — the grid is a place
-  to arrange art, not a toll booth. Re-running reuses the group by name, so the
-  set stays the source of truth and its group is a disposable vehicle. Derived
-  darks are filtered like every other group entry point.
+- **A frame set owns its redraw sheet.** Every set row (and the spare row)
+  carries a sheet button that opens the set's sheet as a panel: underneath it is
+  still a `TileGroup` (the whole pipeline runs on groups), but an owned group
+  (`OwnerKey` set) never appears in the group dropdown, shows as a closable chip
+  instead, and refreshes its keys from the set every time it opens. Generation is
+  the sheet's own Generate press, same as any hand-built group. Legacy named
+  sheets are adopted by name on first open, so no twins linger.
+- **The spare row is selectable like a set.** "Unassigned"/"Frames" opens in the
+  set column with labels editable; it just has no name/kind/description, because
+  it is not a set.
+- **The inset is undone automatically at Adjust & Apply.** Sprites are composed
+  inset into matte (`pad = max(4, W/10)` per side) so edges survive the model.
+  Content matching (`ComputePlacement`) undoes that implicitly — except when the
+  original fills >85% of its cell, where it declines and used to leave the sprite
+  at the inset size (a 16px frame at two thirds). The auto placement now defaults
+  to the analytic inverse — scale `(W+2·pad)/W`, offsets cancelling the pad — so
+  full-cell sprites land at native size, and Reset returns there.
 
 ### Performance (WASM is single-threaded)
 

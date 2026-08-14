@@ -1675,36 +1675,58 @@ public sealed class StudioState(
         Notify();
     }
 
-    /// <summary>Generate straight from a frame set — the grid is a place to arrange art,
-    /// not a toll booth on the way to the model.
+    /// <summary>Open a frame set's redraw sheet — a panel the set owns, not a named group.
     ///
-    /// The set materialises as a group named for the item and set, reused on re-runs with its
-    /// keys refreshed from the set — so the set stays the source of truth and its group is a
-    /// disposable vehicle. Derived darks are filtered the same way every other group entry
-    /// point filters them.</summary>
-    public async Task GenerateFromFramesAsync(TileItem item, string setName, IReadOnlyList<string> keys)
+    /// The sheet is still a <see cref="TileGroup"/> underneath, because the whole pipeline —
+    /// compose, jobs, revisions, pack — runs on groups; but an owned group is that set's
+    /// vehicle, invisible in the group dropdown, its keys refreshed from the set every time it
+    /// opens. Generation stays an explicit press of the sheet's own Generate button, the same
+    /// as any hand-built group.</summary>
+    public void OpenFrameSheet(TileItem item, string setName, IReadOnlyList<string> keys, string ownerId)
     {
         var frames = keys
             .Where(key => Project.Meta.GetValueOrDefault(key)?.Role != PairRole.DerivedDark)
             .ToList();
         if (frames.Count == 0)
         {
-            SetStatus("Nothing to generate: the set has no frames with art of their own.");
+            SetStatus("Nothing to put on a sheet: the set has no frames with art of their own.");
             return;
         }
         var itemName = item.Name.Length > 0 ? item.Name : ItemNamePlaceholder(item);
-        var name = setName.Length > 0 ? $"{itemName} · {setName}" : itemName;
-        var group = Project.Groups.FirstOrDefault(g => g.Name == name);
+        var displayName = setName.Length > 0 ? $"{itemName} \u00b7 {setName}" : itemName;
+        var group = Project.Groups.FirstOrDefault(g => g.OwnerKey == ownerId)
+            // Adopt a sheet made before ownership existed, so it does not linger as a twin.
+            ?? Project.Groups.FirstOrDefault(g => g.OwnerKey is null && g.Name == displayName);
         if (group is null)
         {
-            group = new TileGroup { Name = name };
+            group = new TileGroup();
             Project.Groups.Add(group);
         }
+        group.OwnerKey = ownerId;
+        group.Name = displayName;
         group.TileKeys = frames;
         ValidateRuns(group);
         ActiveGroup = group;
         Notify();
-        await StartGenerationJobAsync(BuildPrompt());
+    }
+
+    /// <summary>The named groups a person built by hand — what the group dropdown lists.
+    /// Owned sheets are their sets' panels and open from the set, not from here.</summary>
+    public List<TileGroup> NamedGroups() =>
+        [.. Project.Groups.Where(g => g.OwnerKey is null)];
+
+    /// <summary>Whether the item's spare frames are open in the set column.</summary>
+    public bool SpareSelected { get; private set; }
+
+    public void SelectSpare()
+    {
+        SpareSelected = !SpareSelected;
+        if (SpareSelected)
+        {
+            SelectedSet = null;
+            ReferencesSelected = false;
+        }
+        Notify();
     }
 
     /// <summary>Merge any items of the same kind sharing one (trimmed) non-empty name —
@@ -2177,6 +2199,26 @@ public sealed class StudioState(
 
     /// <summary>Pad sprite art into a slightly larger transparent canvas (~8% margin per
     /// side) so the composed magenta cell shows matte around all four edges.</summary>
+    /// <summary>The placement that exactly undoes <see cref="InsetIntoMatte"/> — same
+    /// arithmetic, inverted. Scale is (W + 2·pad) / W of the cell; the offsets cancel the
+    /// pad on the left and the vertical centring, so the sprite lands back at native size on
+    /// its own footprint.</summary>
+    private static SpritePlacement InverseInsetPlacement(RgbaImage original)
+    {
+        var pad = Math.Max(4, original.Width / 10);
+        var width = original.Width + 2 * pad;
+        var height = Math.Max(
+            (int)Math.Round(width * (double)original.Height / original.Width),
+            original.Height + 2);
+        var scale = width / (double)original.Width;
+        var pasteY = (height - original.Height) / 2;
+        return new SpritePlacement(
+            scale,
+            -pad / (double)original.Width,
+            -scale * pasteY / height,
+            0);
+    }
+
     private static RgbaImage InsetIntoMatte(RgbaImage art)
     {
         // The padded canvas keeps the art's aspect. Padding both axes by the same number of
@@ -2484,7 +2526,17 @@ public sealed class StudioState(
                 // cutout, then start from the auto footprint fit — everything stays
                 // hand-tunable in the placement step.
                 keyMode = AlphaKeyer.KeyAuto(result.Image);
-                auto = SpriteFootprint.ComputePlacement(result.Image, GetOriginal(result.TileKey));
+                var original = GetOriginal(result.TileKey);
+                auto = SpriteFootprint.ComputePlacement(result.Image, original);
+                if (auto == SpritePlacement.Identity)
+                {
+                    // Content matching declines when the original fills its cell — there is no
+                    // loose footprint to aim at — but the sheet WAS composed with the art inset
+                    // into matte, so identity leaves every full-cell sprite at the inset size
+                    // (a 16px-wide frame at two thirds). The inset is deterministic, so its
+                    // exact inverse is the right default instead.
+                    auto = InverseInsetPlacement(original);
+                }
                 if (SpriteFootprint.SignificantBounds(result.Image) is { } bounds)
                 {
                     anchorX = (bounds.X + bounds.W / 2.0) / result.Image.Width;
@@ -2955,6 +3007,7 @@ public sealed class StudioState(
     {
         SelectedSet = ReferenceEquals(SelectedSet, set) ? null : set;
         ReferencesSelected = false;
+        SpareSelected = false;
         Notify();
     }
 
@@ -2966,6 +3019,7 @@ public sealed class StudioState(
     {
         ReferencesSelected = !ReferencesSelected;
         SelectedSet = null;
+        SpareSelected = false;
         Notify();
     }
 
