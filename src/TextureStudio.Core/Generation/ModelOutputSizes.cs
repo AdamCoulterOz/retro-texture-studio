@@ -34,6 +34,18 @@ public static class ModelOutputSizes
 
     private const int OpenAiEdgeStep = 16;
 
+    /// <summary>gpt-image-2's pixel budget: width×height must sit inside this window
+    /// (1024×640 through 3840×2160). The floor is what rejected a 592×592 sheet with
+    /// "below the current minimum pixel budget"; the ceiling means the edge cap alone is
+    /// not the whole story — 3840×3840 is over budget even though each edge is legal.</summary>
+    private const long OpenAiMinPixels = 655_360;
+
+    private const long OpenAiMaxPixels = 8_294_400;
+
+    /// <summary>The largest legal SQUARE for gpt-image-2 — the pixel ceiling binds before
+    /// the edge cap does (√8,294,400 ≈ 2880, itself a 16px multiple).</summary>
+    private const int OpenAiMaxSquareEdge = 2880;
+
     /// <summary>Everything before gpt-image-2 returns one square and nothing else.</summary>
     private const int LegacyOpenAiEdge = 1024;
 
@@ -75,8 +87,10 @@ public static class ModelOutputSizes
         {
             return GeminiTiers[^1].Edge;
         }
+        // The square ceiling, not the per-edge one: the planner asks this for a square
+        // canvas, and the pixel budget outlaws a 3840 square long before the edge cap does.
         return modelId.StartsWith("gpt-image-2", StringComparison.OrdinalIgnoreCase)
-            ? OpenAiMaxEdge
+            ? OpenAiMaxSquareEdge
             : LegacyOpenAiEdge;
     }
 
@@ -101,10 +115,28 @@ public static class ModelOutputSizes
                 Exact: width == LegacyOpenAiEdge && height == LegacyOpenAiEdge);
         }
 
-        // Scale down as one, so clamping the long edge does not change the sheet's shape.
+        // One uniform scale keeps the sheet's shape: down for the edge cap and the pixel
+        // budget's ceiling, up for its floor. A small sheet is asked for LARGER than
+        // composed and the slicer maps the reply back proportionally — same contract as a
+        // Gemini tier overshooting. (Within the API's 3:1 aspect limit the floor is always
+        // reachable without breaking the edge cap, so the two never fight.)
+        var pixels = (double)width * height;
         var scale = Math.Min(1.0, (double)OpenAiMaxEdge / Math.Max(width, height));
+        scale = Math.Min(scale, Math.Sqrt(OpenAiMaxPixels / pixels));
+        scale = Math.Max(scale, Math.Sqrt(OpenAiMinPixels / pixels));
         var w = Snap((int)Math.Round(width * scale));
         var h = Snap((int)Math.Round(height * scale));
+        // Snapping to the 16px grid can land a step outside the budget window; nudge the
+        // axis that disturbs the shape least back inside. Steps are 16px against a window
+        // 12× wide, so each loop settles within a couple of iterations.
+        while ((long)w * h < OpenAiMinPixels && Math.Max(w, h) < OpenAiMaxEdge)
+        {
+            if (w <= h) { w += OpenAiEdgeStep; } else { h += OpenAiEdgeStep; }
+        }
+        while ((long)w * h > OpenAiMaxPixels)
+        {
+            if (w >= h) { w -= OpenAiEdgeStep; } else { h -= OpenAiEdgeStep; }
+        }
         return new ModelOutputSize(w, h, $"{w}x{h}", Exact: w == width && h == height);
 
         // Away-from-zero, not the default banker's rounding: 1000px would otherwise land on 992

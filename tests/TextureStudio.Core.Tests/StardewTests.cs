@@ -845,9 +845,9 @@ public class StardewTests
     [Fact]
     public void ModelOutputSizes_AreExactOnGptImage2()
     {
-        // Both edges already 16px multiples and inside the 3840 ceiling: asked for verbatim.
-        var size = ModelOutputSizes.Resolve("gpt-image-2", 2464, 3840);
-        Assert.Equal("2464x3840", size.ApiSize);
+        // 16px multiples, inside the edge cap AND the pixel budget: asked for verbatim.
+        var size = ModelOutputSizes.Resolve("gpt-image-2", 2464, 3360);
+        Assert.Equal("2464x3360", size.ApiSize);
         Assert.True(size.Exact);
         Assert.Null(size.AspectRatio);
     }
@@ -864,6 +864,41 @@ public class StardewTests
         Assert.Equal(3840, clamped.Width);
         Assert.Equal(1920, clamped.Height);
         Assert.False(clamped.Exact);
+    }
+
+    /// <summary>gpt-image-2's size is bounded by a PIXEL budget (655,360–8,294,400) as well as
+    /// the per-edge cap — the API rejected a real 592×592 sheet as "below the current minimum
+    /// pixel budget", and 3840×3840 is over budget even though each edge is legal. Small
+    /// sheets are asked for larger and the slicer maps the reply back, same as a Gemini tier.</summary>
+    [Theory]
+    [InlineData(592, 592)]      // the sheet that produced the 400
+    [InlineData(128, 256)]      // a single small frame
+    [InlineData(400, 1200)]     // tall but within 3:1
+    public void ModelOutputSizes_RaiseSmallSheetsToTheOpenAiPixelFloor(int width, int height)
+    {
+        var size = ModelOutputSizes.Resolve("gpt-image-2", width, height);
+        Assert.True((long)size.Width * size.Height >= 655_360,
+            $"{size.ApiSize} is under the pixel floor");
+        Assert.Equal(0, size.Width % 16);
+        Assert.Equal(0, size.Height % 16);
+        Assert.False(size.Exact);
+        // The shape survives the raise (within a snap step of tolerance).
+        Assert.Equal((double)width / height, (double)size.Width / size.Height, 1);
+    }
+
+    [Fact]
+    public void ModelOutputSizes_KeepBigSheetsInsideTheOpenAiPixelBudget()
+    {
+        // Each edge legal, product over budget: scaled down onto the budget exactly.
+        var big = ModelOutputSizes.Resolve("gpt-image-2", 2464, 3840);
+        Assert.True((long)big.Width * big.Height <= 8_294_400);
+        Assert.False(big.Exact);
+
+        var square = ModelOutputSizes.Resolve("gpt-image-2", 3840, 3840);
+        Assert.Equal("2880x2880", square.ApiSize);   // √budget, the true square ceiling
+
+        // And the planner's square ceiling agrees, so canvases are planned within budget.
+        Assert.Equal(2880, ModelOutputSizes.MaxEdge("gpt-image-2"));
     }
 
     /// <summary>Gemini takes a tier and one of a fixed set of ratios — no arbitrary dimensions —
@@ -930,7 +965,9 @@ public class StardewTests
     [Fact]
     public void ModelOutputSizes_KnowEachModelsCeiling()
     {
-        Assert.Equal(3840, ModelOutputSizes.MaxEdge("gpt-image-2"));
+        // The SQUARE ceiling, which the planner plans canvases under: gpt-image-2's pixel
+        // budget (8,294,400) binds a square long before its 3840 edge cap does.
+        Assert.Equal(2880, ModelOutputSizes.MaxEdge("gpt-image-2"));
         Assert.Equal(1024, ModelOutputSizes.MaxEdge("gpt-image-1"));
         Assert.Equal(4096, ModelOutputSizes.MaxEdge("gemini-3-pro-image"));
     }

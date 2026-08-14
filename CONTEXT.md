@@ -418,10 +418,14 @@ files for a few minutes after that.
   slicer resamples between them — which is what the old Generated/Target pair did
   by hand. Equal factors, the normal case, resample not at all.
 - **Models are told a precise size where they take one.** `ModelOutputSizes` holds
-  the per-provider rules: gpt-image-2 takes any 16px multiple ≤3840 and gets the
-  sheet's real dimensions; Gemini takes a tier (512/1K/2K/4K) plus one of fourteen
-  aspect ratios and gets the nearest — with the ratio actually sent, since without
-  it a non-square sheet returns square and every cell lands wrong.
+  the per-provider rules: gpt-image-2 takes any 16px multiple ≤3840 per edge AND
+  inside a 655,360–8,294,400 pixel budget (the API 400s a 592×592 sheet as "below
+  the minimum pixel budget", and 3840² is over the top of it — the true square
+  ceiling is 2880²). Sheets outside the window are scaled as one onto it, small
+  ones UP, and the slicer maps the reply back. Gemini takes a tier (512/1K/2K/4K)
+  plus one of fourteen aspect ratios and gets the nearest — with the ratio
+  actually sent, since without it a non-square sheet returns square and every
+  cell lands wrong.
 - **A Gemini tier is a pixel budget, not a long-edge cap.** 1K is 1024² at 1:1 but
   1344×768 at 16:9 — about a megapixel either way. Reading it as a long-edge limit
   under-asked by a third on wide sheets. Ratio is picked before tier: a wrong ratio

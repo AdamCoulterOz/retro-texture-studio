@@ -1621,3 +1621,18 @@ Three cuts, no behaviour change:
   pins the composite on job.Sheet — slicing re-decodes from RawPng on demand.
 - CloseJobTab retires Sheet/RawPng for Ready jobs whose sheet is archived;
   OpenJob already reloads from SheetFile, and the apply path already did this.
+
+## 2026-08-15: The Pixel Budget gpt-image-2 Never Mentioned
+
+A real generation came back "Invalid size '592x592'. Requested resolution is
+below the current minimum pixel budget." The resolver knew gpt-image-2's two
+published shape rules (16px multiples, ≤3840 per edge) but not its budget:
+width×height must sit inside 655,360–8,294,400. That window cuts both ways —
+the 592² sheet was under the floor, and 3840×3840 (each edge legal, and what
+the planner treated as the ceiling) is over the top; the largest legal square
+is 2880². One uniform scale now lands any sheet inside the window — small
+sheets are asked for LARGER and the slicer maps the reply back, the same
+contract a Gemini tier has always had — and MaxEdge reports the square
+ceiling the pixel budget actually allows, so canvases are planned inside it.
+One pre-existing test had encoded the bug as a feature (2464×3840 "asked for
+verbatim" — 9.46M pixels, the API would refuse it); now 134/134.

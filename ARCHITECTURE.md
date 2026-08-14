@@ -117,7 +117,7 @@ the per-provider rules and reports what will actually come back:
 
 | Model | What it accepts | Asked for |
 | --- | --- | --- |
-| `gpt-image-2` | any 16px multiple, ≤3840 edge | the sheet's real size, e.g. `2464x3840` |
+| `gpt-image-2` | 16px multiples, ≤3840 edge, 655,360–8,294,400 pixels, ≤3:1 aspect | the sheet's real size when inside the window, else scaled as one onto it (small sheets scale UP to the floor; the square ceiling is 2880²) |
 | earlier `gpt-image` | 1024² only | `1024x1024` |
 | Gemini | tier (512/1K/2K/4K) + one of fourteen aspect ratios | nearest ratio, then smallest tier that covers — e.g. `4K` + `2:3` |
 
