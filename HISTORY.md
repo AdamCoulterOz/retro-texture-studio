@@ -996,6 +996,51 @@ Three changes that each pick one job for one mark.
   `!important`, and `display:none` is the only thing that removes it — which
   takes the click target with it. The indicator stays as an invisible hit target
   laid over the painted chevron, so clicking it still opens the list.
+- **`app.css` is ordered by what it styles rather than by when it was written.**
+  The file had grown a round at a time, so a control's rules sat wherever that
+  round landed and the same selector was redefined wherever the next one did —
+  `.close-btn` in three places, `.side-section h5` in three, nine more twice. The
+  cost was not tidiness: you could not tell what a rule did by reading it.
+  `.close-btn` set `padding: 1px 7px` on line 900 and `padding: 0` on line 1876,
+  and only the second had ever applied. Twenty sections now, every definition of
+  a selector merged into one, and five never-reachable declarations deleted.
+  The dark-scheme blocks are the trap and they are not tokens. The one that
+  overrides `:root` belongs with the tokens; the three that repaint a control
+  belong at the end of that control's section, because a media query carries no
+  specificity to win with. The first attempt filed all four as tokens and took
+  the fill off every dropdown in dark mode.
+- **A reorder gets a checker, not a careful read.** `tools/css_equivalent.py`
+  compares two stylesheets as cascades: no declaration lost, no order-critical
+  pair flipped. It exists because reordering CSS is not a formatting change —
+  equal-specificity rules are resolved by source order — and because the diff of
+  a reordered file is unreadable, so the usual review cannot see the one line
+  that mattered. It caught the dark-mode mistake above and one worse: both
+  `textarea` rules had been filed under the reset, which let `input, textarea`'s
+  `padding: 0 8px` beat the `6px 8px` a textarea is supposed to have.
+- **The Generate drawer got its top padding back, and the checker learned why it
+  lost it.** That drawer's body is the one element carrying both `.drawer-body`
+  and `.dark-panel`, and `.dark-panel` set `padding-top: 0`. It had never applied
+  — `.drawer-body`'s padding shorthand was written later and won — so ordering by
+  component woke a dead declaration up and jammed "Sprite Size (px)" against the
+  tab strip. The declarations are gone; the class stays, because its real job is
+  scoping the label and heading rules under it.
+  The checker missed this, and the miss is the interesting part. It only compared
+  two rules when their selectors shared a class or a tag, on the assumption that
+  nothing else could match one element. An element carrying two classes breaks
+  that: `.drawer-body` and `.dark-panel` have nothing in common and sit on the
+  same div. The overlap test now assumes two selectors may collide unless a tag
+  mismatch proves otherwise, which is sound but generous — 7017 candidate pairs
+  where the old test found 56. Deciding between them needs a DOM, so the pairs go
+  to a file and a loaded page answers "does any element match both?". Against a
+  real workspace, four of the 7017 co-matched, and all four were artifacts of the
+  test's own approximations.
+- **Job card shadows are no longer sliced off.** The jobs popup scrolls, and a
+  scroll container clips at its padding edge — `overflow-y: auto` quietly makes
+  `overflow-x` auto too — so at `padding: 0` and exactly one card wide, every
+  card's shadow was cut flush on all four sides. It now carries padding equal to
+  the shadow's own reach (`--e-2` is `0 6px 20px`, so 20 sideways, 14 above, 26
+  below) and translates back by the same amount, so the cards do not move and the
+  only thing that changed is where the clip falls.
 
 ## 2026-08-12: Frames Pair, and an Item's Own Frames Are a Grouping
 
