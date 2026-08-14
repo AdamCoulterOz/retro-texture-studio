@@ -107,6 +107,10 @@
                                 @onclick:preventDefault @onclick="() => ToggleAlias(soloMeta)"><IconIncognito /></button>
                     </span>
                 </label>
+                @if (State.CanonicalHint(soloKey) is { } soloCanonical)
+                {
+                    <span class="hint canonical-hint" title="the engine's own facts about this frame">@soloCanonical</span>
+                }
                 @if (AliasVisible(soloMeta))
                 {
                     <input class="alias-input" value="@(soloMeta.GenerationAlias ?? string.Empty)"
@@ -359,6 +363,10 @@
                             @onclick:preventDefault @onclick="() => ToggleAlias(lightboxMeta)"><IconIncognito /></button>
                 </span>
             </label>
+            @if (State.CanonicalHint(lightboxKey) is { } lightboxCanonical)
+            {
+                <span class="hint canonical-hint" title="the engine's own facts about this frame">@lightboxCanonical</span>
+            }
             @if (AliasVisible(lightboxMeta))
             {
                 <input class="alias-input" value="@(lightboxMeta.GenerationAlias ?? string.Empty)"

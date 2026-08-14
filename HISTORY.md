@@ -1433,3 +1433,25 @@ is serving — it re-fingerprints the framework assets underneath it, and every
 reload after that fetches a module that no longer exists. And stacked hot-reload
 patches can crash Mono's metadata outright. Edit, let the watcher apply, restart
 the server when in doubt.
+
+## 2026-08-14: The Metadata Reaches the Prompt, and Delete Clears a Range
+
+Asked where the extracted frame metadata was — "I can't see much if any of it in
+the UI" — and the answer was one field short of everywhere. The extraction all
+lands in `CanonicalTile.FrameLabel` ("flute", "happy", "down · step 1/4"), but
+`FrameLabelPlaceholder` returned the *Constant* ("ch-abigail-beach #7"). That
+placeholder is both the UI's grey fallback AND the frame's description in every
+generation prompt — so the model was being told cell ids, not contents, and the
+whole animation-table and portrait-expression harvest never crossed the last
+seam. It now prefers the FrameLabel; set strips read happy · sad · unique
+instead of beach 1 · 2 · 3; and a compact canonical line (kind · in-game label
+· slot) shows wherever a single frame is edited.
+
+Also asked for: removing a range of selected cells from a sheet. The platter
+already had shift-range and ctrl-multi selection; it gained RemoveSelected, a
+focus-carrying wrapper, and the macOS delete key (Backspace, plus forward
+Delete) — verified live taking Abigail · beach from 29 to 25 in one press.
+
+Dev-loop fact learned from the owner: after every server restart the page runs
+the OLD build until the yellow Update button is pressed — the dev service worker
+waits on purpose. "My change isn't showing" starts there.

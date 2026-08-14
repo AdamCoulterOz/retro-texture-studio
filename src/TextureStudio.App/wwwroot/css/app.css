@@ -1269,6 +1269,10 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
 .set-row.active { border-color: var(--cta); }
 .set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .set-generate { margin-left: auto; }
+.canonical-hint { display: block; margin-top: 2px; font-size: 11px; opacity: 0.75; }
+/* The platter takes focus so delete can remove the selection; the selected cells are the
+   focus indicator, so the wrapper's own ring is noise. */
+.platter-abs:focus { outline: none; }
 
 /* The set button is a toggle like Preview in the top bar: no fill at rest, filled on hover,
    and held filled while its detail column is open. Only the type is overridden here — the

@@ -183,7 +183,9 @@
         var manifest = planned.Manifest;
         var canvas = (double)manifest.CanvasWidth;
         <div class="platter-row">
-        <div class="platter-abs" style="width: min(100%, @(planned.Side * 104)px);">
+        <div class="platter-abs" tabindex="0" @ref="_platterRef"
+             style="width: min(100%, @(planned.Side * 104)px);"
+             @onkeydown="e => PlatterKey(group, e)">
             @foreach (var segment in RenderSegments(manifest))
             {
                 var seg = segment;
@@ -640,6 +642,7 @@
     private SlicePlacement? _placementFocus;
     private SlicePlacement? _placementAnchor;
     private readonly HashSet<SlicePlacement> _placementSelection = [];
+    private ElementReference _platterRef;
     private readonly Dictionary<SlicePlacement, (double X, double Y)> _placementDragStarts = [];
     private IReadOnlyList<SlicePlacement>? _placementSeen;
     private (double X, double Y) _placementPointerStart;
@@ -1083,6 +1086,34 @@
         State.Notify();
     }
 
+    /// <summary>Remove every selected cell from the sheet in one go — the range came from
+    /// shift-click, the removal should not be one × at a time. Indexes go in descending
+    /// order so each removal leaves the remaining ones true.</summary>
+    private void RemoveSelected(TileGroup group)
+    {
+        if (_platterSel.Count == 0)
+        {
+            return;
+        }
+        foreach (var index in _platterSel.Where(i => i < group.TileKeys.Count)
+                     .OrderByDescending(i => i))
+        {
+            group.TileKeys.RemoveAt(index);
+        }
+        ClearPlatterSelection(group);
+        State.Notify();
+    }
+
+    /// <summary>Platter keys. Delete is macOS's Backspace; the forward variant reports
+    /// "Delete" — both remove the selection, matching what the × on each cell does.</summary>
+    private void PlatterKey(TileGroup group, KeyboardEventArgs e)
+    {
+        if (e.Key is "Backspace" or "Delete")
+        {
+            RemoveSelected(group);
+        }
+    }
+
     // ---- Platter cell selection & seamless runs ----
 
     private readonly HashSet<int> _platterSel = [];
@@ -1113,8 +1144,10 @@
         return start < 0 ? [index] : Enumerable.Range(start, run.Count).ToList();
     }
 
-    private void CellClick(TileGroup group, int index, MouseEventArgs e)
+    private async Task CellClick(TileGroup group, int index, MouseEventArgs e)
     {
+        // Focus rides along with selection, so delete works straight after a click.
+        await _platterRef.FocusAsync();
         var multi = e.CtrlKey || e.MetaKey;
         if (e.ShiftKey && _platterAnchor >= 0 && _platterAnchor < group.TileKeys.Count)
         {

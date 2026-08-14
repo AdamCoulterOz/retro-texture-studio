@@ -1769,8 +1769,47 @@ public sealed class StudioState(
         return item.TileKeys.FirstOrDefault() ?? "item";
     }
 
-    /// <summary>Grey placeholder for an empty frame label: the engine's own constant.</summary>
-    public string FrameLabelPlaceholder(string key) => GetCanonical(key)?.Constant ?? key;
+    /// <summary>Grey placeholder for an empty frame label — and the frame's description in
+    /// every generation prompt, which is why it matters far beyond cosmetics.
+    ///
+    /// The engine's humanized frame description comes first: "flute", "happy",
+    /// "down · step 1/4" tell an image model what a cell depicts, where the constant it used
+    /// to fall back to — "ch-abigail-beach #7" — tells it nothing. The extraction work
+    /// (animation tables, portrait expressions, walk directions) all lands in FrameLabel, and
+    /// this was the one seam it never crossed: extracted, then dropped on the floor one field
+    /// short of the prompt.</summary>
+    public string FrameLabelPlaceholder(string key)
+    {
+        var canonical = GetCanonical(key);
+        return canonical?.FrameLabel is { Length: > 0 } frame ? frame
+            : canonical?.Constant is { Length: > 0 } constant ? constant
+            : key;
+    }
+
+    /// <summary>One compact line of the engine's own facts about a frame, for the places a
+    /// person is looking at exactly one — the kind of thing it is, the game's label for it,
+    /// and the slot's identity.</summary>
+    public string? CanonicalHint(string key)
+    {
+        if (GetCanonical(key) is not { } canonical)
+        {
+            return null;
+        }
+        var parts = new List<string>();
+        if (canonical.TypeLabel is { Length: > 0 } type)
+        {
+            parts.Add(type);
+        }
+        if (canonical.InGameLabel is { Length: > 0 } label)
+        {
+            parts.Add($"\u201c{label}\u201d");
+        }
+        if (canonical.Constant is { Length: > 0 } constant)
+        {
+            parts.Add(constant);
+        }
+        return parts.Count == 0 ? null : string.Join(" \u00b7 ", parts);
+    }
 
     public IEnumerable<string> UsedCategories() =>
         Project.Items.Select(i => i.Category)
@@ -3045,6 +3084,12 @@ public sealed class StudioState(
         if (GetMeta(tileKey).Label is { Length: > 0 } label)
         {
             return label;
+        }
+        // The engine's own description beats a made-up ordinal: a portrait strip reads
+        // happy · sad · unique rather than beach 1 · beach 2 · beach 3.
+        if (GetCanonical(tileKey)?.FrameLabel is { Length: > 0 } frame)
+        {
+            return frame;
         }
         var ordinal = set.TileKeys.IndexOf(tileKey) + 1;
         return set.Name is { Length: > 0 } ? $"{set.Name} {ordinal}" : ordinal.ToString();
