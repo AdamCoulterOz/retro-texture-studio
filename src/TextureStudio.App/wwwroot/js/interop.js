@@ -989,7 +989,7 @@ window.studioInterop.autoSizePrompt = function (el, force) {
       return;
     }
     // Innermost target wins: a cell means "insert here", its row means "append".
-    const t = e.target.closest(".frame-cell, .set-frame-row, .frame-drop-tail, .set-row, .grid-cell, .grid-drop-tail");
+    const t = e.target.closest(".frame-cell, .fgrid-cell, .set-frame-row, .frame-drop-tail, .set-row");
     if (!t) {
       clear();
       return;

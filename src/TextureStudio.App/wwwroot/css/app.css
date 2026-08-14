@@ -1333,16 +1333,17 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
 /* ---- Set detail column ---- */
 .set-pane { display: flex; flex-direction: column; gap: 10px; }
 .set-frames { display: flex; flex-direction: column; gap: 8px; }
-/* The unassigned frames as a filing grid: selection is an accent ring, and the label input
-   stays under each thumb so labelling never needs a different view. */
-.spare-help { margin: 0; }
-.spare-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
-.spare-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0;
+/* The frame grid: one filing view for the spare frames and every set. Selection is an
+   accent ring, and the label input stays under each thumb so labelling never needs a
+   different view. */
+.fgrid-help { margin: 0; }
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+.fgrid-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0;
     padding: 4px; border-radius: 6px; border: 1px solid transparent; }
-.spare-cell img { max-width: 100%; height: 64px; width: auto; object-fit: contain;
+.fgrid-cell img { max-width: 100%; height: 64px; width: auto; object-fit: contain;
     margin: 0 auto; cursor: pointer; image-rendering: pixelated; }
-.spare-cell.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
-.spare-cell .frame-label { width: 100%; min-width: 0; font-size: 11px; }
+.fgrid-cell.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.fgrid-cell .frame-label { width: 100%; min-width: 0; font-size: 11px; }
 /* One context menu, viewport-positioned; the backdrop is the close button. */
 .ctx-backdrop { position: fixed; inset: 0; z-index: 60; }
 .ctx-menu { position: fixed; z-index: 61; min-width: 180px; max-height: 60vh; overflow-y: auto;

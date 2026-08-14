@@ -54,65 +54,17 @@
     else if (State.SpareSelected && State.SelectedItem is { } spareItem)
     {
         @* The unassigned frames as a selectable grid — this column exists to FILE them.
-           Click selects, ⇧ ranges, ⌘/ctrl toggles; the selection drags onto any set row
-           in the item column as one payload, and right-click offers the same moves as a
-           menu: a brand-new set, or any existing one. Labels stay editable per frame. *@
+           One grid serves the spare frames and every named set (below); the spare view
+           just has no name/kind/description, because it is not a set. *@
         var spareFrames = State.UnassignedFrames(spareItem);
-        PruneSpareSelection(spareFrames);
         <div class="set-frames">
             @if (spareFrames.Count == 0)
             {
                 <p class="hint">Every frame belongs to a set.</p>
             }
-            else
-            {
-                <p class="hint spare-help">click selects &#183; &#8679; range &#183; &#8984; toggle
-                    &#183; drag the selection onto a set, or right-click to file it</p>
-            }
-            <div class="spare-grid">
-                @foreach (var key in spareFrames)
-                {
-                    var spareFrameKey = key;
-                    var spareFrameMeta = State.GetMeta(spareFrameKey);
-                    <div class="spare-cell @(_spareSel.Contains(spareFrameKey) ? "sel" : "")"
-                         @oncontextmenu:preventDefault
-                         @oncontextmenu="e => OpenSpareMenu(e, spareFrameKey)">
-                        <img src="@State.GetUrl(spareFrameKey)" alt="@spareFrameKey"
-                             loading="lazy" decoding="async"
-                             style="@State.AspectStyle(spareFrameKey)"
-                             title="@spareFrameKey"
-                             draggable="true" data-dnd
-                             @onclick="e => SpareClick(e, spareFrameKey, spareFrames)"
-                             @ondragstart="() => BeginSpareDrag(spareFrameKey, spareFrames)"
-                             @ondragend="EndSpareDrag" />
-                        <input class="frame-label" value="@spareFrameMeta.Label"
-                               placeholder="@State.FrameLabelPlaceholder(spareFrameKey)"
-                               @onchange="e => { spareFrameMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
-                    </div>
-                }
-            </div>
+            @FrameGrid(spareItem, null, spareFrames)
         </div>
-        @if (_spareMenuOpen)
-        {
-            <div class="ctx-backdrop" @onclick="CloseSpareMenu"
-                 @oncontextmenu:preventDefault @oncontextmenu="CloseSpareMenu"></div>
-            <div class="ctx-menu" style="left:@(_spareMenuX)px; top:@(_spareMenuY)px">
-                <button @onclick="() => CreateSetFromSelection(spareItem)">
-                    Create set from @_spareSel.Count frame@(_spareSel.Count == 1 ? "" : "s")
-                </button>
-                @if (spareItem.FrameSets.Count > 0)
-                {
-                    <div class="ctx-title">Move to</div>
-                    @foreach (var target in spareItem.FrameSets)
-                    {
-                        var menuSet = target;
-                        <button @onclick="() => MoveSelectionTo(spareItem, menuSet)">
-                            @(menuSet.Name is { Length: > 0 } ? menuSet.Name : "Untitled set")
-                        </button>
-                    }
-                }
-            </div>
-        }
+        @GridMenu(spareItem, null, spareFrames)
     }
     else if (State.SelectedItem is not { } item || State.SelectedSet is not { } frameSet ||
              !item.FrameSets.Contains(frameSet))
@@ -154,41 +106,12 @@
                 <p class="hint">No frames yet. Use a frame's ⊕ in the item column to move it
                     into this set.</p>
             }
-            @* Edit mode adds the handle and the ×; at rest the row is just the frame and its
-               label, so the common case stays uncluttered. *@
-            @foreach (var (frameKey, index) in frameSet.TileKeys.Select((k, i) => (k, i)))
-            {
-                var frameRefKey = frameKey;
-                var dropIndex = index;
-                <div class="set-frame-row"
-                     @ondrop="() => DropFrame(frameSet, dropIndex)">
-                    @if (State.FrameEditMode)
-                    {
-                        <span class="drag-handle" title="drag to reorder" draggable="true" data-dnd
-                              @ondragstart="() => _dragKey = frameRefKey"
-                              @ondragend="ResetDrag">☰</span>
-                    }
-                    <img class="frame-thumb" src="@State.GetUrl(frameRefKey)" alt="@frameRefKey" loading="lazy" decoding="async"
-                         style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(frameRefKey)"
-                         title="@frameRefKey" />
-                    @* The frame's own label — the field that used to be called Purpose.
-                       Editing it here is the same edit as editing it on the frame itself. *@
-                    <input class="frame-label" value="@State.GetMeta(frameRefKey).Label"
-                           placeholder="@State.FrameLabelPlaceholder(frameRefKey)"
-                           @onchange="e => { State.GetMeta(frameRefKey).Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
-                    @if (State.FrameEditMode)
-                    {
-                        <button class="icon-btn" title="remove from this set"
-                                @onclick="() => State.AssignFrame(item, frameRefKey, null)"><IconDismiss /></button>
-                    }
-                </div>
-            }
-            @if (State.FrameEditMode && frameSet.TileKeys.Count > 0)
-            {
-                <div class="frame-drop-tail"
-                     @ondrop="() => DropFrame(frameSet, frameSet.TileKeys.Count)">drop here to move to end</div>
-            }
+            @* The same filing grid the spare view uses. Order matters inside a set, so its
+               cells are also drop targets: dropping a dragged selection on a cell inserts
+               there, which is how a set reorders now that the handle rows are gone. *@
+            @FrameGrid(item, frameSet, frameSet.TileKeys)
         </div>
+        @GridMenu(item, frameSet, frameSet.TileKeys)
 
         <div class="set-pane-foot">
             <button class="danger-btn" title="delete this set; its frames return to the item"
@@ -202,121 +125,211 @@
 
     public void Dispose() => State.OnChange -= StateHasChanged;
 
-    private string? _dragKey;
     private ItemReference? _dragRef;
 
-    // ---- Selecting and filing the spare frames ----
+    // ---- The frame grid: one selectable, fileable view for the spare frames and every set ----
     // Selection is the grid's own; the moves go through StudioState so a drag to the item
-    // column and a right-click menu are the same operation with the same single notify.
+    // column, a drop inside the grid and the right-click menu are the same operation with
+    // the same single notify. `owner` is the set whose frames are showing — null means the
+    // spare view, whose frames have no order and cannot be a move target of themselves.
 
-    private readonly HashSet<string> _spareSel = [];
-    private string? _spareAnchor;
-    private bool _spareMenuOpen;
-    private double _spareMenuX, _spareMenuY;
+    private readonly HashSet<string> _gridSel = [];
+    private string? _gridAnchor;
+    private bool _gridMenuOpen;
+    private double _gridMenuX, _gridMenuY;
+
+    private RenderFragment FrameGrid(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
+    {
+        PruneGridSelection(frames);
+        if (frames.Count > 0)
+        {
+            <p class="hint fgrid-help">click selects &#183; &#8679; range &#183; &#8984; toggle
+                &#183; drag the selection@(owner is null ? " onto a set" : " to reorder or refile"),
+                or right-click to file it</p>
+        }
+        <div class="fgrid">
+            @foreach (var (key, index) in frames.Select((k, i) => (k, i)))
+            {
+                var cellKey = key;
+                var cellIndex = index;
+                var cellMeta = State.GetMeta(cellKey);
+                <div class="fgrid-cell @(_gridSel.Contains(cellKey) ? "sel" : "")"
+                     @oncontextmenu:preventDefault
+                     @oncontextmenu="e => OpenGridMenu(e, cellKey)"
+                     @ondrop:stopPropagation
+                     @ondrop="() => DropOnGridCell(item, owner, cellIndex)">
+                    <img src="@State.GetUrl(cellKey)" alt="@cellKey"
+                         loading="lazy" decoding="async"
+                         style="@State.AspectStyle(cellKey)"
+                         title="@cellKey"
+                         draggable="true" data-dnd
+                         @onclick="e => GridClick(e, cellKey, frames)"
+                         @ondragstart="() => BeginGridDrag(cellKey, frames)"
+                         @ondragend="EndGridDrag" />
+                    <input class="frame-label" value="@cellMeta.Label"
+                           placeholder="@State.FrameLabelPlaceholder(cellKey)"
+                           @onchange="e => { cellMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
+                </div>
+            }
+        </div>
+        @if (owner is not null && DragPayload.Keys.Count > 0)
+        {
+            <div class="frame-drop-tail"
+                 @ondrop="() => DropOnGridCell(item, owner, frames.Count)">drop here to move to end</div>
+        }
+    };
+
+    private RenderFragment GridMenu(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
+    {
+        if (!_gridMenuOpen)
+        {
+            return;
+        }
+        <div class="ctx-backdrop" @onclick="CloseGridMenu"
+             @oncontextmenu:preventDefault @oncontextmenu="CloseGridMenu"></div>
+        <div class="ctx-menu" style="left:@(_gridMenuX)px; top:@(_gridMenuY)px">
+            <button @onclick="() => CreateSetFromSelection(item, frames)">
+                Create set from @_gridSel.Count frame@(_gridSel.Count == 1 ? "" : "s")
+            </button>
+            @{
+                var targets = item.FrameSets.Where(s => !ReferenceEquals(s, owner)).ToList();
+            }
+            @if (targets.Count > 0 || owner is not null)
+            {
+                <div class="ctx-title">Move to</div>
+                @foreach (var target in targets)
+                {
+                    var menuSet = target;
+                    <button @onclick="() => MoveSelectionTo(item, frames, menuSet)">
+                        @(menuSet.Name is { Length: > 0 } ? menuSet.Name : "Untitled set")
+                    </button>
+                }
+                @if (owner is not null)
+                {
+                    <button @onclick="() => MoveSelectionTo(item, frames, null)">Unassigned</button>
+                }
+            }
+        </div>
+    };
 
     /// <summary>Frames that were filed elsewhere leave the selection; called as the grid
     /// renders, so the selection can never point at frames the grid no longer shows.</summary>
-    private void PruneSpareSelection(List<string> frames)
+    private void PruneGridSelection(List<string> frames)
     {
-        _spareSel.IntersectWith(frames);
-        if (_spareAnchor is not null && !frames.Contains(_spareAnchor))
+        _gridSel.IntersectWith(frames);
+        if (_gridAnchor is not null && !frames.Contains(_gridAnchor))
         {
-            _spareAnchor = null;
+            _gridAnchor = null;
         }
     }
 
-    private void SpareClick(MouseEventArgs e, string key, List<string> frames)
+    private void GridClick(MouseEventArgs e, string key, List<string> frames)
     {
-        if (e.ShiftKey && _spareAnchor is not null)
+        if (e.ShiftKey && _gridAnchor is not null)
         {
-            var a = frames.IndexOf(_spareAnchor);
+            var a = frames.IndexOf(_gridAnchor);
             var b = frames.IndexOf(key);
             if (a >= 0 && b >= 0)
             {
-                _spareSel.Clear();
+                _gridSel.Clear();
                 foreach (var k in frames.GetRange(Math.Min(a, b), Math.Abs(a - b) + 1))
                 {
-                    _spareSel.Add(k);
+                    _gridSel.Add(k);
                 }
             }
             return;
         }
         if (e.MetaKey || e.CtrlKey)
         {
-            if (!_spareSel.Add(key))
+            if (!_gridSel.Add(key))
             {
-                _spareSel.Remove(key);
+                _gridSel.Remove(key);
             }
         }
         else
         {
-            _spareSel.Clear();
-            _spareSel.Add(key);
+            _gridSel.Clear();
+            _gridSel.Add(key);
         }
-        _spareAnchor = key;
+        _gridAnchor = key;
     }
 
     /// <summary>The selection in grid order — moves preserve what the user sees, not the
     /// order the clicks happened in.</summary>
-    private List<string> SpareSelection(List<string> frames) =>
-        frames.Where(_spareSel.Contains).ToList();
+    private List<string> GridSelection(List<string> frames) =>
+        frames.Where(_gridSel.Contains).ToList();
 
-    private void BeginSpareDrag(string key, List<string> frames)
+    private void BeginGridDrag(string key, List<string> frames)
     {
         // Dragging an unselected frame starts a fresh selection of just it, the same as a
         // plain click would; dragging a selected one carries the whole selection.
-        if (!_spareSel.Contains(key))
+        if (!_gridSel.Contains(key))
         {
-            _spareSel.Clear();
-            _spareSel.Add(key);
-            _spareAnchor = key;
+            _gridSel.Clear();
+            _gridSel.Add(key);
+            _gridAnchor = key;
         }
-        DragPayload.Keys = SpareSelection(frames);
+        DragPayload.Keys = GridSelection(frames);
         State.Notify();
     }
 
-    private void EndSpareDrag()
+    private void EndGridDrag()
     {
-        DragPayload.Keys = [];
-        State.Notify();
-    }
-
-    private void OpenSpareMenu(MouseEventArgs e, string key)
-    {
-        if (!_spareSel.Contains(key))
+        if (DragPayload.Keys.Count > 0)
         {
-            _spareSel.Clear();
-            _spareSel.Add(key);
-            _spareAnchor = key;
+            DragPayload.Keys = [];
+            State.Notify();
         }
-        _spareMenuX = e.ClientX;
-        _spareMenuY = e.ClientY;
-        _spareMenuOpen = true;
     }
 
-    private void CloseSpareMenu() => _spareMenuOpen = false;
-
-    private void CreateSetFromSelection(TileItem item)
+    /// <summary>A drop on a grid cell inserts the payload at that cell — reorder when the
+    /// drag came from this set, a move-in at position when it came from anywhere else. On
+    /// the spare view position is meaningless, so it is just an unassign.</summary>
+    private void DropOnGridCell(TileItem item, FrameSet? owner, int index)
     {
-        _spareMenuOpen = false;
-        var keys = SpareSelection(State.UnassignedFrames(item));
+        if (DragPayload.Keys is { Count: > 0 } keys)
+        {
+            State.AssignFrames(item, keys, owner, owner is null ? -1 : index);
+        }
+        EndGridDrag();
+    }
+
+    private void OpenGridMenu(MouseEventArgs e, string key)
+    {
+        if (!_gridSel.Contains(key))
+        {
+            _gridSel.Clear();
+            _gridSel.Add(key);
+            _gridAnchor = key;
+        }
+        _gridMenuX = e.ClientX;
+        _gridMenuY = e.ClientY;
+        _gridMenuOpen = true;
+    }
+
+    private void CloseGridMenu() => _gridMenuOpen = false;
+
+    private void CreateSetFromSelection(TileItem item, List<string> frames)
+    {
+        _gridMenuOpen = false;
+        var keys = GridSelection(frames);
         if (keys.Count > 0)
         {
             // Opens the new set in this column, where naming it is the next obvious step.
             State.CreateSetFromFrames(item, keys);
         }
-        _spareSel.Clear();
+        _gridSel.Clear();
     }
 
-    private void MoveSelectionTo(TileItem item, FrameSet target)
+    private void MoveSelectionTo(TileItem item, List<string> frames, FrameSet? target)
     {
-        _spareMenuOpen = false;
-        var keys = SpareSelection(State.UnassignedFrames(item));
+        _gridMenuOpen = false;
+        var keys = GridSelection(frames);
         if (keys.Count > 0)
         {
             State.AssignFrames(item, keys, target);
         }
-        _spareSel.Clear();
+        _gridSel.Clear();
     }
 
     /// <summary>Reorder references. Same remove-then-insert as frames, including the
@@ -341,33 +354,7 @@
         State.Notify();
     }
 
-    /// <summary>Reorder within the set. The key is removed before the insert, so the target
-    /// index is taken against the list the user is actually looking at.</summary>
-    private void DropFrame(FrameSet frameSet, int index)
-    {
-        if (_dragKey is not { } key)
-        {
-            return;
-        }
-        var from = frameSet.TileKeys.IndexOf(key);
-        if (from >= 0)
-        {
-            frameSet.TileKeys.RemoveAt(from);
-            if (from < index)
-            {
-                index--;
-            }
-        }
-        frameSet.TileKeys.Insert(Math.Clamp(index, 0, frameSet.TileKeys.Count), key);
-        ResetDrag();
-        State.Notify();
-    }
-
-    private void ResetDrag()
-    {
-        _dragKey = null;
-        _dragRef = null;
-    }
+    private void ResetDrag() => _dragRef = null;
 
     private void SetKind(FrameSet frameSet, string? value)
     {

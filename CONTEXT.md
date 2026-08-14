@@ -514,15 +514,21 @@ files for a few minutes after that.
   The layout platter is "Layout · step 1 of 3", a pending result's bar is
   "Review & Revise · step 2 of 3", placement is "Adjust & Apply · step 3 of 3" —
   the steps only ever appear in that order under one open sheet.
-- **The spare row opens as a filing grid.** "Unassigned"/"Frames" opens in the
-  set column as a selectable grid — click, ⇧ range, ⌘ toggle — because that
-  column's job is to get frames INTO sets. The selection moves as one payload
-  three ways: dragged onto any set row in the item column, right-click → "Create
-  set from N frames" (which opens the new set ready to name), or right-click →
-  "Move to" an existing set. All three land in `AssignFrames`/
+- **Every frame list in the set column is one filing grid.** The spare frames
+  and every named set render through the same `FrameGrid` fragment: a selectable
+  grid — click, ⇧ range, ⌘ toggle — whose selection moves as one payload three
+  ways: dragged onto any set row in the item column, right-click → "Create set
+  from N frames" (which opens the new set ready to name), or right-click →
+  "Move to" any other set (plus "Unassigned" when a set is showing; the showing
+  set is never its own target). All of it lands in `AssignFrames`/
   `CreateSetFromFrames` — one edit, one notify, whatever the count. Labels stay
-  editable under each thumb; it still has no name/kind/description, because it
-  is not a set.
+  editable under each thumb.
+- **Order edits are drops, not an edit mode.** Inside a set the grid's cells are
+  drop targets — dropping the dragged selection on a cell inserts there, and a
+  "move to end" tail appears while a drag is live — which replaced the
+  handle-row reorder entirely. Only references still have an Edit mode; the
+  spare view accepts drops but ignores position, because spare order is just
+  item order.
 - **The inset is undone automatically at Adjust & Apply.** Sprites are composed
   inset into matte (`pad = max(4, W/10)` per side) so edges survive the model.
   Content matching (`ComputePlacement`) undoes that implicitly — except when the

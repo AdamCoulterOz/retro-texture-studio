@@ -572,11 +572,16 @@
                         ? (State.SelectedItem.FrameSets.Count == 0 ? "Frames" : "Unassigned")
                         : StudioState.SetKindLabel(State.SelectedSet!.Kind))
                 <span class="size-controls" @onclick:stopPropagation>
-                    <button class="@(State.FrameEditMode ? "active" : "")"
-                            title="@(State.FrameEditMode ? "finish editing frames" : "reorder or remove frames")"
-                            @onclick="() => { State.FrameEditMode = !State.FrameEditMode; State.Notify(); }">
-                        @(State.FrameEditMode ? "Done" : "Edit")
-                    </button>
+                    @* Only references still have an edit mode; set frames select, drag and
+                       right-click directly in their grid now. *@
+                    @if (State.ReferencesSelected)
+                    {
+                        <button class="@(State.FrameEditMode ? "active" : "")"
+                                title="@(State.FrameEditMode ? "finish editing references" : "reorder or remove references")"
+                                @onclick="() => { State.FrameEditMode = !State.FrameEditMode; State.Notify(); }">
+                            @(State.FrameEditMode ? "Done" : "Edit")
+                        </button>
+                    }
                     <button class="close-btn" title="close this column"
                             @onclick="() => { if (State.ReferencesSelected) State.SelectReferences(); else if (State.SpareSelected) State.SelectSpare(); else State.SelectSet(null); }"><IconDismiss /></button>
                 </span>

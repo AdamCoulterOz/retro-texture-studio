@@ -1559,3 +1559,20 @@ actually resolve."
 Also relearned the hard way: two stacked hot-reload patches orphaned an
 in-flight JS interop promise and the URL pump awaited it forever — every thumb
 empty, thread idle. A patched page is suspect; reload before diagnosing.
+
+## 2026-08-14: Every Set Gets the Grid
+
+"I like that unassigned grid view... can you make all the actual framesets have
+the same behaviour?" The spare view's grid became THE frame view: one
+`FrameGrid` render fragment serves the spare frames and every named set —
+same selection (click / ⇧ range / ⌘ toggle), same multi-frame drag payload,
+same right-click menu. The menu got owner-aware: "Move to" lists every set
+except the one showing, plus "Unassigned" when a set is open.
+
+Order needed a new home once the handle rows died: a set's grid cells are drop
+targets (drop the selection on a cell to insert there) and a "move to end"
+tail appears while a drag is live. Verified live on the owner's own Flute set:
+last frame dropped onto the first cell landed at the front, dropped onto the
+tail went back — original order restored exactly. Frame edit mode is gone with
+the rows; only references still have an Edit toggle, and the set column's Edit
+button now shows only for them.
