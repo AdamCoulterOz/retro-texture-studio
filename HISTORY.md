@@ -1600,3 +1600,24 @@ project path, because the preview runner reads launch.json from the session's
 launch directory. Also: a fresh page load can trip Mono's hot_reload
 component (hot_reload.c:847) when the server has stacked deltas from a rapid
 edit run — restart the server, not just the page.
+
+## 2026-08-15: "Revision failed: Out of memory"
+
+First real-workspace session on 5613 hit it. The csproj says 1GB initial /
+4GB max heap — but Emcc* settings only bind when the native runtime is
+relinked (publish/AOT); `dotnet watch` serves the prebuilt runtime, which
+starts small and grows to its own ~2GB default. A live probe of the runtime
+heap read 67MB on a fresh page: the ceiling was never ours. The revise path
+then stacked full-canvas buffers: annotated PNG + attachments held across the
+call, two decodes, a defensive clone inside CompositeRegions, the re-encode —
+while every Ready job from the session pinned its full-resolution RawPng
+forever, tab open or not.
+
+Three cuts, no behaviour change:
+- CompositeRegions blends in place (single caller owned both buffers; the
+  clone bought nothing). 130/130 tests unmoved.
+- ReviseJobAsync drops the attachment list and annotated sheet before the
+  pixel work, releases the revised decode before the encode, and no longer
+  pins the composite on job.Sheet — slicing re-decodes from RawPng on demand.
+- CloseJobTab retires Sheet/RawPng for Ready jobs whose sheet is archived;
+  OpenJob already reloads from SheetFile, and the apply path already did this.

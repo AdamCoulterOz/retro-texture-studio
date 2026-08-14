@@ -896,6 +896,15 @@ public sealed class StudioState(
     public void CloseJobTab(GenerationJob job)
     {
         OpenTabs.Remove(job);
+        // A closed tab keeps its history entry but not its pixels: the archived sheet on
+        // disk is the source of truth, and re-opening reloads it (OpenJob). Every Ready job
+        // used to pin its full-resolution PNG for the whole session, which is what starved
+        // the growth-capped dev heap out from under the revise composite.
+        if (job.SheetFile is not null && job.State == JobState.Ready)
+        {
+            job.Sheet = null;
+            job.RawPng = null;
+        }
         if (ActiveJob == job)
         {
             ActiveJob = null;
@@ -3815,16 +3824,23 @@ public sealed class StudioState(
                     : "");
             job.Prompts.Add(prompt);
             var resultPng = await GenerateWithRetryAsync(job, prompt, revisionImages);
+            // The attachments did their job; drop them before the pixel work below — this
+            // path OOMs on a growth-capped dev heap when full-canvas buffers stack up.
+            revisionImages.Clear();
+            annotatedPng = null!;
             job.SheetFile = await ArchiveRawSheetAsync("rev", resultPng, job.Group.Name)
                 ?? job.SheetFile;
             // Composite needs real pixels for both sheets — the one deliberately heavy step
-            // on the revision path (decode ×2, region blend, re-encode).
+            // on the revision path (decode ×2, in-place region blend, re-encode). The blend
+            // lands in originalSheet; the revised decode is released before the encode, and
+            // nothing pins the pixels afterwards: slicing re-decodes from RawPng on demand
+            // (EnsureJobSheetAsync), which costs a beat later instead of ~60MB forever.
             var originalSheet = await codec.DecodePngAsync(originalPng);
             var revised = await codec.DecodePngAsync(resultPng);
             var composite = RevisionTools.CompositeRegions(
                 originalSheet, revised, colored.Select(c => c.r).ToList());
+            revised = null!;
             await AttachSheetPngAsync(job, await codec.EncodePngAsync(composite));
-            job.Sheet = composite;
             job.Blocks.Clear();
             SetStatus($"'{job.Group.Name}' revision composited into the marked regions.");
         }

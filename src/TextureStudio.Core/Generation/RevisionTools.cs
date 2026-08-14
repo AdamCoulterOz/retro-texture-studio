@@ -33,14 +33,19 @@ public static class RevisionTools
 
     /// <summary>Composites <paramref name="revised"/> (resampled to the original's size if
     /// needed) into <paramref name="original"/>, only inside the regions, with a small feather
-    /// at region borders so edits blend instead of seaming.</summary>
+    /// at region borders so edits blend instead of seaming.
+    ///
+    /// Blends IN PLACE and returns <paramref name="original"/>: these are full-canvas
+    /// buffers on a memory-capped WASM heap, and the untouched pixels outside the regions
+    /// are by definition identical, so a defensive clone is a third sheet-sized allocation
+    /// buying nothing. The caller owns the image and discards it right after.</summary>
     public static RgbaImage CompositeRegions(
         RgbaImage original, RgbaImage revised, IReadOnlyList<RevisionRegion> regions, int featherPx = 4)
     {
         var fitted = revised.Width == original.Width && revised.Height == original.Height
             ? revised
             : revised.Resample(original.Width, original.Height);
-        var result = new RgbaImage(original.Width, original.Height, (byte[])original.Pixels.Clone());
+        var result = original;
         foreach (var r in regions)
         {
             var x0 = Math.Max(0, r.X);
