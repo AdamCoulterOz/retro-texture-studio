@@ -937,7 +937,27 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .job:hover { border-color: color-mix(in srgb, var(--job-ink) 45%, transparent); }
 
 /* ---- Slice placement step ---- */
-.placement-grid { display: grid; grid-template-columns: repeat(auto-fill, calc(var(--stage, 240px) + 8px)); gap: 10px; margin-top: 8px; }
+/* Adjust & Apply: one large editor on the left, the frame picker beside it. The editor
+   shows (and edits) the focused frame; the picker owns selection, and everything the
+   editor does applies to every selected frame. */
+.placement-workbench { display: flex; gap: 14px; align-items: flex-start; margin-top: 8px; flex-wrap: wrap; }
+.placement-editor { flex: none; width: calc(var(--stage, 240px) + 8px); }
+.editor-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; min-width: 0; }
+.editor-count { font-size: 11px; color: var(--muted); flex: none; }
+.editor-label { font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.placement-thumbs-col { flex: 1 1 260px; min-width: 240px; }
+.pthumbs-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+/* width is fixed and height follows each frame's own aspect, so a 1x2 walk frame is a tall
+   thumb and a portrait a square one — the shapes are legible at a glance. */
+.placement-thumbs { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: flex-start; max-height: calc(100vh - 240px); overflow-y: auto; }
+.pthumb { position: relative; width: 56px; border: 2px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 2px; }
+.pthumb img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
+.pthumb.selected { border-color: var(--accent); }
+.pthumb.focused { outline: 2px solid var(--accent); outline-offset: 1px; }
+.pthumb.excluded img { opacity: 0.3; filter: grayscale(1); }
+.pthumb.edited::after { content: ""; position: absolute; right: 3px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+.pthumb .pthumb-inc { position: absolute; left: 3px; bottom: 3px; margin: 0; opacity: 0; }
+.pthumb:hover .pthumb-inc, .pthumb.excluded .pthumb-inc { opacity: 1; }
 .placement-cell { border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); padding: 3px; background: var(--panel); }
 .placement-cell.edited { border-color: var(--accent); }
 .placement-cell.skipped .placement-stage { opacity: 0.35; cursor: default; }
@@ -1285,10 +1305,10 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 .style-ref-row .style-ref-context { flex: 1; height: 64px; min-height: 64px; resize: vertical; }
 .approved-ref { margin: 6px 0; }
 .approved-ref-thumbs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
-.approved-thumb { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated;
+.approved-thumb { height: 40px; width: auto; object-fit: contain; image-rendering: pixelated;
     background: var(--panel2); border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); cursor: pointer; }
 .approved-thumb.excluded { opacity: 0.3; filter: grayscale(1); border-style: dashed; }
-.placement-stage { position: relative; width: var(--stage, 240px); height: var(--stage, 240px); overflow: hidden; border-radius: var(--r-md); corner-shape: var(--corner);
+.placement-stage { position: relative; width: var(--stage, 240px); height: auto; overflow: hidden; border-radius: var(--r-md); corner-shape: var(--corner);
     background: repeating-conic-gradient(var(--panel2) 0% 25%, var(--panel) 0% 50%) 0 0 / 20px 20px;
     touch-action: none; user-select: none; cursor: grab; }
 .placement-stage:active { cursor: grabbing; }
@@ -1362,7 +1382,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
    sits below the body scale and lets the value carry the weight. */
 .item-props label { display: flex; flex-direction: column; align-items: stretch; gap: 2px; }
 .item-props label.toggle { flex-direction: row; align-items: center; }
-.frame-thumb { width: 40px; height: 40px; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); flex: none; }
+.frame-thumb { height: 40px; width: auto; image-rendering: pixelated; background: var(--panel2); border-radius: var(--r-md); corner-shape: var(--corner); flex: none; }
 .frame-label { width: 100%; }
 /* No pointer cursor: the heading was clickable when clicking it collapsed the column, and
    nothing has happened there since Library took that job. user-select stays — the headings

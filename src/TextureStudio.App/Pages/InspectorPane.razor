@@ -36,7 +36,7 @@
         <div class="item-hero" title="click to open large view"
              @onclick="() => OpenLightbox(item, previewKey)">
             <img src="@State.GetUrl(previewKey)" alt="preview"
-                 style="width:@(heroPx)px;height:@(heroPx)px" />
+                 style="width:@(heroPx)px;height:auto;@State.AspectStyle(previewKey)" />
             @if (item.TileKeys.Count > 1)
             {
                 <span class="hero-count">@(item.TileKeys.IndexOf(previewKey) + 1)/@item.TileKeys.Count</span>
@@ -259,7 +259,7 @@
                                  @ondrop:stopPropagation
                                  @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
                                 <img src="@State.GetUrl(stripKey)" alt="@stripKey"
-                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                                     style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(stripKey)"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, stripKey)"
                                      @ondragstart="() => BeginFrameDrag(stripKey)"
@@ -297,7 +297,7 @@
                             var spareKey = key;
                             <div class="frame-cell" title="@spareKey">
                                 <img src="@State.GetUrl(spareKey)" alt="@spareKey"
-                                     style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                                     style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(spareKey)"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, spareKey)"
                                      @ondragstart="() => BeginFrameDrag(spareKey)"

@@ -478,6 +478,26 @@ files for a few minutes after that.
   lines differ per platform and rot here; the port's own docs do not. The README
   anchors are section-numbered, so re-check them when bumping a port version.
 
+### UI conventions for sprite art
+
+- **Every frame renders in its own aspect.** `StudioState.AspectStyle(key)` pins an
+  element to the tile's native art ratio (falling back to its grid footprint before
+  originals decode), and every sprite view uses it — item cells, frame strips, the
+  inspector hero, set rows, approved-ref thumbs, seamless-run cells, placement
+  thumbnails and the placement stage. Strip thumbnails keep a constant **height**
+  and take their width from the aspect, so rows stay even while a 1×2 walk frame
+  reads as the tall thing it is. Never reintroduce a fixed square box for tile art.
+- **Adjust & Apply is a workbench: one editor, one picker.** The editor shows the
+  focused frame at stage size; the thumbnail grid beside it owns selection (click
+  replaces, ctrl/cmd toggles, shift ranges, All/One buttons). Every edit — drag,
+  nudge, scale, rotation, align, match, reset, and the include toggle — applies to
+  **every selected frame**, which is how a walk cycle is adjusted as one thing.
+  The selection is never empty, so the editor always has a frame. Tab steps
+  through the selection when it holds more than one frame, otherwise through all.
+- **The stage is the tile's shape.** Pointer maths converts px→cell fractions per
+  axis (width from `--stage`, height from the aspect), so drags stay exact on
+  non-square tiles.
+
 ### Performance (WASM is single-threaded)
 
 - **No multi-megapixel C# loops or big buffer marshals on hot paths.** Compose,

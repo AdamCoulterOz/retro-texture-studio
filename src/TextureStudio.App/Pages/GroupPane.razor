@@ -220,6 +220,7 @@
                             var index = memberIndex;
                             var key = manifest.Cells[index].TileKey;
                             <div class="run-cell @(_dropTarget == index ? "drop-target" : "")"
+                                 style="@State.AspectStyle(key)"
                                  @onclick="e => CellClick(group, index, e)"
                                  @ondragenter="() => _dropTarget = index"
                                  @ondragover:preventDefault
@@ -279,6 +280,7 @@
                             var excluded = group.ApprovedRefExcluded.Contains(key);
                             <img class="approved-thumb @(excluded ? "excluded" : "")"
                                  src="@State.GetRedrawArtUrl(key)" alt="@key"
+                                 style="@State.AspectStyle(key)"
                                  title="@key, click to @(excluded ? "include" : "exclude")"
                                  @onclick="() => ToggleApprovedRefKey(group, key)" />
                         }
@@ -467,106 +469,153 @@
                                 back to the automatic placement, <kbd>0</kbd></div>
                             <div class="help-row"><span class="help-what"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 10.5C9.38071 10.5 10.5 9.38071 10.5 8C10.5 6.61929 9.38071 5.5 8 5.5C6.61929 5.5 5.5 6.61929 5.5 8C5.5 9.38071 6.61929 10.5 8 10.5ZM8.5 1.5C8.5 1.22386 8.27614 1 8 1C7.72386 1 7.5 1.22386 7.5 1.5V3.02487C5.13785 3.2594 3.25932 5.13788 3.02471 7.5H1.5C1.22386 7.5 1 7.72386 1 8C1 8.27614 1.22386 8.5 1.5 8.5H3.02467C3.25912 10.8623 5.13773 12.741 7.5 12.9755V14.5C7.5 14.7761 7.72386 15 8 15C8.27614 15 8.5 14.7761 8.5 14.5V12.9755C10.8623 12.741 12.7409 10.8623 12.9753 8.5H14.4999C14.7761 8.5 14.9999 8.27614 14.9999 8C14.9999 7.72386 14.7761 7.5 14.4999 7.5H12.9753C12.7407 5.13788 10.8621 3.2594 8.5 3.02487V1.5ZM8 12.0002C5.79086 12.0002 4 10.2093 4 8.00018C4 5.79104 5.79086 4.00018 8 4.00018C10.2091 4.00018 12 5.79104 12 8.00018C12 10.2093 10.2091 12.0002 8 12.0002Z" fill="currentColor"/></svg> Match</span>
                                 align to the currently applied redraw's bounds, <kbd>a</kbd></div>
-                            <div class="help-row"><span class="help-what"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5C2 1.22386 2.22386 1 2.5 1C2.77614 1 3 1.22386 3 1.5V14.5C3 14.7761 2.77614 15 2.5 15C2.22386 15 2 14.7761 2 14.5V1.5ZM5.75 2C4.7835 2 4 2.7835 4 3.75L4 5.25C4 6.2165 4.7835 7 5.75 7L12.25 7C13.2165 7 14 6.2165 14 5.25V3.75C14 2.7835 13.2165 2 12.25 2L5.75 2ZM5 3.75C5 3.33579 5.33579 3 5.75 3L12.25 3C12.6642 3 13 3.33579 13 3.75V5.25C13 5.66421 12.6642 6 12.25 6L5.75 6C5.33579 6 5 5.66421 5 5.25L5 3.75ZM5.75 9C4.7835 9 4 9.7835 4 10.75L4 12.25C4 13.2165 4.7835 14 5.75 14H10.25C11.2165 14 12 13.2165 12 12.25V10.75C12 9.7835 11.2165 9 10.25 9L5.75 9ZM5 10.75C5 10.3358 5.33579 10 5.75 10H10.25C10.6642 10 11 10.3358 11 10.75V12.25C11 12.6642 10.6642 13 10.25 13H5.75C5.33579 13 5 12.6642 5 12.25L5 10.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 7.5C15 7.77614 14.7761 8 14.5 8H14V9.25C14 10.2165 13.2165 11 12.25 11H10.75C9.7835 11 9 10.2165 9 9.25V8H7V10.25C7 11.2165 6.2165 12 5.25 12H3.75C2.7835 12 2 11.2165 2 10.25V8H1.5C1.22386 8 1 7.77614 1 7.5C1 7.22386 1.22386 7 1.5 7H2V4.75C2 3.7835 2.7835 3 3.75 3H5.25C6.2165 3 7 3.7835 7 4.75V7H9V5.75C9 4.7835 9.7835 4 10.75 4H12.25C13.2165 4 14 4.7835 14 5.75V7H14.5C14.7761 7 15 7.22386 15 7.5ZM3 10.25C3 10.6642 3.33579 11 3.75 11H5.25C5.66421 11 6 10.6642 6 10.25V4.75C6 4.33579 5.66421 4 5.25 4H3.75C3.33579 4 3 4.33579 3 4.75V10.25ZM10 9.25C10 9.66421 10.3358 10 10.75 10H12.25C12.6642 10 13 9.66421 13 9.25V5.75C13 5.33579 12.6642 5 12.25 5H10.75C10.3358 5 10 5.33579 10 5.75V9.25Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 1.5C14 1.22386 13.7761 1 13.5 1C13.2239 1 13 1.22386 13 1.5V14.5C13 14.7761 13.2239 15 13.5 15C13.7761 15 14 14.7761 14 14.5V1.5ZM10.25 2C11.2165 2 12 2.7835 12 3.75V5.25C12 6.2165 11.2165 7 10.25 7L3.75 7C2.7835 7 2 6.2165 2 5.25V3.75C2 2.7835 2.7835 2 3.75 2L10.25 2ZM11 3.75C11 3.33579 10.6642 3 10.25 3L3.75 3C3.33579 3 3 3.33579 3 3.75V5.25C3 5.66421 3.33579 6 3.75 6L10.25 6C10.6642 6 11 5.66421 11 5.25V3.75ZM10.25 9C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H5.75C4.7835 14 4 13.2165 4 12.25V10.75C4 9.7835 4.7835 9 5.75 9L10.25 9ZM11 10.75C11 10.3358 10.6642 10 10.25 10H5.75C5.33579 10 5 10.3358 5 10.75V12.25C5 12.6642 5.33579 13 5.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 2C1.22386 2 1 2.22386 1 2.5C1 2.77614 1.22386 3 1.5 3H14.5C14.7761 3 15 2.77614 15 2.5C15 2.22386 14.7761 2 14.5 2H1.5ZM2 5.75C2 4.7835 2.7835 4 3.75 4L5.25 4C6.2165 4 7 4.7835 7 5.75L7 12.25C7 13.2165 6.2165 14 5.25 14H3.75C2.7835 14 2 13.2165 2 12.25L2 5.75ZM3.75 5C3.33579 5 3 5.33579 3 5.75L3 12.25C3 12.6642 3.33579 13 3.75 13H5.25C5.66421 13 6 12.6642 6 12.25L6 5.75C6 5.33579 5.66421 5 5.25 5L3.75 5ZM9 5.75C9 4.7835 9.7835 4 10.75 4L12.25 4C13.2165 4 14 4.7835 14 5.75V10.25C14 11.2165 13.2165 12 12.25 12H10.75C9.7835 12 9 11.2165 9 10.25L9 5.75ZM10.75 5C10.3358 5 10 5.33579 10 5.75V10.25C10 10.6642 10.3358 11 10.75 11H12.25C12.6642 11 13 10.6642 13 10.25V5.75C13 5.33579 12.6642 5 12.25 5L10.75 5Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 15C8.22386 15 8 14.7761 8 14.5V14H6.75C5.7835 14 5 13.2165 5 12.25V10.75C5 9.7835 5.7835 9 6.75 9H8V7H5.75C4.7835 7 4 6.2165 4 5.25V3.75C4 2.7835 4.7835 2 5.75 2H8V1.5C8 1.22386 8.22386 1 8.5 1C8.77614 1 9 1.22386 9 1.5V2H11.25C12.2165 2 13 2.7835 13 3.75V5.25C13 6.2165 12.2165 7 11.25 7H9V9H10.25C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H9V14.5C9 14.7761 8.77614 15 8.5 15ZM5.75 3C5.33579 3 5 3.33579 5 3.75V5.25C5 5.66421 5.33579 6 5.75 6H11.25C11.6642 6 12 5.66421 12 5.25V3.75C12 3.33579 11.6642 3 11.25 3H5.75ZM6.75 10C6.33579 10 6 10.3358 6 10.75V12.25C6 12.6642 6.33579 13 6.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75C11 10.3358 10.6642 10 10.25 10H6.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 14C1.22386 14 1 13.7761 1 13.5C1 13.2239 1.22386 13 1.5 13H14.5C14.7761 13 15 13.2239 15 13.5C15 13.7761 14.7761 14 14.5 14H1.5ZM2 10.25C2 11.2165 2.7835 12 3.75 12H5.25C6.2165 12 7 11.2165 7 10.25L7 3.75C7 2.7835 6.2165 2 5.25 2H3.75C2.7835 2 2 2.7835 2 3.75L2 10.25ZM3.75 11C3.33579 11 3 10.6642 3 10.25L3 3.75C3 3.33579 3.33579 3 3.75 3H5.25C5.66421 3 6 3.33579 6 3.75L6 10.25C6 10.6642 5.66421 11 5.25 11H3.75ZM9 10.25C9 11.2165 9.7835 12 10.75 12H12.25C13.2165 12 14 11.2165 14 10.25V5.75C14 4.7835 13.2165 4 12.25 4H10.75C9.7835 4 9 4.7835 9 5.75L9 10.25ZM10.75 11C10.3358 11 10 10.6642 10 10.25V5.75C10 5.33579 10.3358 5 10.75 5H12.25C12.6642 5 13 5.33579 13 5.75V10.25C13 10.6642 12.6642 11 12.25 11H10.75Z" fill="currentColor"/></svg></span>
+                            <div class="help-row"><span class="help-what"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5C2 1.22386 2.22386 1 2.5 1C2.77614 1 3 1.22386 3 1.5V14.5C3 14.7761 2.77614 15 2.5 15C2.22386 15 2 14.7761 2 14.5V1.5ZM5.75 2C4.7835 2 4 2.7835 4 3.75L4 5.25C4 6.2165 4.7835 7 5.75 7L12.25 7C13.2165 7 14 6.2165 14 5.25V3.75C14 2.7835 13.2165 2 12.25 2L5.75 2ZM5 3.75C5 3.33579 5.33579 3 5.75 3L12.25 3C12.6642 3 13 3.33579 13 3.75V5.25C13 5.66421 12.6642 6 12.25 6L5.75 6C5.33579 6 5 5.66421 5 5.25L5 3.75ZM5.75 9C4.7835 9 4 9.7835 4 10.75L4 12.25C4 13.2165 4.7835 14 5.75 14H10.25C11.2165 14 12 13.2165 12 12.25V10.75C12 9.7835 11.2165 9 10.25 9L5.75 9ZM5 10.75C5 10.3358 5.33579 10 5.75 10H10.25C10.6642 10 11 10.3358 11 10.75V12.25C11 12.6642 10.6642 13 10.25 13H5.75C5.33579 13 5 12.6642 5 12.25L5 10.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 15C8.22386 15 8 14.7761 8 14.5V14H6.75C5.7835 14 5 13.2165 5 12.25V10.75C5 9.7835 5.7835 9 6.75 9H8V7H5.75C4.7835 7 4 6.2165 4 5.25V3.75C4 2.7835 4.7835 2 5.75 2H8V1.5C8 1.22386 8.22386 1 8.5 1C8.77614 1 9 1.22386 9 1.5V2H11.25C12.2165 2 13 2.7835 13 3.75V5.25C13 6.2165 12.2165 7 11.25 7H9V9H10.25C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H9V14.5C9 14.7761 8.77614 15 8.5 15ZM5.75 3C5.33579 3 5 3.33579 5 3.75V5.25C5 5.66421 5.33579 6 5.75 6H11.25C11.6642 6 12 5.66421 12 5.25V3.75C12 3.33579 11.6642 3 11.25 3H5.75ZM6.75 10C6.33579 10 6 10.3358 6 10.75V12.25C6 12.6642 6.33579 13 6.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75C11 10.3358 10.6642 10 10.25 10H6.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 1.5C14 1.22386 13.7761 1 13.5 1C13.2239 1 13 1.22386 13 1.5V14.5C13 14.7761 13.2239 15 13.5 15C13.7761 15 14 14.7761 14 14.5V1.5ZM10.25 2C11.2165 2 12 2.7835 12 3.75V5.25C12 6.2165 11.2165 7 10.25 7L3.75 7C2.7835 7 2 6.2165 2 5.25V3.75C2 2.7835 2.7835 2 3.75 2L10.25 2ZM11 3.75C11 3.33579 10.6642 3 10.25 3L3.75 3C3.33579 3 3 3.33579 3 3.75V5.25C3 5.66421 3.33579 6 3.75 6L10.25 6C10.6642 6 11 5.66421 11 5.25V3.75ZM10.25 9C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H5.75C4.7835 14 4 13.2165 4 12.25V10.75C4 9.7835 4.7835 9 5.75 9L10.25 9ZM11 10.75C11 10.3358 10.6642 10 10.25 10H5.75C5.33579 10 5 10.3358 5 10.75V12.25C5 12.6642 5.33579 13 5.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 2C1.22386 2 1 2.22386 1 2.5C1 2.77614 1.22386 3 1.5 3H14.5C14.7761 3 15 2.77614 15 2.5C15 2.22386 14.7761 2 14.5 2H1.5ZM2 5.75C2 4.7835 2.7835 4 3.75 4L5.25 4C6.2165 4 7 4.7835 7 5.75L7 12.25C7 13.2165 6.2165 14 5.25 14H3.75C2.7835 14 2 13.2165 2 12.25L2 5.75ZM3.75 5C3.33579 5 3 5.33579 3 5.75L3 12.25C3 12.6642 3.33579 13 3.75 13H5.25C5.66421 13 6 12.6642 6 12.25L6 5.75C6 5.33579 5.66421 5 5.25 5L3.75 5ZM9 5.75C9 4.7835 9.7835 4 10.75 4L12.25 4C13.2165 4 14 4.7835 14 5.75V10.25C14 11.2165 13.2165 12 12.25 12H10.75C9.7835 12 9 11.2165 9 10.25L9 5.75ZM10.75 5C10.3358 5 10 5.33579 10 5.75V10.25C10 10.6642 10.3358 11 10.75 11H12.25C12.6642 11 13 10.6642 13 10.25V5.75C13 5.33579 12.6642 5 12.25 5L10.75 5Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 7.5C15 7.77614 14.7761 8 14.5 8H14V9.25C14 10.2165 13.2165 11 12.25 11H10.75C9.7835 11 9 10.2165 9 9.25V8H7V10.25C7 11.2165 6.2165 12 5.25 12H3.75C2.7835 12 2 11.2165 2 10.25V8H1.5C1.22386 8 1 7.77614 1 7.5C1 7.22386 1.22386 7 1.5 7H2V4.75C2 3.7835 2.7835 3 3.75 3H5.25C6.2165 3 7 3.7835 7 4.75V7H9V5.75C9 4.7835 9.7835 4 10.75 4H12.25C13.2165 4 14 4.7835 14 5.75V7H14.5C14.7761 7 15 7.22386 15 7.5ZM3 10.25C3 10.6642 3.33579 11 3.75 11H5.25C5.66421 11 6 10.6642 6 10.25V4.75C6 4.33579 5.66421 4 5.25 4H3.75C3.33579 4 3 4.33579 3 4.75V10.25ZM10 9.25C10 9.66421 10.3358 10 10.75 10H12.25C12.6642 10 13 9.66421 13 9.25V5.75C13 5.33579 12.6642 5 12.25 5H10.75C10.3358 5 10 5.33579 10 5.75V9.25Z" fill="currentColor"/></svg><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 14C1.22386 14 1 13.7761 1 13.5C1 13.2239 1.22386 13 1.5 13H14.5C14.7761 13 15 13.2239 15 13.5C15 13.7761 14.7761 14 14.5 14H1.5ZM2 10.25C2 11.2165 2.7835 12 3.75 12H5.25C6.2165 12 7 11.2165 7 10.25L7 3.75C7 2.7835 6.2165 2 5.25 2H3.75C2.7835 2 2 2.7835 2 3.75L2 10.25ZM3.75 11C3.33579 11 3 10.6642 3 10.25L3 3.75C3 3.33579 3.33579 3 3.75 3H5.25C5.66421 3 6 3.33579 6 3.75L6 10.25C6 10.6642 5.66421 11 5.25 11H3.75ZM9 10.25C9 11.2165 9.7835 12 10.75 12H12.25C13.2165 12 14 11.2165 14 10.25V5.75C14 4.7835 13.2165 4 12.25 4H10.75C9.7835 4 9 4.7835 9 5.75L9 10.25ZM10.75 11C10.3358 11 10 10.6642 10 10.25V5.75C10 5.33579 10.3358 5 10.75 5H12.25C12.6642 5 13 5.33579 13 5.75V10.25C13 10.6642 12.6642 11 12.25 11H10.75Z" fill="currentColor"/></svg></span>
                                 align on visible pixels, <kbd>l</kbd> <kbd>c</kbd> <kbd>r</kbd> <kbd>t</kbd> <kbd>m</kbd> <kbd>b</kbd></div>
                             <div class="help-row"><span class="help-what">Frames</span>
-                                <kbd>tab</kbd> / <kbd>shift</kbd>+<kbd>tab</kbd> move between frames</div>
+                                click a thumbnail to edit it; <kbd>tab</kbd> / <kbd>shift</kbd>+<kbd>tab</kbd> step through</div>
+                            <div class="help-row"><span class="help-what">Batches</span>
+                                <kbd>ctrl/cmd</kbd>-click adds a frame, <kbd>shift</kbd>-click a range — every
+                                edit (and the include toggle) then applies to all selected frames</div>
                             <div class="help-row"><span class="help-what">Keep as-is</span>
                                 the ghost underneath is the original; untick any tile to keep its existing art</div>
                         </div>
                     }
-                    <div class="placement-grid" style="--stage:@(_placementPx)px">
-                        @foreach (var placement in job.Placements)
-                        {
-                            var p = placement;
-                            <div class="placement-cell @(p.Edited ? "edited" : "") @(p.Included ? "" : "skipped") @(_placementFocus == p ? "focused" : "")">
-                                @if (p.IsSprite)
+                    EnsurePlacementState(job);
+                    @if (_placementFocus is { } focus)
+                    {
+                        var selectedCount = SelectedPlacements(job).Count();
+                        var canEdit = EditTargets(job).Any();
+                        <div class="placement-workbench" style="--stage:@(_placementPx)px">
+                            @* One frame, one editor. The grid alongside is where frames are
+                               picked — and multi-picked — and this is where the picked ones are
+                               edited. Every control here writes to EVERY selected frame, so a
+                               walk cycle nudges, scales and toggles as one thing. *@
+                            <div class="placement-cell placement-editor @(focus.Edited ? "edited" : "") @(focus.Included ? "" : "skipped")">
+                                <div class="editor-nav">
+                                    <button class="icon-btn placement-reset" title="previous frame (shift+tab)"
+                                            @onclick="() => StepFocus(job, -1)">&#8249;</button>
+                                    <span class="editor-count">@(job.Placements.IndexOf(focus) + 1)/@job.Placements.Count</span>
+                                    <button class="icon-btn placement-reset" title="next frame (tab)"
+                                            @onclick="() => StepFocus(job, +1)">&#8250;</button>
+                                    <span class="editor-label" title="@focus.TileKey">@PlacementLabel(focus)</span>
+                                    <span class="bar-spacer"></span>
+                                    @if (selectedCount > 1)
+                                    {
+                                        <span class="pill pill-ready"
+                                              title="every change here applies to all @selectedCount selected frames">@(selectedCount)&#215;</span>
+                                    }
+                                </div>
+                                @if (focus.IsSprite)
                                 {
-                                    <div class="placement-stage" tabindex="0"
-                                         @ref="_stageRefs[p]"
-                                         @onpointerdown="e => PlacementDown(p, e)"
+                                    @* The stage is the tile's own shape — the aspect comes from the
+                                       native art, so nothing is stretched into a square and what is
+                                       dragged here is what packing will do. *@
+                                    <div class="placement-stage" tabindex="0" style="@State.AspectStyle(focus.TileKey)"
+                                         @onpointerdown="e => PlacementDown(job, e)"
                                          @onpointerdown:preventDefault
-                                         @onpointermove="e => PlacementMove(p, e)"
+                                         @onpointermove="PlacementMove"
                                          @onpointerup="PlacementUp"
                                          @onpointerleave="PlacementUp"
-                                         @onfocus="() => _placementFocus = p"
                                          @onblur="() => _scaleHeld = false"
-                                         @onkeydown="e => PlacementKey(p, e)"
+                                         @onkeydown="e => PlacementKey(job, e)"
                                          @onkeydown:preventDefault
                                          @onkeyup="PlacementKeyUp">
-                                        <img class="placement-ghost" src="@State.GetOriginalUrl(p.TileKey)"
+                                        <img class="placement-ghost" src="@State.GetOriginalUrl(focus.TileKey)"
                                              alt="original" draggable="false" />
-                                        <span class="cell-label placement-id">@PlacementLabel(p)</span>
-                                        @if (p.PreviewUrl is not null)
+                                        @if (focus.PreviewUrl is not null)
                                         {
-                                            <img class="placement-art" src="@p.PreviewUrl" alt="@p.TileKey"
-                                                 draggable="false" style="@PlacementStyle(p)" />
+                                            <img class="placement-art" src="@focus.PreviewUrl" alt="@focus.TileKey"
+                                                 draggable="false" style="@PlacementStyle(focus)" />
                                         }
                                     </div>
                                 }
                                 else
                                 {
-                                    <div class="placement-stage wall">
-                                        <span class="cell-label placement-id">@PlacementLabel(p)</span>
-                                        @if (p.PreviewUrl is not null)
+                                    <div class="placement-stage wall" style="@State.AspectStyle(focus.TileKey)">
+                                        @if (focus.PreviewUrl is not null)
                                         {
-                                            <img class="placement-art wall" src="@p.PreviewUrl"
-                                                 alt="@p.TileKey" draggable="false" />
+                                            <img class="placement-art wall" src="@focus.PreviewUrl"
+                                                 alt="@focus.TileKey" draggable="false" />
                                         }
                                     </div>
                                 }
                                 <div class="placement-controls">
-                                    <input type="checkbox" title="include this tile in the import"
-                                           checked="@p.Included"
-                                           @onchange="e => { p.Included = (bool)e.Value!; State.SchedulePlacementSave(); }" />
-                                    @if (p.IsSprite)
+                                    <input type="checkbox"
+                                           title="@(selectedCount > 1 ? $"include or exclude all {selectedCount} selected tiles" : "include this tile in the import")"
+                                           checked="@focus.Included"
+                                           @onchange="e => BatchInclude(job, (bool)e.Value!)" />
+                                    @if (focus.IsSprite)
                                     {
-                                        <input type="range" min="10" max="250" disabled="@(!p.Included)"
-                                               value="@((int)Math.Round(p.Scale * 100))"
-                                               @oninput="e => SetPlacementScale(p, e)" />
-                                        <span class="placement-scale">@((int)Math.Round(p.Scale * 100))%</span>
-                                        @if (State.HasRedraw(p.TileKey))
+                                        <input type="range" min="10" max="250" disabled="@(!canEdit)"
+                                               value="@((int)Math.Round(focus.Scale * 100))"
+                                               @oninput="e => SetPlacementScale(job, e)" />
+                                        <span class="placement-scale">@((int)Math.Round(focus.Scale * 100))%</span>
+                                        @if (State.HasRedraw(focus.TileKey))
                                         {
                                             <button class="icon-btn placement-reset" title="align art to the currently applied redraw's bounds (a)"
-                                                    disabled="@(!p.Included)"
-                                                    @onclick="() => { MatchApplied(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.35355 3.64645C5.54882 3.84171 5.54882 4.15829 5.35355 4.35355L4.70711 5H7.5C7.77614 5 8 5.22386 8 5.5C8 5.77614 7.77614 6 7.5 6H4.70711L5.35355 6.64645C5.54882 6.84171 5.54882 7.15829 5.35355 7.35355C5.15829 7.54882 4.84171 7.54882 4.64645 7.35355L3.14645 5.85355C2.95118 5.65829 2.95118 5.34171 3.14645 5.14645L4.64645 3.64645C4.84171 3.45118 5.15829 3.45118 5.35355 3.64645ZM5.5 9C4.11929 9 3 10.1193 3 11.5V14.5C3 15.8807 4.11929 17 5.5 17H14.5C15.8807 17 17 15.8807 17 14.5V11.5C17 10.1193 15.8807 9 14.5 9H5.5ZM4 11.5C4 10.6716 4.67157 10 5.5 10H14.5C15.3284 10 16 10.6716 16 11.5V14.5C16 15.3284 15.3284 16 14.5 16H5.5C4.67157 16 4 15.3284 4 14.5V11.5ZM6 12.5C5.72386 12.5 5.5 12.7239 5.5 13C5.5 13.2761 5.72386 13.5 6 13.5H14C14.2761 13.5 14.5 13.2761 14.5 13C14.5 12.7239 14.2761 12.5 14 12.5H6ZM14.6464 4.35355C14.4512 4.15829 14.4512 3.84171 14.6464 3.64645C14.8417 3.45118 15.1583 3.45118 15.3536 3.64645L16.8536 5.14645C17.0488 5.34171 17.0488 5.65829 16.8536 5.85355L15.3536 7.35355C15.1583 7.54882 14.8417 7.54882 14.6464 7.35355C14.4512 7.15829 14.4512 6.84171 14.6464 6.64645L15.2929 6H12.5C12.2239 6 12 5.77614 12 5.5C12 5.22386 12.2239 5 12.5 5H15.2929L14.6464 4.35355Z" fill="currentColor"/></svg></button>
+                                                    disabled="@(!canEdit)"
+                                                    @onclick="() => ForTargets(job, MatchApplied)"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.35355 3.64645C5.54882 3.84171 5.54882 4.15829 5.35355 4.35355L4.70711 5H7.5C7.77614 5 8 5.22386 8 5.5C8 5.77614 7.77614 6 7.5 6H4.70711L5.35355 6.64645C5.54882 6.84171 5.54882 7.15829 5.35355 7.35355C5.15829 7.54882 4.84171 7.54882 4.64645 7.35355L3.14645 5.85355C2.95118 5.65829 2.95118 5.34171 3.14645 5.14645L4.64645 3.64645C4.84171 3.45118 5.15829 3.45118 5.35355 3.64645ZM5.5 9C4.11929 9 3 10.1193 3 11.5V14.5C3 15.8807 4.11929 17 5.5 17H14.5C15.8807 17 17 15.8807 17 14.5V11.5C17 10.1193 15.8807 9 14.5 9H5.5ZM4 11.5C4 10.6716 4.67157 10 5.5 10H14.5C15.3284 10 16 10.6716 16 11.5V14.5C16 15.3284 15.3284 16 14.5 16H5.5C4.67157 16 4 15.3284 4 14.5V11.5ZM6 12.5C5.72386 12.5 5.5 12.7239 5.5 13C5.5 13.2761 5.72386 13.5 6 13.5H14C14.2761 13.5 14.5 13.2761 14.5 13C14.5 12.7239 14.2761 12.5 14 12.5H6ZM14.6464 4.35355C14.4512 4.15829 14.4512 3.84171 14.6464 3.64645C14.8417 3.45118 15.1583 3.45118 15.3536 3.64645L16.8536 5.14645C17.0488 5.34171 17.0488 5.65829 16.8536 5.85355L15.3536 7.35355C15.1583 7.54882 14.8417 7.54882 14.6464 7.35355C14.4512 7.15829 14.4512 6.84171 14.6464 6.64645L15.2929 6H12.5C12.2239 6 12 5.77614 12 5.5C12 5.22386 12.2239 5 12.5 5H15.2929L14.6464 4.35355Z" fill="currentColor"/></svg></button>
                                         }
                                         <button class="icon-btn placement-reset" title="back to auto placement (0)"
-                                                disabled="@(!p.Included)"
-                                                @onclick="() => { ResetPlacement(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.85355 2.64645C6.04882 2.84171 6.04882 3.15829 5.85355 3.35355L4.20711 5H11C14.3137 5 17 7.68629 17 11C17 14.3137 14.3137 17 11 17C7.68629 17 5 14.3137 5 11C5 10.7239 5.22386 10.5 5.5 10.5C5.77614 10.5 6 10.7239 6 11C6 13.7614 8.23858 16 11 16C13.7614 16 16 13.7614 16 11C16 8.23858 13.7614 6 11 6H4.20711L5.85355 7.64645C6.04882 7.84171 6.04882 8.15829 5.85355 8.35355C5.65829 8.54882 5.34171 8.54882 5.14645 8.35355L2.64645 5.85355C2.45118 5.65829 2.45118 5.34171 2.64645 5.14645L5.14645 2.64645C5.34171 2.45118 5.65829 2.45118 5.85355 2.64645Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)"
+                                                @onclick="() => ForTargets(job, ResetPlacement)"><svg width="16" height="16" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M5.85355 2.64645C6.04882 2.84171 6.04882 3.15829 5.85355 3.35355L4.20711 5H11C14.3137 5 17 7.68629 17 11C17 14.3137 14.3137 17 11 17C7.68629 17 5 14.3137 5 11C5 10.7239 5.22386 10.5 5.5 10.5C5.77614 10.5 6 10.7239 6 11C6 13.7614 8.23858 16 11 16C13.7614 16 16 13.7614 16 11C16 8.23858 13.7614 6 11 6H4.20711L5.85355 7.64645C6.04882 7.84171 6.04882 8.15829 5.85355 8.35355C5.65829 8.54882 5.34171 8.54882 5.14645 8.35355L2.64645 5.85355C2.45118 5.65829 2.45118 5.34171 2.64645 5.14645L5.14645 2.64645C5.34171 2.45118 5.65829 2.45118 5.85355 2.64645Z" fill="currentColor"/></svg></button>
                                     }
                                     else
                                     {
                                         <span class="placement-scale">wall</span>
                                     }
                                 </div>
-                                @if (p.IsSprite)
+                                @if (focus.IsSprite)
                                 {
                                     <div class="placement-rot">
                                         <span class="placement-scale"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8 3C5.23858 3 3 5.23858 3 8C3 8.27614 2.77614 8.5 2.5 8.5C2.22386 8.5 2 8.27614 2 8C2 4.68629 4.68629 2 8 2C11.3137 2 14 4.68629 14 8C14 9.79253 13.2139 11.4009 11.9686 12.5H13C13.2761 12.5 13.5 12.7239 13.5 13C13.5 13.2761 13.2761 13.5 13 13.5H10.5C10.2239 13.5 10 13.2761 10 13V12.911C9.99986 12.9041 9.99986 12.8973 10 12.8904V10.5C10 10.2239 10.2239 10 10.5 10C10.7761 10 11 10.2239 11 10.5V12.0005C12.215 11.0878 13 9.63527 13 8C13 5.23858 10.7614 3 8 3ZM6 8C6 6.89543 6.89543 6 8 6C9.10457 6 10 6.89543 10 8C10 9.10457 9.10457 10 8 10C6.89543 10 6 9.10457 6 8ZM8 7C7.44772 7 7 7.44772 7 8C7 8.55228 7.44772 9 8 9C8.55228 9 9 8.55228 9 8C9 7.44772 8.55228 7 8 7Z" fill="currentColor"/></svg></span>
-                                        <input type="range" min="-180" max="180" step="1" disabled="@(!p.Included)"
-                                               value="@((int)Math.Round(p.Rotation))"
-                                               @oninput="e => SetPlacementRotation(p, e)" />
-                                        <span class="placement-scale">@((int)Math.Round(p.Rotation))°</span>
+                                        <input type="range" min="-180" max="180" step="1" disabled="@(!canEdit)"
+                                               value="@((int)Math.Round(focus.Rotation))"
+                                               @oninput="e => SetPlacementRotation(job, e)" />
+                                        <span class="placement-scale">@((int)Math.Round(focus.Rotation))&#176;</span>
                                     </div>
                                     <div class="placement-align">
                                         <button class="icon-btn placement-reset" title="align left on visible pixels (l)"
-                                                disabled="@(!p.Included)" @onclick="() => { AlignLeft(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5C2 1.22386 2.22386 1 2.5 1C2.77614 1 3 1.22386 3 1.5V14.5C3 14.7761 2.77614 15 2.5 15C2.22386 15 2 14.7761 2 14.5V1.5ZM5.75 2C4.7835 2 4 2.7835 4 3.75L4 5.25C4 6.2165 4.7835 7 5.75 7L12.25 7C13.2165 7 14 6.2165 14 5.25V3.75C14 2.7835 13.2165 2 12.25 2L5.75 2ZM5 3.75C5 3.33579 5.33579 3 5.75 3L12.25 3C12.6642 3 13 3.33579 13 3.75V5.25C13 5.66421 12.6642 6 12.25 6L5.75 6C5.33579 6 5 5.66421 5 5.25L5 3.75ZM5.75 9C4.7835 9 4 9.7835 4 10.75L4 12.25C4 13.2165 4.7835 14 5.75 14H10.25C11.2165 14 12 13.2165 12 12.25V10.75C12 9.7835 11.2165 9 10.25 9L5.75 9ZM5 10.75C5 10.3358 5.33579 10 5.75 10H10.25C10.6642 10 11 10.3358 11 10.75V12.25C11 12.6642 10.6642 13 10.25 13H5.75C5.33579 13 5 12.6642 5 12.25L5 10.75Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, AlignLeft)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 1.5C2 1.22386 2.22386 1 2.5 1C2.77614 1 3 1.22386 3 1.5V14.5C3 14.7761 2.77614 15 2.5 15C2.22386 15 2 14.7761 2 14.5V1.5ZM5.75 2C4.7835 2 4 2.7835 4 3.75L4 5.25C4 6.2165 4.7835 7 5.75 7L12.25 7C13.2165 7 14 6.2165 14 5.25V3.75C14 2.7835 13.2165 2 12.25 2L5.75 2ZM5 3.75C5 3.33579 5.33579 3 5.75 3L12.25 3C12.6642 3 13 3.33579 13 3.75V5.25C13 5.66421 12.6642 6 12.25 6L5.75 6C5.33579 6 5 5.66421 5 5.25L5 3.75ZM5.75 9C4.7835 9 4 9.7835 4 10.75L4 12.25C4 13.2165 4.7835 14 5.75 14H10.25C11.2165 14 12 13.2165 12 12.25V10.75C12 9.7835 11.2165 9 10.25 9L5.75 9ZM5 10.75C5 10.3358 5.33579 10 5.75 10H10.25C10.6642 10 11 10.3358 11 10.75V12.25C11 12.6642 10.6642 13 10.25 13H5.75C5.33579 13 5 12.6642 5 12.25L5 10.75Z" fill="currentColor"/></svg></button>
                                         <button class="icon-btn placement-reset" title="center horizontally on visible pixels (c)"
-                                                disabled="@(!p.Included)" @onclick="() => { CenterHorizontally(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 7.5C15 7.77614 14.7761 8 14.5 8H14V9.25C14 10.2165 13.2165 11 12.25 11H10.75C9.7835 11 9 10.2165 9 9.25V8H7V10.25C7 11.2165 6.2165 12 5.25 12H3.75C2.7835 12 2 11.2165 2 10.25V8H1.5C1.22386 8 1 7.77614 1 7.5C1 7.22386 1.22386 7 1.5 7H2V4.75C2 3.7835 2.7835 3 3.75 3H5.25C6.2165 3 7 3.7835 7 4.75V7H9V5.75C9 4.7835 9.7835 4 10.75 4H12.25C13.2165 4 14 4.7835 14 5.75V7H14.5C14.7761 7 15 7.22386 15 7.5ZM3 10.25C3 10.6642 3.33579 11 3.75 11H5.25C5.66421 11 6 10.6642 6 10.25V4.75C6 4.33579 5.66421 4 5.25 4H3.75C3.33579 4 3 4.33579 3 4.75V10.25ZM10 9.25C10 9.66421 10.3358 10 10.75 10H12.25C12.6642 10 13 9.66421 13 9.25V5.75C13 5.33579 12.6642 5 12.25 5H10.75C10.3358 5 10 5.33579 10 5.75V9.25Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, CenterHorizontally)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 15C8.22386 15 8 14.7761 8 14.5V14H6.75C5.7835 14 5 13.2165 5 12.25V10.75C5 9.7835 5.7835 9 6.75 9H8V7H5.75C4.7835 7 4 6.2165 4 5.25V3.75C4 2.7835 4.7835 2 5.75 2H8V1.5C8 1.22386 8.22386 1 8.5 1C8.77614 1 9 1.22386 9 1.5V2H11.25C12.2165 2 13 2.7835 13 3.75V5.25C13 6.2165 12.2165 7 11.25 7H9V9H10.25C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H9V14.5C9 14.7761 8.77614 15 8.5 15ZM5.75 3C5.33579 3 5 3.33579 5 3.75V5.25C5 5.66421 5.33579 6 5.75 6H11.25C11.6642 6 12 5.66421 12 5.25V3.75C12 3.33579 11.6642 3 11.25 3H5.75ZM6.75 10C6.33579 10 6 10.3358 6 10.75V12.25C6 12.6642 6.33579 13 6.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75C11 10.3358 10.6642 10 10.25 10H6.75Z" fill="currentColor"/></svg></button>
                                         <button class="icon-btn placement-reset" title="align right on visible pixels (r)"
-                                                disabled="@(!p.Included)" @onclick="() => { AlignRight(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 1.5C14 1.22386 13.7761 1 13.5 1C13.2239 1 13 1.22386 13 1.5V14.5C13 14.7761 13.2239 15 13.5 15C13.7761 15 14 14.7761 14 14.5V1.5ZM10.25 2C11.2165 2 12 2.7835 12 3.75V5.25C12 6.2165 11.2165 7 10.25 7L3.75 7C2.7835 7 2 6.2165 2 5.25V3.75C2 2.7835 2.7835 2 3.75 2L10.25 2ZM11 3.75C11 3.33579 10.6642 3 10.25 3L3.75 3C3.33579 3 3 3.33579 3 3.75V5.25C3 5.66421 3.33579 6 3.75 6L10.25 6C10.6642 6 11 5.66421 11 5.25V3.75ZM10.25 9C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H5.75C4.7835 14 4 13.2165 4 12.25V10.75C4 9.7835 4.7835 9 5.75 9L10.25 9ZM11 10.75C11 10.3358 10.6642 10 10.25 10H5.75C5.33579 10 5 10.3358 5 10.75V12.25C5 12.6642 5.33579 13 5.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, AlignRight)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M14 1.5C14 1.22386 13.7761 1 13.5 1C13.2239 1 13 1.22386 13 1.5V14.5C13 14.7761 13.2239 15 13.5 15C13.7761 15 14 14.7761 14 14.5V1.5ZM10.25 2C11.2165 2 12 2.7835 12 3.75V5.25C12 6.2165 11.2165 7 10.25 7L3.75 7C2.7835 7 2 6.2165 2 5.25V3.75C2 2.7835 2.7835 2 3.75 2L10.25 2ZM11 3.75C11 3.33579 10.6642 3 10.25 3L3.75 3C3.33579 3 3 3.33579 3 3.75V5.25C3 5.66421 3.33579 6 3.75 6L10.25 6C10.6642 6 11 5.66421 11 5.25V3.75ZM10.25 9C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H5.75C4.7835 14 4 13.2165 4 12.25V10.75C4 9.7835 4.7835 9 5.75 9L10.25 9ZM11 10.75C11 10.3358 10.6642 10 10.25 10H5.75C5.33579 10 5 10.3358 5 10.75V12.25C5 12.6642 5.33579 13 5.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75Z" fill="currentColor"/></svg></button>
                                         <button class="icon-btn placement-reset" title="align top on visible pixels (t)"
-                                                disabled="@(!p.Included)" @onclick="() => { AlignTop(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 2C1.22386 2 1 2.22386 1 2.5C1 2.77614 1.22386 3 1.5 3H14.5C14.7761 3 15 2.77614 15 2.5C15 2.22386 14.7761 2 14.5 2H1.5ZM2 5.75C2 4.7835 2.7835 4 3.75 4L5.25 4C6.2165 4 7 4.7835 7 5.75L7 12.25C7 13.2165 6.2165 14 5.25 14H3.75C2.7835 14 2 13.2165 2 12.25L2 5.75ZM3.75 5C3.33579 5 3 5.33579 3 5.75L3 12.25C3 12.6642 3.33579 13 3.75 13H5.25C5.66421 13 6 12.6642 6 12.25L6 5.75C6 5.33579 5.66421 5 5.25 5L3.75 5ZM9 5.75C9 4.7835 9.7835 4 10.75 4L12.25 4C13.2165 4 14 4.7835 14 5.75V10.25C14 11.2165 13.2165 12 12.25 12H10.75C9.7835 12 9 11.2165 9 10.25L9 5.75ZM10.75 5C10.3358 5 10 5.33579 10 5.75V10.25C10 10.6642 10.3358 11 10.75 11H12.25C12.6642 11 13 10.6642 13 10.25V5.75C13 5.33579 12.6642 5 12.25 5L10.75 5Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, AlignTop)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 2C1.22386 2 1 2.22386 1 2.5C1 2.77614 1.22386 3 1.5 3H14.5C14.7761 3 15 2.77614 15 2.5C15 2.22386 14.7761 2 14.5 2H1.5ZM2 5.75C2 4.7835 2.7835 4 3.75 4L5.25 4C6.2165 4 7 4.7835 7 5.75L7 12.25C7 13.2165 6.2165 14 5.25 14H3.75C2.7835 14 2 13.2165 2 12.25L2 5.75ZM3.75 5C3.33579 5 3 5.33579 3 5.75L3 12.25C3 12.6642 3.33579 13 3.75 13H5.25C5.66421 13 6 12.6642 6 12.25L6 5.75C6 5.33579 5.66421 5 5.25 5L3.75 5ZM9 5.75C9 4.7835 9.7835 4 10.75 4L12.25 4C13.2165 4 14 4.7835 14 5.75V10.25C14 11.2165 13.2165 12 12.25 12H10.75C9.7835 12 9 11.2165 9 10.25L9 5.75ZM10.75 5C10.3358 5 10 5.33579 10 5.75V10.25C10 10.6642 10.3358 11 10.75 11H12.25C12.6642 11 13 10.6642 13 10.25V5.75C13 5.33579 12.6642 5 12.25 5L10.75 5Z" fill="currentColor"/></svg></button>
                                         <button class="icon-btn placement-reset" title="middle vertically on visible pixels (m)"
-                                                disabled="@(!p.Included)" @onclick="() => { CenterVertically(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M8.5 15C8.22386 15 8 14.7761 8 14.5V14H6.75C5.7835 14 5 13.2165 5 12.25V10.75C5 9.7835 5.7835 9 6.75 9H8V7H5.75C4.7835 7 4 6.2165 4 5.25V3.75C4 2.7835 4.7835 2 5.75 2H8V1.5C8 1.22386 8.22386 1 8.5 1C8.77614 1 9 1.22386 9 1.5V2H11.25C12.2165 2 13 2.7835 13 3.75V5.25C13 6.2165 12.2165 7 11.25 7H9V9H10.25C11.2165 9 12 9.7835 12 10.75V12.25C12 13.2165 11.2165 14 10.25 14H9V14.5C9 14.7761 8.77614 15 8.5 15ZM5.75 3C5.33579 3 5 3.33579 5 3.75V5.25C5 5.66421 5.33579 6 5.75 6H11.25C11.6642 6 12 5.66421 12 5.25V3.75C12 3.33579 11.6642 3 11.25 3H5.75ZM6.75 10C6.33579 10 6 10.3358 6 10.75V12.25C6 12.6642 6.33579 13 6.75 13H10.25C10.6642 13 11 12.6642 11 12.25V10.75C11 10.3358 10.6642 10 10.25 10H6.75Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, CenterVertically)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M15 7.5C15 7.77614 14.7761 8 14.5 8H14V9.25C14 10.2165 13.2165 11 12.25 11H10.75C9.7835 11 9 10.2165 9 9.25V8H7V10.25C7 11.2165 6.2165 12 5.25 12H3.75C2.7835 12 2 11.2165 2 10.25V8H1.5C1.22386 8 1 7.77614 1 7.5C1 7.22386 1.22386 7 1.5 7H2V4.75C2 3.7835 2.7835 3 3.75 3H5.25C6.2165 3 7 3.7835 7 4.75V7H9V5.75C9 4.7835 9.7835 4 10.75 4H12.25C13.2165 4 14 4.7835 14 5.75V7H14.5C14.7761 7 15 7.22386 15 7.5ZM3 10.25C3 10.6642 3.33579 11 3.75 11H5.25C5.66421 11 6 10.6642 6 10.25V4.75C6 4.33579 5.66421 4 5.25 4H3.75C3.33579 4 3 4.33579 3 4.75V10.25ZM10 9.25C10 9.66421 10.3358 10 10.75 10H12.25C12.6642 10 13 9.66421 13 9.25V5.75C13 5.33579 12.6642 5 12.25 5H10.75C10.3358 5 10 5.33579 10 5.75V9.25Z" fill="currentColor"/></svg></button>
                                         <button class="icon-btn placement-reset" title="align bottom on visible pixels (b)"
-                                                disabled="@(!p.Included)" @onclick="() => { AlignBottom(p); State.SchedulePlacementSave(); }"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 14C1.22386 14 1 13.7761 1 13.5C1 13.2239 1.22386 13 1.5 13H14.5C14.7761 13 15 13.2239 15 13.5C15 13.7761 14.7761 14 14.5 14H1.5ZM2 10.25C2 11.2165 2.7835 12 3.75 12H5.25C6.2165 12 7 11.2165 7 10.25L7 3.75C7 2.7835 6.2165 2 5.25 2H3.75C2.7835 2 2 2.7835 2 3.75L2 10.25ZM3.75 11C3.33579 11 3 10.6642 3 10.25L3 3.75C3 3.33579 3.33579 3 3.75 3H5.25C5.66421 3 6 3.33579 6 3.75L6 10.25C6 10.6642 5.66421 11 5.25 11H3.75ZM9 10.25C9 11.2165 9.7835 12 10.75 12H12.25C13.2165 12 14 11.2165 14 10.25V5.75C14 4.7835 13.2165 4 12.25 4H10.75C9.7835 4 9 4.7835 9 5.75L9 10.25ZM10.75 11C10.3358 11 10 10.6642 10 10.25V5.75C10 5.33579 10.3358 5 10.75 5H12.25C12.6642 5 13 5.33579 13 5.75V10.25C13 10.6642 12.6642 11 12.25 11H10.75Z" fill="currentColor"/></svg></button>
+                                                disabled="@(!canEdit)" @onclick="() => ForTargets(job, AlignBottom)"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 14C1.22386 14 1 13.7761 1 13.5C1 13.2239 1.22386 13 1.5 13H14.5C14.7761 13 15 13.2239 15 13.5C15 13.7761 14.7761 14 14.5 14H1.5ZM2 10.25C2 11.2165 2.7835 12 3.75 12H5.25C6.2165 12 7 11.2165 7 10.25L7 3.75C7 2.7835 6.2165 2 5.25 2H3.75C2.7835 2 2 2.7835 2 3.75L2 10.25ZM3.75 11C3.33579 11 3 10.6642 3 10.25L3 3.75C3 3.33579 3.33579 3 3.75 3H5.25C5.66421 3 6 3.33579 6 3.75L6 10.25C6 10.6642 5.66421 11 5.25 11H3.75ZM9 10.25C9 11.2165 9.7835 12 10.75 12H12.25C13.2165 12 14 11.2165 14 10.25V5.75C14 4.7835 13.2165 4 12.25 4H10.75C9.7835 4 9 4.7835 9 5.75L9 10.25ZM10.75 11C10.3358 11 10 10.6642 10 10.25V5.75C10 5.33579 10.3358 5 10.75 5H12.25C12.6642 5 13 5.33579 13 5.75V10.25C13 10.6642 12.6642 11 12.25 11H10.75Z" fill="currentColor"/></svg></button>
                                     </div>
                                 }
                             </div>
-                        }
-                    </div>
+                            <div class="placement-thumbs-col">
+                                <div class="pthumbs-bar">
+                                    <button title="select every frame" @onclick="() => SelectAll(job)">All</button>
+                                    <button title="select only the focused frame" @onclick="SelectOnlyFocus">One</button>
+                                    <span class="hint">@(selectedCount > 1
+                                        ? $"{selectedCount} selected — edits apply to all of them"
+                                        : "click to edit · ctrl/cmd adds · shift ranges")</span>
+                                </div>
+                                <div class="placement-thumbs">
+                                    @foreach (var placement in job.Placements)
+                                    {
+                                        var p = placement;
+                                        <div class="pthumb @(_placementSelection.Contains(p) ? "selected" : "") @(_placementFocus == p ? "focused" : "") @(p.Included ? "" : "excluded") @(p.Edited ? "edited" : "")"
+                                             title="@PlacementLabel(p)"
+                                             @onclick="e => ThumbClick(job, p, e)">
+                                            <img src="@(p.PreviewUrl ?? State.GetOriginalUrl(p.TileKey))"
+                                                 alt="@p.TileKey" draggable="false" style="@State.AspectStyle(p.TileKey)" />
+                                            <input type="checkbox" class="pthumb-inc" title="include this tile"
+                                                   checked="@p.Included" @onclick:stopPropagation
+                                                   @onchange="e => { p.Included = (bool)e.Value!; State.SchedulePlacementSave(); }" />
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    }
                 }
             </div>
     }
@@ -589,9 +638,11 @@
     private RevisionRegion? _dragRegion;
     private SlicePlacement? _placementDrag;
     private SlicePlacement? _placementFocus;
+    private SlicePlacement? _placementAnchor;
+    private readonly HashSet<SlicePlacement> _placementSelection = [];
+    private readonly Dictionary<SlicePlacement, (double X, double Y)> _placementDragStarts = [];
+    private IReadOnlyList<SlicePlacement>? _placementSeen;
     private (double X, double Y) _placementPointerStart;
-    private (double X, double Y) _placementOffsetStart;
-    private readonly Dictionary<SlicePlacement, ElementReference> _stageRefs = [];
     private bool _scaleHeld;
 
     private void PlacementKeyUp(KeyboardEventArgs e)
@@ -613,41 +664,203 @@
         return label.Length > 0 ? label : State.FrameLabelPlaceholder(p.TileKey);
     }
 
-    private void PlacementDown(SlicePlacement p, PointerEventArgs e)
+    /// <summary>Keep the selection valid against the job being rendered: a fresh placement
+    /// list (new job, or re-slice) resets to its first frame, and a focus that no longer
+    /// exists is replaced rather than left dangling.</summary>
+    private void EnsurePlacementState(GenerationJob job)
     {
-        _placementFocus = p;
-        if (!p.Included)
+        var placements = job.Placements!;
+        if (ReferenceEquals(_placementSeen, placements) &&
+            _placementFocus is not null && placements.Contains(_placementFocus))
         {
             return;
         }
-        _placementDrag = p;
+        _placementSeen = placements;
+        _placementSelection.Clear();
+        _placementFocus = placements.FirstOrDefault();
+        _placementAnchor = _placementFocus;
+        if (_placementFocus is not null)
+        {
+            _placementSelection.Add(_placementFocus);
+        }
+    }
+
+    /// <summary>The frames the picker has selected, in sheet order.</summary>
+    private IEnumerable<SlicePlacement> SelectedPlacements(GenerationJob job) =>
+        job.Placements!.Where(_placementSelection.Contains);
+
+    /// <summary>The frames a transform actually lands on: selected, included, and sprites —
+    /// walls have no placement to edit, and an excluded frame is being kept as-is.</summary>
+    private IEnumerable<SlicePlacement> EditTargets(GenerationJob job) =>
+        SelectedPlacements(job).Where(x => x.Included && x.IsSprite);
+
+    private void ForTargets(GenerationJob job, Action<SlicePlacement> edit)
+    {
+        foreach (var target in EditTargets(job))
+        {
+            edit(target);
+        }
+        State.SchedulePlacementSave();
+    }
+
+    /// <summary>Picker click: plain replaces the selection, ctrl/cmd toggles membership,
+    /// shift selects the run between the anchor and the click. The selection is never empty
+    /// — the editor always has a frame to show.</summary>
+    private void ThumbClick(GenerationJob job, SlicePlacement p, MouseEventArgs e)
+    {
+        var placements = job.Placements!;
+        if (e.CtrlKey || e.MetaKey)
+        {
+            if (_placementSelection.Add(p))
+            {
+                _placementFocus = p;
+                _placementAnchor = p;
+            }
+            else if (_placementSelection.Count > 1)
+            {
+                _placementSelection.Remove(p);
+                if (_placementFocus == p)
+                {
+                    _placementFocus = placements.First(_placementSelection.Contains);
+                }
+            }
+        }
+        else if (e.ShiftKey && _placementAnchor is not null &&
+                 placements.IndexOf(_placementAnchor) is var a and >= 0 &&
+                 placements.IndexOf(p) is var b and >= 0)
+        {
+            _placementSelection.Clear();
+            for (var i = Math.Min(a, b); i <= Math.Max(a, b); i++)
+            {
+                _placementSelection.Add(placements[i]);
+            }
+            _placementFocus = p;
+        }
+        else
+        {
+            _placementSelection.Clear();
+            _placementSelection.Add(p);
+            _placementFocus = p;
+            _placementAnchor = p;
+        }
+    }
+
+    private void SelectAll(GenerationJob job)
+    {
+        _placementSelection.Clear();
+        foreach (var p in job.Placements!)
+        {
+            _placementSelection.Add(p);
+        }
+    }
+
+    private void SelectOnlyFocus()
+    {
+        if (_placementFocus is null)
+        {
+            return;
+        }
+        _placementSelection.Clear();
+        _placementSelection.Add(_placementFocus);
+        _placementAnchor = _placementFocus;
+    }
+
+    /// <summary>Move the editor to the next or previous frame. With a multi-selection the walk
+    /// stays inside it, so each frame of a batch can be inspected without losing the batch;
+    /// with a single selection the selection travels with the focus — the plain
+    /// one-frame-at-a-time flow.</summary>
+    private void StepFocus(GenerationJob job, int delta)
+    {
+        var placements = job.Placements!;
+        var ring = _placementSelection.Count > 1
+            ? placements.Where(_placementSelection.Contains).ToList()
+            : placements.ToList();
+        if (ring.Count == 0 || _placementFocus is null)
+        {
+            return;
+        }
+        var index = ring.IndexOf(_placementFocus);
+        var next = ring[((index < 0 ? 0 : index) + delta + ring.Count) % ring.Count];
+        _placementFocus = next;
+        if (_placementSelection.Count <= 1)
+        {
+            _placementSelection.Clear();
+            _placementSelection.Add(next);
+            _placementAnchor = next;
+        }
+    }
+
+    /// <summary>Include/exclude everything selected in one go — how a whole walk cycle is
+    /// kept or dropped without clicking through its frames.</summary>
+    private void BatchInclude(GenerationJob job, bool included)
+    {
+        foreach (var p in SelectedPlacements(job))
+        {
+            p.Included = included;
+        }
+        State.SchedulePlacementSave();
+    }
+
+    /// <summary>The stage is the tile's own shape, so vertical pointer math uses its height
+    /// — a fraction of the cell per axis, not of one shared square.</summary>
+    private double StageHeightPx(SlicePlacement p)
+    {
+        var (width, height) = State.ArtSizeOf(p.TileKey);
+        return _placementPx * height / Math.Max(1, width);
+    }
+
+    private void PlacementDown(GenerationJob job, PointerEventArgs e)
+    {
+        if (_placementFocus is not { IsSprite: true, Included: true } focus)
+        {
+            return;
+        }
+        _placementDrag = focus;
         _placementPointerStart = (e.ClientX, e.ClientY);
-        _placementOffsetStart = (p.OffsetX, p.OffsetY);
+        // A drag moves every selected frame by the same delta, each from its own start —
+        // which is what keeps a batch-nudged walk cycle in register with itself.
+        _placementDragStarts.Clear();
+        foreach (var target in EditTargets(job))
+        {
+            _placementDragStarts[target] = (target.OffsetX, target.OffsetY);
+        }
     }
 
-    private void PlacementMove(SlicePlacement p, PointerEventArgs e)
+    private void PlacementMove(PointerEventArgs e)
     {
-        if (_placementDrag != p)
+        if (_placementDrag is not { } dragged)
         {
             return;
         }
-        p.OffsetX = _placementOffsetStart.X + (e.ClientX - _placementPointerStart.X) / _placementPx;
-        p.OffsetY = _placementOffsetStart.Y + (e.ClientY - _placementPointerStart.Y) / _placementPx;
+        var dx = (e.ClientX - _placementPointerStart.X) / _placementPx;
+        var dy = (e.ClientY - _placementPointerStart.Y) / StageHeightPx(dragged);
+        foreach (var (target, start) in _placementDragStarts)
+        {
+            target.OffsetX = start.X + dx;
+            target.OffsetY = start.Y + dy;
+        }
     }
 
-    private void PlacementUp() => _placementDrag = null;
+    private void PlacementUp()
+    {
+        _placementDrag = null;
+        _placementDragStarts.Clear();
+    }
 
-    private void SetPlacementScale(SlicePlacement p, ChangeEventArgs e)
+    private void SetPlacementScale(GenerationJob job, ChangeEventArgs e)
     {
         if (!int.TryParse((string?)e.Value, out var percent))
         {
             return;
         }
         var scale = Math.Clamp(percent / 100.0, 0.1, 2.5);
-        // Pivot the zoom on the art's center so the slider doesn't walk it away.
-        p.OffsetX += (p.Scale - scale) * p.AnchorX;
-        p.OffsetY += (p.Scale - scale) * p.AnchorY;
-        p.Scale = scale;
+        foreach (var p in EditTargets(job))
+        {
+            // Pivot the zoom on each art's center so the slider doesn't walk it away.
+            p.OffsetX += (p.Scale - scale) * p.AnchorX;
+            p.OffsetY += (p.Scale - scale) * p.AnchorY;
+            p.Scale = scale;
+        }
         State.SchedulePlacementSave();
     }
 
@@ -659,11 +872,14 @@
         p.Rotation = p.Auto.Rotation;
     }
 
-    private void SetPlacementRotation(SlicePlacement p, ChangeEventArgs e)
+    private void SetPlacementRotation(GenerationJob job, ChangeEventArgs e)
     {
         if (int.TryParse((string?)e.Value, out var degrees))
         {
-            p.Rotation = Math.Clamp(degrees, -180, 180);
+            foreach (var p in EditTargets(job))
+            {
+                p.Rotation = Math.Clamp(degrees, -180, 180);
+            }
         }
         State.SchedulePlacementSave();
     }
@@ -741,25 +957,15 @@
         p.OffsetY = placement.OffsetY;
     }
 
-    private async Task PlacementKey(SlicePlacement p, KeyboardEventArgs e)
+    private void PlacementKey(GenerationJob job, KeyboardEventArgs e)
     {
         if (e.Key == "Tab")
         {
-            var sprites = State.ActiveJob?.Placements?.Where(x => x.IsSprite).ToList();
-            if (sprites is { Count: > 0 })
-            {
-                var index = sprites.IndexOf(p);
-                var next = sprites[((index < 0 ? 0 : index) + (e.ShiftKey ? -1 : 1) +
-                                    sprites.Count) % sprites.Count];
-                _placementFocus = next;
-                if (_stageRefs.TryGetValue(next, out var stage))
-                {
-                    await stage.FocusAsync();
-                }
-            }
+            StepFocus(job, e.ShiftKey ? -1 : +1);
             return;
         }
-        if (!p.Included)
+        var targets = EditTargets(job).ToList();
+        if (targets.Count == 0)
         {
             return;
         }
@@ -769,25 +975,25 @@
         {
             case "s": _scaleHeld = true; break;
             case "ArrowLeft":
-                if (_scaleHeld) { NudgeScale(p, -scaleStep); } else { p.OffsetX -= step; }
+                foreach (var p in targets) { if (_scaleHeld) { NudgeScale(p, -scaleStep); } else { p.OffsetX -= step; } }
                 break;
             case "ArrowRight":
-                if (_scaleHeld) { NudgeScale(p, +scaleStep); } else { p.OffsetX += step; }
+                foreach (var p in targets) { if (_scaleHeld) { NudgeScale(p, +scaleStep); } else { p.OffsetX += step; } }
                 break;
-            case "ArrowUp": p.OffsetY -= step; break;
-            case "ArrowDown": p.OffsetY += step; break;
-            case "[": NudgeScale(p, -0.01); break;
-            case "]": NudgeScale(p, +0.01); break;
-            case ",": p.Rotation = Math.Clamp(p.Rotation - (e.ShiftKey ? 15 : 1), -180, 180); break;
-            case ".": p.Rotation = Math.Clamp(p.Rotation + (e.ShiftKey ? 15 : 1), -180, 180); break;
-            case "0": ResetPlacement(p); break;
-            case "a": MatchApplied(p); break;
-            case "c": CenterHorizontally(p); break;
-            case "m": CenterVertically(p); break;
-            case "l": AlignLeft(p); break;
-            case "r": AlignRight(p); break;
-            case "t": AlignTop(p); break;
-            case "b": AlignBottom(p); break;
+            case "ArrowUp": foreach (var p in targets) { p.OffsetY -= step; } break;
+            case "ArrowDown": foreach (var p in targets) { p.OffsetY += step; } break;
+            case "[": foreach (var p in targets) { NudgeScale(p, -0.01); } break;
+            case "]": foreach (var p in targets) { NudgeScale(p, +0.01); } break;
+            case ",": foreach (var p in targets) { p.Rotation = Math.Clamp(p.Rotation - (e.ShiftKey ? 15 : 1), -180, 180); } break;
+            case ".": foreach (var p in targets) { p.Rotation = Math.Clamp(p.Rotation + (e.ShiftKey ? 15 : 1), -180, 180); } break;
+            case "0": foreach (var p in targets) { ResetPlacement(p); } break;
+            case "a": foreach (var p in targets) { MatchApplied(p); } break;
+            case "c": foreach (var p in targets) { CenterHorizontally(p); } break;
+            case "m": foreach (var p in targets) { CenterVertically(p); } break;
+            case "l": foreach (var p in targets) { AlignLeft(p); } break;
+            case "r": foreach (var p in targets) { AlignRight(p); } break;
+            case "t": foreach (var p in targets) { AlignTop(p); } break;
+            case "b": foreach (var p in targets) { AlignBottom(p); } break;
         }
     }
 

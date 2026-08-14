@@ -472,6 +472,29 @@ public sealed class StudioState(
     public TileUnits UnitsOf(string tileKey) =>
         _tileUnits.TryGetValue(tileKey, out var units) ? units : TileUnits.Single;
 
+    /// <summary>A tile's native art size in source pixels, for aspect-correct rendering.
+    /// Before the originals decode it falls back to the grid footprint — the same ratio for
+    /// art that fills its box, close for art that rounds up into one — and a game whose tiles
+    /// are uniform reads 1x1 either way.</summary>
+    public (int Width, int Height) ArtSizeOf(string tileKey)
+    {
+        if (_originals.TryGetValue(tileKey, out var art))
+        {
+            return (art.Width, art.Height);
+        }
+        var units = UnitsOf(tileKey);
+        return (units.X, units.Y);
+    }
+
+    /// <summary>Inline style pinning an element to a tile's own aspect. Every view that renders
+    /// a frame uses this, so a 1x2 villager is a 1x2 box everywhere — rather than a square the
+    /// art is stretched or letterboxed into.</summary>
+    public string AspectStyle(string tileKey)
+    {
+        var (width, height) = ArtSizeOf(tileKey);
+        return FormattableString.Invariant($"aspect-ratio:{width}/{height};");
+    }
+
     private readonly Dictionary<string, TileUnits> _tileUnits = [];
 
     public const string ApiKeyFileName = "gemini-api-key.txt";

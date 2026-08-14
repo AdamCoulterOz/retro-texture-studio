@@ -25,11 +25,12 @@
                 @if (url is { Length: > 0 })
                 {
                     <img src="@url" alt="@displayName" draggable="true"
+                         style="@State.AspectStyle(frameKey)"
                          @ondragstart="() => DragPayload.Keys = DragKeysFor(item)" />
                 }
                 else
                 {
-                    <div class="tile-placeholder"></div>
+                    <div class="tile-placeholder" style="@State.AspectStyle(frameKey)"></div>
                 }
                 <FramePills Keys="item.TileKeys" />
                 <span class="item-name @(item.Name.Length == 0 ? "placeholder" : "")">@displayName</span>

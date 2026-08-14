@@ -107,7 +107,7 @@
                               @ondragend="ResetDrag">☰</span>
                     }
                     <img class="frame-thumb" src="@State.GetUrl(frameRefKey)" alt="@frameRefKey"
-                         style="width:@(State.FrameThumbSize)px;height:@(State.FrameThumbSize)px"
+                         style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(frameRefKey)"
                          title="@frameRefKey" />
                     @* The frame's own label — the field that used to be called Purpose.
                        Editing it here is the same edit as editing it on the frame itself. *@

@@ -1289,3 +1289,30 @@ stacked-with-a-gap case, so a cell that is too wide, or too tall over touching
 sprites, would still pass. Closing it properly means `Data/Characters.Size`,
 which is behind the reflective-reader wall — and even that covers only villagers.
 Junimo, Crow and Bear have no data source anywhere in Content.
+
+## 2026-08-14: Native Aspect Everywhere, and a Workbench for Adjust & Apply
+
+Stardew made tiles non-square and the UI had not caught up: every view boxed art
+into squares (some stretched outright — the inspector and set thumbs forced equal
+width and height), and Adjust & Apply rendered one full editor card per frame,
+which at Stardew scale meant dozens of stages and no way to treat a walk cycle as
+one thing.
+
+- **`AspectStyle(key)` pins every sprite view to the tile's native ratio** — item
+  grid, frame strips, inspector hero, set rows, approved thumbs, run cells, and
+  the placement editor. Strips hold height constant and let width follow, so rows
+  stay even. Before originals decode it falls back to the grid footprint, which
+  is the same ratio or close.
+- **Adjust & Apply became a workbench.** One large editor for the focused frame;
+  a thumbnail picker beside it that owns selection (click, ctrl/cmd, shift-range,
+  All/One). Every edit applies to every selected frame — drag moves each from its
+  own start by the same delta, scale and rotation set the same value with per-
+  frame pivots, aligns and match and reset run per frame, and the include toggle
+  batches. Tab walks the selection when it holds several frames, all frames
+  otherwise. The stage takes the tile's own shape, with pointer maths per axis.
+- **The (c) and (m) alignment icons were swapped** — center-horizontally wore the
+  horizontal-centreline glyph (which depicts vertical centering) and vice versa,
+  on the buttons and in the help row. Swapped both.
+
+Verified to compile and boot; the editor itself sits behind the File System
+Access grant, so exercising it end-to-end is a workspace-holder's test.
