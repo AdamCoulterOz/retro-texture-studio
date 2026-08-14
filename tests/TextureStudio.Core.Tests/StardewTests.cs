@@ -818,6 +818,43 @@ public class StardewTests
         }
     }
 
+    // ---- joined cells compose as one image ----
+
+    /// <summary>A joined cutout run must be matted ONCE, as one sprite. The Bear's 32px
+    /// frames arrive as two 16x32 half-tiles (the ch- family default), the platter joins
+    /// them — and composing used to inset each half into its own matte, putting a band of
+    /// magenta through the middle of every bear on the sheet.</summary>
+    [Fact]
+    public void ComposeGroups_KeepsAButtedRunTogether()
+    {
+        var cells = new List<SheetCell>
+        {
+            new(0, "a", 8, 8, 64, 128, Seamless: true, Kind: TileKind.Cutout),
+            new(1, "b", 72, 8, 64, 128, Seamless: true, Kind: TileKind.Cutout),
+            new(2, "c", 144, 8, 64, 128),                     // gutter after the run
+            new(3, "d", 8, 144, 64, 128, Seamless: true),     // next row: no butt, own group
+        };
+        var groups = SheetComposer.ComposeGroups(cells);
+        Assert.Equal(3, groups.Count);
+        Assert.Equal(["a", "b"], groups[0].Select(c => c.TileKey));
+        Assert.Equal(["c"], groups[1].Select(c => c.TileKey));
+        Assert.Equal(["d"], groups[2].Select(c => c.TileKey));
+    }
+
+    [Fact]
+    public void StitchRun_ButtsMembersOnASharedBaseline()
+    {
+        var left = new RgbaImage(16, 32);
+        left.Fill(200, 0, 0);
+        var right = new RgbaImage(16, 32);
+        right.Fill(0, 200, 0);
+        var stitched = SheetComposer.StitchRun([left, right]);
+        Assert.Equal((32, 32), (stitched.Width, stitched.Height));
+        // Left half red, right half green, and the butt column pair touches exactly.
+        Assert.Equal(200, stitched.Pixels[stitched.Offset(15, 16)]);
+        Assert.Equal(200, stitched.Pixels[stitched.Offset(16, 16) + 1]);
+    }
+
     // ---- matte spill on the silhouette ----
 
     /// <summary>A blue edge blended with magenta used to keep its spill at full alpha.

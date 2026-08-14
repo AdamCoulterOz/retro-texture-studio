@@ -95,6 +95,45 @@ public static class SheetComposer
         return PlanLayoutRuns(keys, unitPx, gutterPx, null, unitsOf).Manifest;
     }
 
+    /// <summary>The manifest's cells regrouped for composing: each seamless run of butted
+    /// cells (same row, edges touching) is one group, every other cell a group of its own.
+    /// A cutout run must be composed as ONE image — stitched, then matted once — because
+    /// matting each member separately puts a band of matte through the middle of what the
+    /// join promised was a single continuous sprite.</summary>
+    public static List<List<SheetCell>> ComposeGroups(IReadOnlyList<SheetCell> cells)
+    {
+        var ordered = cells.OrderBy(c => c.CellIndex).ToList();
+        var groups = new List<List<SheetCell>>();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var group = new List<SheetCell> { ordered[i] };
+            while (ordered[i].Seamless && i + 1 < ordered.Count && ordered[i + 1].Seamless &&
+                   ordered[i + 1].Y == group[^1].Y &&
+                   ordered[i + 1].X == group[^1].X + group[^1].W)
+            {
+                group.Add(ordered[++i]);
+            }
+            groups.Add(group);
+        }
+        return groups;
+    }
+
+    /// <summary>Butt a run's member images into one, left to right on a shared baseline.
+    /// Members are the same height in a well-formed run; a shorter one (mixed footprints)
+    /// sits on the bottom edge, matching how the layout bottoms cells on the row.</summary>
+    public static RgbaImage StitchRun(IReadOnlyList<RgbaImage> members)
+    {
+        var height = members.Max(m => m.Height);
+        var stitched = new RgbaImage(members.Sum(m => m.Width), height);
+        var x = 0;
+        foreach (var member in members)
+        {
+            stitched.Paste(member, x, height - member.Height);
+            x += member.Width;
+        }
+        return stitched;
+    }
+
     /// <summary>Run-aware layout: seamless runs (contiguous slices of <paramref name="keys"/>)
     /// are butted edge-to-edge and never wrap across rows; everything else gets normal gutters.
     /// After a run the cursor resumes at the next nominal grid column, so the saved gutters

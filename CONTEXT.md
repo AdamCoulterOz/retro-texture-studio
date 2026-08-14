@@ -758,6 +758,13 @@ files for a few minutes after that.
   after the last style ref.
 - Sprite cells compose over magenta `#FF00FF` and are **inset** (~8% margin per
   side) so the input demonstrates the framing we want back.
+- A **joined cutout run composes as ONE sprite**: members are stitched on a
+  shared baseline (`SheetComposer.StitchRun`) and the whole run matted and
+  inset once, across the run's full rectangle. Matting each member separately
+  put a band of magenta through the middle of every joined bear — the Bear's
+  32px frames arrive as two 16×32 halves under the ch- family default, and
+  joining them is how a whole bear exists at all. `SheetComposer.ComposeGroups`
+  is the shared regrouping both the compose path and tests read.
 - Seamless strips get a CRITICAL clause forbidding splitting, gutters, dividers
   and re-spacing. (Models do sometimes re-space a butted strip into discrete
   cells anyway — see Open Questions.)

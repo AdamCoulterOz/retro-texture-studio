@@ -2182,27 +2182,36 @@ public sealed class StudioState(
     {
         var group = ActiveGroup ?? throw new InvalidOperationException("No active group.");
         var manifest = PlanGroup(group).Manifest;
-        var tiles = manifest.Cells.Select(cell =>
+        // Alternate darks enter the sheet LIGHTENED: the model redraws them as light
+        // art beside their light siblings, and display/pack re-darkens the result —
+        // it can't reliably paint dark variants directly (they come back as noise).
+        RgbaImage Prepared(string key)
         {
-            var original = GetOriginal(cell.TileKey);
-            // Alternate darks enter the sheet LIGHTENED: the model redraws them as light
-            // art beside their light siblings, and display/pack re-darkens the result —
-            // it can't reliably paint dark variants directly (they come back as noise).
-            if (Project.Meta.GetValueOrDefault(cell.TileKey)?.Role == PairRole.AlternateDark)
-            {
-                original = DarkGenerator.Apply(original, Project.LightenParams);
-            }
-            var isSprite = Game.KindOf(cell.TileKey) == TileKind.Cutout;
+            var original = GetOriginal(key);
+            return Project.Meta.GetValueOrDefault(key)?.Role == PairRole.AlternateDark
+                ? DarkGenerator.Apply(original, Project.LightenParams)
+                : original;
+        }
+        var tiles = SheetComposer.ComposeGroups(manifest.Cells).Select(run =>
+        {
+            var lead = run[0];
+            var isSprite = Game.KindOf(lead.TileKey) == TileKind.Cutout;
+            var art = run.Count == 1
+                ? Prepared(lead.TileKey)
+                // A joined run is ONE image: stitch the members and (for sprites) matte the
+                // whole thing once. Matting each half separately put a band of magenta
+                // through the middle of every joined bear.
+                : SheetComposer.StitchRun(run.Select(c => Prepared(c.TileKey)).ToList());
             if (isSprite)
             {
                 // Show the model what we want back: sprite art inset with matte clearly
                 // visible on all four sides (returns kept touching the cell edges and
                 // getting cut off top/bottom). The placement step re-fits art to the
                 // original bounds anyway, so the inset costs nothing on the round-trip.
-                original = InsetIntoMatte(original);
+                art = InsetIntoMatte(art);
             }
-            return (cell.X, cell.Y, cell.W, cell.H,
-                    original.Width, original.Height, original.Pixels, isSprite);
+            return (lead.X, lead.Y, run.Sum(c => c.W), lead.H,
+                    art.Width, art.Height, art.Pixels, isSprite);
         });
         var png = await codec.ComposeSheetAsync(
             manifest.CanvasWidth, manifest.CanvasHeight, "#202020", tiles);

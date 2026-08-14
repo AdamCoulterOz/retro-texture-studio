@@ -1662,3 +1662,25 @@ slicer — 11 of 11 portraits cut clean on their own matte, the only fallback
 the genuinely empty twelfth cell. 137/137 tests, three new: a drifted cell
 followed, a neighbour not swallowed across a 2px gutter remnant, a wall
 still strict.
+
+## 2026-08-15: Joined Cells Compose as One Sprite
+
+The Bear's walk sheet came out with a band of magenta straight through every
+bear. Bear frames are really 32px wide, so the ch- family default slices each
+into two 16x32 halves; the owner joined the halves in the platter — which
+rendered whole bears — and then the composer matted and inset each HALF into
+its own cell, splitting on the sheet what the join had put together. The
+compose path never consulted Seamless at all.
+
+Composing now regroups the manifest's cells (SheetComposer.ComposeGroups):
+each butted seamless run is one group, stitched on a shared baseline
+(StitchRun) and matted/inset once across the run's full rectangle. Nothing
+downstream changes: the run slices proportionally as before, and a member's
+crop lands ~80% full — under the 85% identity gate — so content matching
+places it without any new inverse-inset arithmetic.
+
+Deliberately NOT fixed here: a Bear CellOverride (32x32) would slice whole
+bears at import, but changing the grid re-mints tile ids on the next restore
+and orphans everything filed against the halves. That override should land
+together with a re-import the owner chooses to do, not silently under a
+workspace that has work in it. 139/139 tests.
