@@ -1684,3 +1684,26 @@ bears at import, but changing the grid re-mints tile ids on the next restore
 and orphans everything filed against the halves. That override should land
 together with a re-import the owner chooses to do, not silently under a
 workspace that has work in it. 139/139 tests.
+
+## 2026-08-15: The Wide Beasts Become Whole
+
+"Yeah fix the bear imports to be full bears." Bear frames are 32x32; the ch-
+family's 16-wide grid halved every one, and neither existing safeguard could
+see it — the sheet divides cleanly, and the Junimo gap scan finds empty
+half-cells, not butted ones. A boundary-crossing audit over every character
+sheet settled it with real evidence: on Bear, art crosses the 16px column
+lines for 41% of edge pixels and the 32px lines never (0.0%, both axes).
+
+Five sheets met the strict rule (≈0% crossing at 32 on BOTH axes) and got
+32x32 overrides: Bear, IslandParrot, raccoon, mrs_raccoon,
+SeaMonsterKrobus. Three more read 32 wide but have no quiet height line —
+Gourmand, TrashBear, the shadow-figure sheet — so they stay on the family
+grid, where joining halves now composes correctly anyway. Clint gets flagged
+by width alone but genuinely mixes 16-wide walk frames with wide forge
+frames in one sheet; a uniform grid cannot hold both, so he keeps 16x32.
+
+Changing a grid re-mints those sheets' tile ids on the next load, which
+found a landmine in the restore fast path: the originals-completeness check
+was COUNT equality, so the old half-tiles' leftover PNGs would have read as
+"incomplete" and forced a full 15k-file rewrite on every boot forever. It is
+containment now — every needed file present, extras ignored. 144/144.

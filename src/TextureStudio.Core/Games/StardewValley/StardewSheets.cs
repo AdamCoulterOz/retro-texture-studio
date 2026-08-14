@@ -138,6 +138,19 @@ public static class StardewSheets
             // 16x32, so nothing complained while every tile held two Junimos stacked. A cell
             // size that is merely wrong, rather than impossible, is invisible to that check.
             ["Characters/Junimo"] = (16, 16),
+
+            // The wide beasts: 32x32 frames the family's 16-wide grid halved down the middle
+            // — invisible to both the divisibility check AND the Junimo gap scan, because the
+            // butted halves leave no gap to find. Found by a boundary-crossing audit: on each
+            // of these, art crosses the 16px column lines constantly (12-41% of edge pixels)
+            // and the 32px lines never (0.0% both axes). Gourmand, TrashBear and the
+            // shadow-figure sheet also read 32 wide but have no quiet height line, so they
+            // stay on the family grid where joining halves still works.
+            ["Characters/Bear"] = (32, 32),
+            ["Characters/IslandParrot"] = (32, 32),
+            ["Characters/raccoon"] = (32, 32),
+            ["Characters/mrs_raccoon"] = (32, 32),
+            ["Characters/SeaMonsterKrobus"] = (32, 32),
         };
 
     /// <summary>Cell size meaning "this sheet is one sprite".</summary>

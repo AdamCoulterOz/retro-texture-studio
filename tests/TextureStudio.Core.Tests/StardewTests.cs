@@ -100,6 +100,13 @@ public class StardewTests
     [InlineData("Characters/Krobus", 16, 24)]
     [InlineData("Characters/robot", 35, 42)]
     [InlineData("Characters/Junimo", 16, 16)]   // divides by 16x32 too, and wrongly
+    // The wide beasts: 32x32 frames the 16-wide family grid halved down the middle. Found
+    // by boundary-crossing audit — art crosses 16px column lines constantly, 32px never.
+    [InlineData("Characters/Bear", 32, 32)]
+    [InlineData("Characters/IslandParrot", 32, 32)]
+    [InlineData("Characters/raccoon", 32, 32)]
+    [InlineData("Characters/mrs_raccoon", 32, 32)]
+    [InlineData("Characters/SeaMonsterKrobus", 32, 32)]
     [InlineData("Characters/Abigail", 16, 32)]   // the family default, unchanged
     [InlineData("Portraits/Abigail", 64, 64)]
     [InlineData("Maps/spring_outdoorsTileSheet", 16, 16)]

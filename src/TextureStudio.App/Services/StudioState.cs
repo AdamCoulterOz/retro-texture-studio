@@ -1187,9 +1187,14 @@ public sealed class StudioState(
                         SetLoadingOrStatus($"Copying game data into the workspace…", "Progress");
                     }
                 }
-                // Skip re-writing originals when the workspace already holds this set.
-                var existing = await workspace.ListAsync("originals");
-                persist = existing.Length != allKeys.Count;
+                // Skip re-writing originals when the workspace already holds every tile we
+                // need. Containment, not an exact count: a slicing-rule change (the Bear
+                // becoming whole) re-mints ids and leaves the old tiles' PNGs behind, and an
+                // equality check would read that leftover as "incomplete" and re-write all
+                // fifteen thousand files on every load forever.
+                var existing = (await workspace.ListAsync("originals"))
+                    .ToHashSet(StringComparer.Ordinal);
+                persist = !allKeys.All(key => existing.Contains(FileNameFor(key)));
             }
             catch (Exception ex)
             {
