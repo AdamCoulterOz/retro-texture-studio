@@ -705,6 +705,119 @@ public class StardewTests
         return canvas;
     }
 
+    // ---- the slicer follows drifted cells ----
+
+    /// <summary>A real gpt-image-2 sheet kept its grid but not its lines: columns held while
+    /// row heights ran 404–472px against a planned ~384 — one row 23% oversized, edges mixed
+    /// within a row. The old slicer searched only half a gutter from the plan and gave up at
+    /// 8% disagreement, so it cut where cells SHOULD have been and clipped the art. A matte
+    /// cell's edges are the strongest signal on the sheet, so cutouts now get a wide search
+    /// and a 30% tolerance.</summary>
+    [Fact]
+    public void Slice_FollowsACellThatDriftedAndGrew()
+    {
+        var manifest = DriftManifest(cells: 1);
+        var sheet = DarkSheet(manifest);
+        var cell = manifest.Cells[0];
+        // Painted 8px late and 6px low, 12px wider and 16px taller than planned — the same
+        // ~20-25% family of drift the real sheet showed.
+        PaintMatte(sheet, cell.X + 8, cell.Y + 6, cell.W + 12, cell.H + 16);
+
+        var slice = SheetSlicer.SliceCell(sheet, SheetSlicer.EstimateBackground(sheet),
+            manifest, cell, cell.W, cell.H);
+
+        Assert.False(slice.UsedFallback);
+        AssertNoCanvasPixels(slice.Image);
+    }
+
+    /// <summary>The widened window can see the neighbouring cell, and must not vote for it:
+    /// runs are split on the dark gutters and the one overlapping the plan wins.</summary>
+    [Fact]
+    public void Slice_DoesNotSnapToTheNeighbour()
+    {
+        var manifest = DriftManifest(cells: 2);
+        var sheet = DarkSheet(manifest);
+        var a = manifest.Cells[0];
+        var b = manifest.Cells[1];
+        PaintMatte(sheet, a.X, a.Y, a.W, a.H, r: 250, g: 30, b: 250);
+        // B drifted 6px toward A — into the gutter, a 2px gap left.
+        PaintMatte(sheet, b.X - 6, b.Y, b.W, b.H, r: 40, g: 250, b: 40);
+
+        var bg = SheetSlicer.EstimateBackground(sheet);
+        var sliceB = SheetSlicer.SliceCell(sheet, bg, manifest, b, b.W, b.H);
+
+        Assert.False(sliceB.UsedFallback);
+        // Every pixel of B's tile is B's colour: nothing of A leaked across the gutter.
+        for (var i = 0; i < sliceB.Image.Pixels.Length; i += 4)
+        {
+            Assert.True(sliceB.Image.Pixels[i + 1] > 200,
+                $"pixel {i / 4} is not B's green — the crop strayed off B");
+        }
+    }
+
+    /// <summary>Walls keep the old strictness: their window stays half a gutter and their
+    /// gate stays 8%, so art that detects 12% smaller than its cell is distrusted and the
+    /// plan is cut instead. (Oversized drift cannot even be seen from a wall's tight
+    /// window — it clips to roughly the plan, exactly as before.)</summary>
+    [Fact]
+    public void Slice_KeepsWallsOnTheStrictGate()
+    {
+        var manifest = DriftManifest(cells: 1, kind: TileKind.Full);
+        var sheet = DarkSheet(manifest);
+        var cell = manifest.Cells[0];
+        PaintMatte(sheet, cell.X + 4, cell.Y + 4, cell.W - 8, cell.H - 8, r: 90, g: 140, b: 200);
+
+        var slice = SheetSlicer.SliceCell(sheet, SheetSlicer.EstimateBackground(sheet),
+            manifest, cell, cell.W, cell.H);
+
+        Assert.True(slice.UsedFallback);
+    }
+
+    /// <summary>A hand-built manifest with room around the cells, so a test can paint a cell
+    /// off its plan without falling off the canvas.</summary>
+    private static SheetManifest DriftManifest(int cells, TileKind kind = TileKind.Cutout)
+    {
+        const int cellPx = 64, gutter = 8, margin = 40;
+        var list = new List<SheetCell>();
+        for (var i = 0; i < cells; i++)
+        {
+            list.Add(new SheetCell(
+                i, $"po-alex.{i:D4}",
+                margin + i * (cellPx + gutter), margin, cellPx, cellPx, Kind: kind));
+        }
+        return new SheetManifest(
+            margin * 2 + cells * cellPx + (cells - 1) * gutter,
+            margin * 2 + cellPx,
+            cells, 1, cellPx, gutter, ReservedCorner.None, list);
+    }
+
+    private static RgbaImage DarkSheet(SheetManifest manifest)
+    {
+        var sheet = new RgbaImage(manifest.CanvasWidth, manifest.CanvasHeight);
+        sheet.Fill(SheetComposer.BgLevel, SheetComposer.BgLevel, SheetComposer.BgLevel);
+        return sheet;
+    }
+
+    private static void PaintMatte(RgbaImage sheet, int x, int y, int w, int h,
+                                   byte r = 255, byte g = 0, byte b = 255)
+    {
+        var patch = new RgbaImage(w, h);
+        patch.Fill(r, g, b);
+        sheet.Paste(patch, x, y);
+    }
+
+    /// <summary>No pixel of the tile is the sheet's dark canvas — the clipped-cut failure
+    /// mode put gutter bands inside tiles, which is exactly this.</summary>
+    private static void AssertNoCanvasPixels(RgbaImage tile)
+    {
+        for (var i = 0; i < tile.Pixels.Length; i += 4)
+        {
+            var lum = (tile.Pixels[i] + tile.Pixels[i + 1] + tile.Pixels[i + 2]) / 3.0;
+            Assert.True(Math.Abs(lum - SheetComposer.BgLevel) > 18,
+                $"pixel {i / 4} is canvas-dark — the cut strayed off the cell");
+        }
+    }
+
     // ---- matte spill on the silhouette ----
 
     /// <summary>A blue edge blended with magenta used to keep its spill at full alpha.

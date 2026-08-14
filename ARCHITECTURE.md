@@ -597,10 +597,15 @@ stateDiagram-v2
 `PrepareSliceAsync` (state `Ready` → `Placing`), per cell:
 
 1. **Locate** — map the manifest rect onto the returned sheet, then refine with
-   `DetectContentBox` (luminance vs. estimated background). Disagreement beyond
-   8% falls back to the proportional rectangle. Seamless members keep exact
-   proportional horizontal cuts, because butted neighbours have no gutter to
-   detect.
+   `DetectCellBox`: bright RUNS in the projection profile, split on the dark
+   gutters (only 1px gaps mend), choosing the run that overlaps the plan most —
+   rows are profiled only inside the chosen columns so a diagonal neighbour
+   cannot vote. Matte-backed cutouts search ±half a cell and accept up to 45%
+   size / 40% centre disagreement (a real sheet drifted a row 30% oversized and
+   35% off-centre; a MERGED pair of cells reads ~110% oversized and still falls
+   back). Walls keep the half-gutter window and 8% gate — they must fill their
+   cell exactly. Seamless members keep exact proportional horizontal cuts,
+   because butted neighbours have no gutter to detect.
 2. **Erode** — detected sprite boxes trim 0.4% (1–6px) on all sides, discarding
    the antialiased blend against the sheet border that would otherwise survive as
    a dark hairline.

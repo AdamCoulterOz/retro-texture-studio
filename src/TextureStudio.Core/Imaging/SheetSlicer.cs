@@ -37,14 +37,35 @@ public static class SheetSlicer
             var cy0 = cell.Y * sy;
             var cw = cell.W * sx;
             var ch = cell.H * sy;
-            var padX = Math.Max(2, (cell.Seamless ? cell.W * 0.02 : manifest.GutterPx / 2.0) * sx);
-            var padY = Math.Max(2, manifest.GutterPx / 2.0 * sy);
-            var (bx0, by0, bx1, by1, found) = DetectContentBox(
+            // How far from its planned rectangle a cell is searched for, and how much the
+            // found box may disagree before the proportional rectangle is trusted instead.
+            // Matte-backed cutouts get real slack: their edges are magenta-on-canvas — the
+            // strongest signal on the sheet — and a real generation drifted a row 30%
+            // oversized and 35% off-centre while keeping every cell cleanly findable. The
+            // gates' actual job is rejecting a MERGED detection (two cells whose gutter
+            // vanished read as one ~110% oversized run), and 45/40 keeps a wide margin to
+            // that while accepting everything a survivable sheet has shown. Walls keep the
+            // tight tolerance: they must fill their cell exactly, so a big disagreement
+            // means the detection is wrong, not the sheet.
+            var loose = cell.Kind == TileKind.Cutout && !cell.Seamless;
+            var sizeTol = loose ? 0.45 : 0.08;
+            var reachX = cell.Seamless ? cell.W * 0.02
+                : loose ? Math.Max(manifest.GutterPx / 2.0, cell.W * 0.5)
+                : manifest.GutterPx / 2.0;
+            var reachY = loose
+                ? Math.Max(manifest.GutterPx / 2.0, cell.H * 0.5)
+                : manifest.GutterPx / 2.0;
+            var padX = Math.Max(2, reachX * sx);
+            var padY = Math.Max(2, reachY * sy);
+            var (bx0, by0, bx1, by1, found) = DetectCellBox(
                 sheet, bg,
                 (int)(cx0 - padX), (int)(cy0 - padY),
-                (int)(cx0 + cw + padX), (int)(cy0 + ch + padY));
-            var okW = found && Math.Abs(bx1 - bx0 - cw) < cw * 0.08;
-            var okH = found && Math.Abs(by1 - by0 - ch) < ch * 0.08;
+                (int)(cx0 + cw + padX), (int)(cy0 + ch + padY),
+                cx0, cx0 + cw, cy0, cy0 + ch);
+            var okW = found && Math.Abs(bx1 - bx0 - cw) < cw * sizeTol &&
+                      (!loose || Math.Abs((bx0 + bx1) / 2.0 - (cx0 + cw / 2)) < cw * 0.40);
+            var okH = found && Math.Abs(by1 - by0 - ch) < ch * sizeTol &&
+                      (!loose || Math.Abs((by0 + by1) / 2.0 - (cy0 + ch / 2)) < ch * 0.40);
             var usedFallback = !(okW && okH);
             if (usedFallback)
             {
@@ -148,8 +169,18 @@ public static class SheetSlicer
         return samples[samples.Count / 2];
     }
 
-    private static (int X0, int Y0, int X1, int Y1, bool Found) DetectContentBox(
-        RgbaImage img, double bg, int wx0, int wy0, int wx1, int wy1)
+    /// <summary>Find the cell nearest its planned rectangle inside a search window that may
+    /// also contain slivers of neighbouring cells.
+    ///
+    /// The predecessor took one bounding box of everything bright in the window, which is
+    /// only right while the window is too narrow to see a neighbour — and a window that
+    /// narrow cannot follow a drifted cell. This one works in RUNS: bright column spans
+    /// separated by the dark gutters the model was told to keep, choosing the run that
+    /// overlaps the planned span most. Rows are then profiled only inside the chosen
+    /// columns, so a diagonal neighbour cannot vote on this cell's top and bottom.</summary>
+    private static (int X0, int Y0, int X1, int Y1, bool Found) DetectCellBox(
+        RgbaImage img, double bg, int wx0, int wy0, int wx1, int wy1,
+        double ex0, double ex1, double ey0, double ey1)
     {
         wx0 = Math.Max(0, wx0);
         wy0 = Math.Max(0, wy0);
@@ -161,48 +192,89 @@ public static class SheetSlicer
         {
             return (0, 0, 0, 0, false);
         }
-        var rowFrac = new double[h];
-        var colFrac = new double[w];
-        for (var y = 0; y < h; y++)
+        var colFrac = new int[w];
+        for (var y = wy0; y < wy1; y++)
         {
             for (var x = 0; x < w; x++)
             {
-                var o = img.Offset(wx0 + x, wy0 + y);
-                var lum = (img.Pixels[o] + img.Pixels[o + 1] + img.Pixels[o + 2]) / 3.0;
-                if (Math.Abs(lum - bg) > 18)
+                if (Bright(img, bg, wx0 + x, y))
                 {
-                    rowFrac[y]++;
                     colFrac[x]++;
                 }
             }
         }
-        int y0 = -1, y1 = -1, x0 = -1, x1 = -1;
-        for (var y = 0; y < h; y++)
-        {
-            if (rowFrac[y] / w > 0.05)
-            {
-                if (y0 < 0)
-                {
-                    y0 = y;
-                }
-                y1 = y + 1;
-            }
-        }
-        for (var x = 0; x < w; x++)
-        {
-            if (colFrac[x] / h > 0.05)
-            {
-                if (x0 < 0)
-                {
-                    x0 = x;
-                }
-                x1 = x + 1;
-            }
-        }
-        if (y0 < 0 || x0 < 0)
+        if (PickRun(colFrac, h, wx0, ex0, ex1) is not var (x0, x1) || x1 <= x0)
         {
             return (0, 0, 0, 0, false);
         }
-        return (wx0 + x0, wy0 + y0, wx0 + x1, wy0 + y1, true);
+        var rowFrac = new int[h];
+        for (var y = 0; y < h; y++)
+        {
+            for (var x = x0; x < x1; x++)
+            {
+                if (Bright(img, bg, x, wy0 + y))
+                {
+                    rowFrac[y]++;
+                }
+            }
+        }
+        if (PickRun(rowFrac, x1 - x0, wy0, ey0, ey1) is not var (y0, y1) || y1 <= y0)
+        {
+            return (0, 0, 0, 0, false);
+        }
+        return (x0, y0, x1, y1, true);
+
+        static bool Bright(RgbaImage img, double bg, int x, int y)
+        {
+            var o = img.Offset(x, y);
+            return Math.Abs((img.Pixels[o] + img.Pixels[o + 1] + img.Pixels[o + 2]) / 3.0 - bg) > 18;
+        }
+    }
+
+    /// <summary>Bright runs in a projection profile, merged across gaps too thin to be a real
+    /// gutter (antialiasing speckle), then the one overlapping the planned span most. Null when
+    /// nothing bright touches the plan at all.</summary>
+    private static (int Start, int End)? PickRun(int[] counts, int denominator, int offset,
+                                                 double expected0, double expected1)
+    {
+        // Only single-pixel gaps mend: a soft antialiased edge can dim one profile column,
+        // but two dark columns in a row is a gutter — even one squeezed to a sliver by a
+        // neighbour that drifted into it — and merging across a gutter is how a crop swallows
+        // the wrong cell.
+        const int MendableGapPx = 1;
+        var runs = new List<(int Start, int End)>();
+        int start = -1, gap = 0;
+        for (var i = 0; i < counts.Length; i++)
+        {
+            if (counts[i] / (double)denominator > 0.05)
+            {
+                if (start < 0)
+                {
+                    start = i;
+                }
+                gap = 0;
+            }
+            else if (start >= 0 && ++gap > MendableGapPx)
+            {
+                runs.Add((start, i - gap + 1));
+                start = -1;
+            }
+        }
+        if (start >= 0)
+        {
+            runs.Add((start, counts.Length - gap));
+        }
+        (int Start, int End)? best = null;
+        var bestOverlap = 0.0;
+        foreach (var run in runs)
+        {
+            var overlap = Math.Min(offset + run.End, expected1) - Math.Max(offset + run.Start, expected0);
+            if (overlap > bestOverlap)
+            {
+                bestOverlap = overlap;
+                best = (offset + run.Start, offset + run.End);
+            }
+        }
+        return best;
     }
 }

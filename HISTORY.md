@@ -1636,3 +1636,29 @@ contract a Gemini tier has always had — and MaxEdge reports the square
 ceiling the pixel budget actually allows, so canvases are planned inside it.
 One pre-existing test had encoded the bug as a feature (2464×3840 "asked for
 verbatim" — 9.46M pixels, the API would refuse it); now 134/134.
+
+## 2026-08-15: The Slicer Learns to Cut Where the Edges Actually Are
+
+The owner brought a generated Alex portrait sheet the slicer had ruined: "it
+cut this one where it 'should've' been, but not where its edges actually
+were." Measured against the plan, the model had kept the columns almost
+exactly and let the rows wander — heights of 404–472px against a planned
+~384, one row 30% oversized and 35% off-centre, bottom edges disagreeing
+within a single row. The old detector searched half a gutter from the plan
+and abandoned detection at 8% disagreement, so precisely the sheets that
+needed adapting got the blind proportional cut.
+
+Detection now works in runs: bright spans in the projection profile, split on
+the dark gutters the model was told to keep (only single-pixel gaps mend —
+two dark columns is a gutter, even one squeezed to a sliver), the run
+overlapping the plan most wins, and rows are profiled only inside the chosen
+columns so a diagonal neighbour cannot vote. Matte-backed cutouts search
+±half a cell and accept 45% size / 40% centre disagreement — a merged pair of
+cells reads ~110% oversized, so the gate still catches the one failure it
+exists for. Walls keep the old half-gutter window and 8% gate.
+
+Rescue proven on the actual file: a harness ran alex.png through the real
+slicer — 11 of 11 portraits cut clean on their own matte, the only fallback
+the genuinely empty twelfth cell. 137/137 tests, three new: a drifted cell
+followed, a neighbour not swallowed across a 2px gutter remnant, a wall
+still strict.
