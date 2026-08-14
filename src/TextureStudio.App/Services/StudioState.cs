@@ -1163,9 +1163,14 @@ public sealed class StudioState(
         {
             try
             {
-                foreach (var file in _sourceFiles)
+                // Batched: a write is ~100ms of File System Access ceremony, so per-file the
+                // source mirror alone took a minute and the originals took hours.
+                foreach (var chunk in _sourceFiles.Chunk(16))
                 {
-                    await workspace.WriteAsync($"source/{FlattenSourcePath(file.Path)}", file.Bytes);
+                    await workspace.WriteFilesAsync("source",
+                        [.. chunk.Select(f => new WorkspaceService.FileWrite(
+                            FlattenSourcePath(f.Path), f.Bytes))]);
+                    SetLoadingOrStatus($"Copying game data into the workspace…", "Progress");
                 }
                 // Skip re-writing originals when the workspace already holds this set.
                 var existing = await workspace.ListAsync("originals");
@@ -1180,6 +1185,30 @@ public sealed class StudioState(
             }
         }
         var done = 0;
+        var batch = new List<WorkspaceService.TilePngWrite>(64);
+
+        async Task<bool> FlushAsync()
+        {
+            if (batch.Count == 0)
+            {
+                return true;
+            }
+            try
+            {
+                await workspace.WriteTilePngsAsync("originals", batch);
+                batch.Clear();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                batch.Clear();
+                await workspace.ProbeWriteAsync();
+                SetStatus($"⚠ Workspace write failed ({FirstLine(ex.Message)}), " +
+                          "continuing decode in memory only.");
+                return false;
+            }
+        }
+
         foreach (var key in allKeys)
         {
             RgbaImage image;
@@ -1194,23 +1223,26 @@ public sealed class StudioState(
             }
             if (persist)
             {
-                try
+                batch.Add(new WorkspaceService.TilePngWrite(
+                    FileNameFor(key), image.Width, image.Height, image.Pixels));
+                if (batch.Count == 64)
                 {
-                    await workspace.WriteAsync($"originals/{FileNameFor(key)}", await codec.EncodePngAsync(image));
-                }
-                catch (Exception ex)
-                {
-                    persist = false;
-                    await workspace.ProbeWriteAsync();
-                    SetStatus($"⚠ Workspace write failed at {key} ({FirstLine(ex.Message)}) , " +
-                              "continuing decode in memory only.");
+                    persist = await FlushAsync();
+                    // The flush's own await yields between batches, keeping the UI live.
+                    SetLoadingOrStatus($"Decoding tiles… {done}/{allKeys.Count} (writing workspace)",
+                        "Progress");
                 }
             }
-            if (++done % 50 == 0)
+            if (++done % 200 == 0)
             {
                 SetLoadingOrStatus($"Decoding tiles… {done}/{allKeys.Count}"
                                    + (persist ? " (writing workspace)" : ""), "Progress");
+                await Task.Delay(1);
             }
+        }
+        if (persist)
+        {
+            await FlushAsync();
         }
         SetLoadingOrStatus(kind: "Progress", message: $"{label}: {TileKeys.Count} tiles decoded" +
                   (workspace.IsOpen ? $", workspace '{workspace.Name}' up to date." : "."));

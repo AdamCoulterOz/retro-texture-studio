@@ -483,6 +483,47 @@ window.studioInterop = {
       await writable.close();
     },
 
+    // Bulk writes. One interop call per FILE was the import's undoing: each write is a
+    // getFileHandle + createWritable + close, ~100ms of safe-write ceremony, and a Stardew
+    // import has ~15,000 of them — measured at four hours. One call per BATCH with the
+    // directory handle resolved once and a few writers running in parallel turns that into
+    // minutes. Blazor delivers nested byte[] as Uint8Array, so bytes cross intact.
+    async wsWriteFiles(dirPath, files) {
+      const d = await dir(dirPath, true);
+      let next = 0;
+      const worker = async () => {
+        while (next < files.length) {
+          const f = files[next++];
+          const handle = await d.getFileHandle(f.name, { create: true });
+          const writable = await handle.createWritable();
+          await writable.write(f.bytes);
+          await writable.close();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(16, files.length) }, worker));
+    },
+
+    // Encode AND write in one hop: raw tiles in, PNGs on disk, nothing marshalled back.
+    // The per-tile encode used to be its own interop round trip before the write's own.
+    async wsWriteTiles(dirPath, tiles) {
+      const d = await dir(dirPath, true);
+      let next = 0;
+      const worker = async () => {
+        while (next < tiles.length) {
+          const t = tiles[next++];
+          const canvas = new OffscreenCanvas(t.width, t.height);
+          canvas.getContext("2d").putImageData(
+            new ImageData(new Uint8ClampedArray(t.rgba), t.width, t.height), 0, 0);
+          const blob = await canvas.convertToBlob({ type: "image/png" });
+          const handle = await d.getFileHandle(t.name, { create: true });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(16, tiles.length) }, worker));
+    },
+
     async wsRead(path) {
       try {
         const parts = path.split("/");

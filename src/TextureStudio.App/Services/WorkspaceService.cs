@@ -62,6 +62,25 @@ public sealed class WorkspaceService(IJSRuntime js)
     public async Task WriteAsync(string path, byte[] bytes) =>
         await js.InvokeVoidAsync("studioInterop.wsWrite", path, bytes);
 
+    /// <summary>One pre-encoded file to hand to <see cref="WriteFilesAsync"/>.</summary>
+    public sealed record FileWrite(string Name, byte[] Bytes);
+
+    /// <summary>One raw tile to hand to <see cref="WriteTilePngsAsync"/> — encoded to PNG on
+    /// the JS side, so nothing but the write's completion comes back.</summary>
+    public sealed record TilePngWrite(string Name, int Width, int Height, byte[] Rgba);
+
+    /// <summary>Write a batch of files into one directory with a single interop call.
+    ///
+    /// A write is ~100ms of File System Access ceremony, and an import has thousands of them;
+    /// per-call they serialise into hours, batched they run eight abreast behind one resolved
+    /// directory handle.</summary>
+    public async Task WriteFilesAsync(string directory, IReadOnlyList<FileWrite> files) =>
+        await js.InvokeVoidAsync("studioInterop.wsWriteFiles", directory, files);
+
+    /// <summary>Encode and write a batch of tiles in one interop call.</summary>
+    public async Task WriteTilePngsAsync(string directory, IReadOnlyList<TilePngWrite> tiles) =>
+        await js.InvokeVoidAsync("studioInterop.wsWriteTiles", directory, tiles);
+
     public async Task<byte[]?> ReadAsync(string path) =>
         await js.InvokeAsync<byte[]?>("studioInterop.wsRead", path);
 

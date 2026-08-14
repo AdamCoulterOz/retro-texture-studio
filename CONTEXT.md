@@ -515,6 +515,16 @@ files for a few minutes after that.
   cap (clear everything past 1,600) was smaller than one terrain platter's cell
   count, so every fill wiped the cache, everything re-missed, and the tab
   thrashed forever — that was the "import crashes the browser".
+- **Workspace writes are batched, never per-file.** A File System Access write is
+  ~100ms of ceremony (`getFileHandle` → `createWritable` → `close`); per-file, a
+  Stardew import's 15k originals measured **four hours**. `wsWriteFiles` /
+  `wsWriteTiles` take a batch per interop call, resolve the directory handle once
+  and run 16 writers in parallel — measured at ~40 tiles/s, a ~6-minute import.
+  `wsWriteTiles` also encodes JS-side, so tile pixels cross interop once and no
+  PNG bytes come back.
+- **Chrome throttles occluded tabs hard.** With the window covered, the same
+  import crawled at ~9/s and stalled in bursts — timers clamp under occlusion.
+  Keep the tab visible during an import; there is nothing the app can do about it.
 - **Grids are lazy end to end**: `loading="lazy" decoding="async"` on tile imgs,
   `content-visibility: auto` on item cells, placement thumbs and platter cells,
   so offscreen art costs neither decode nor paint.

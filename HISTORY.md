@@ -1386,3 +1386,25 @@ all in the display-URL path, none in the import itself:
 Plus the browser-native halves: `loading="lazy" decoding="async"` on grid and
 strip images, and `content-visibility: auto` on item cells, placement thumbs and
 platter cells — offscreen art costs neither decode nor paint.
+
+## 2026-08-14: The Import Tested Live, and Writes Learned to Batch
+
+First end-to-end run against a real install, driven through the user's own
+Chrome (the built-in pane cannot persist folder grants; real Chrome can, which
+is what makes reload-and-retest possible). The wizard, the import picker, the
+locator descending into the app bundle, the categorised item layer, the merged
+villagers with their beach/winter sets, and the aspect-correct grids all worked
+first try. What did not was the import's write speed.
+
+- **Per-file workspace writes measured at ~1 original/second** — four hours for
+  one import. Each write is ~100ms of File System Access ceremony, paid 15k
+  times sequentially, with a second interop call per tile to encode its PNG
+  first. `wsWriteFiles`/`wsWriteTiles` now take a batch per interop call,
+  resolve the directory once, encode JS-side and run 16 writers in parallel:
+  measured ~40 tiles/s with the tab visible — the same import in ~6 minutes.
+- **Chrome's occlusion throttling masqueraded as a pipeline bug.** Covered by
+  other windows, the batched import crawled at 9/s in stall-burst patterns;
+  fronting the window took it straight to 40/s. Documented rather than fought.
+- Everything else verified live at full scale: 14,829 tiles imported, 102-item
+  filed library, Abigail's beach set holding walk frames and portraits together,
+  a 1,869-frame terrain item opening instantly with thumbnails streaming in.
