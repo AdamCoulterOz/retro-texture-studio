@@ -106,7 +106,7 @@
                               @ondragstart="() => _dragKey = frameRefKey"
                               @ondragend="ResetDrag">☰</span>
                     }
-                    <img class="frame-thumb" src="@State.GetUrl(frameRefKey)" alt="@frameRefKey"
+                    <img class="frame-thumb" src="@State.GetUrl(frameRefKey)" alt="@frameRefKey" loading="lazy" decoding="async"
                          style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(frameRefKey)"
                          title="@frameRefKey" />
                     @* The frame's own label — the field that used to be called Purpose.

@@ -1316,3 +1316,28 @@ one thing.
 
 Verified to compile and boot; the editor itself sits behind the File System
 Access grant, so exercising it end-to-end is a workspace-holder's test.
+
+## 2026-08-14: Sprite Loading Stops Fighting the Single Thread
+
+Importing Stardew made the tab hang and sometimes die. Three compounding causes,
+all in the display-URL path, none in the import itself:
+
+- **One interop call per rendered cell.** Every cache miss fired an unbounded
+  fire-and-forget encode; a terrain platter renders 1,975 cells, so one render
+  pass launched ~2,000 concurrent canvas encodes, each marshalling raw pixels,
+  each completion queuing on the same WASM thread the UI runs on. Now a miss
+  enqueues and a single pump drains sequentially, notifying every 16 tiles with
+  a yield — a big grid fills visibly while the app stays interactive.
+- **The cache cleared itself into a thrash loop.** Past 1,600 entries the whole
+  URL cache was wiped — and one platter exceeds that alone, so every fill
+  crossed the cap, wiped what was on screen, re-missed, and refilled forever.
+  Eviction is now oldest-half at 6,000, which leaves the current screen alone.
+- **Every image was a base64 data URL** — the encoded PNG marshalled back into
+  .NET, turned into a giant string, and diffed into a DOM attribute; thousands
+  of tiles is hundreds of MB of attribute strings. Tile art is now blob object
+  URLs: pixels cross interop once and stay browser-side. The price is lifetime
+  management, so eviction, invalidation and the resets all revoke.
+
+Plus the browser-native halves: `loading="lazy" decoding="async"` on grid and
+strip images, and `content-visibility: auto` on item cells, placement thumbs and
+platter cells — offscreen art costs neither decode nor paint.

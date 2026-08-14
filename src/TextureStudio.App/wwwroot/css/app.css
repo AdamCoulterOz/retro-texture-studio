@@ -676,7 +676,7 @@ label { display: inline-flex; gap: 6px; align-items: center; }
    positioned from the layout manifest, so seamless runs butt together and their
    end gap renders exactly as it will on the generated sheet. */
 .platter-abs { position: relative; aspect-ratio: 1; margin-bottom: 8px; }
-.platter-cell { position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); display: flex; align-items: center; justify-content: center; }
+.platter-cell { content-visibility: auto; position: relative; aspect-ratio: 1; background: var(--panel2); border: 1px dashed var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); display: flex; align-items: center; justify-content: center; }
 /* Must out-rank .platter-cell's position: relative — cells inside .platter-abs are
    placed by the layout manifest, not by flow. */
 .platter-cell.abs-cell { position: absolute; box-sizing: border-box; aspect-ratio: auto;
@@ -950,7 +950,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* width is fixed and height follows each frame's own aspect, so a 1x2 walk frame is a tall
    thumb and a portrait a square one — the shapes are legible at a glance. */
 .placement-thumbs { display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: flex-start; max-height: calc(100vh - 240px); overflow-y: auto; }
-.pthumb { position: relative; width: 56px; border: 2px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 2px; }
+.pthumb { content-visibility: auto; contain-intrinsic-size: auto 76px; position: relative; width: 56px; border: 2px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 2px; }
 .pthumb img { display: block; width: 100%; height: auto; image-rendering: pixelated; }
 .pthumb.selected { border-color: var(--accent); }
 .pthumb.focused { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1350,7 +1350,7 @@ button:has(> .pill:last-child) { padding-right: 4px; }
 /* The cell is the artwork. The name and the frame counts both sit on top of it rather than
    beside it, so a grid of these reads as pictures first and the cell is only as tall as the
    picture is. Padding is even now that nothing below the image needs room reserved for it. */
-.item-cell { position: relative; border: 2px solid transparent; border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.item-cell { content-visibility: auto; contain-intrinsic-size: auto 120px; position: relative; border: 2px solid transparent; border-radius: var(--r-md); corner-shape: var(--corner); background: var(--panel2); cursor: pointer; padding: 4px; display: flex; flex-direction: column; align-items: center; min-width: 0; }
 .item-cell img, .item-cell .tile-placeholder { width: 100%; height: auto; aspect-ratio: 1; image-rendering: pixelated; object-fit: contain; }
 .item-cell.selected { border-color: var(--accent); }
 /* The name rides the bottom edge of the artwork in a scrim pill. --overlay is the token that

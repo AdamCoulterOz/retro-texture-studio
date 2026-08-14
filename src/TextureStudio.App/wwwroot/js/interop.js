@@ -735,6 +735,22 @@ window.studioInterop.composeSheet = async function (spec) {
   return new Uint8Array(await blob.arrayBuffer());
 };
 
+// Tile art as an object URL. A data URL carries the whole PNG as base64 inside the DOM
+// attribute — thousands of tiles is hundreds of megabytes of attribute strings, plus a
+// marshal of the encoded bytes back into .NET just to build them. A blob stays on the JS
+// side and the attribute is ~50 characters; the caller must revoke what it evicts.
+window.studioInterop.rgbaToObjectUrl = async function (width, height, rgba) {
+  const canvas = new OffscreenCanvas(width, height);
+  canvas.getContext("2d").putImageData(
+    new ImageData(new Uint8ClampedArray(rgba), width, height), 0, 0);
+  const blob = await canvas.convertToBlob({ type: "image/png" });
+  return URL.createObjectURL(blob);
+};
+
+window.studioInterop.revokeObjectUrls = function (urls) {
+  for (const url of urls) URL.revokeObjectURL(url);
+};
+
 window.studioInterop.copyText = async function (text) {
   await navigator.clipboard.writeText(text);
 };

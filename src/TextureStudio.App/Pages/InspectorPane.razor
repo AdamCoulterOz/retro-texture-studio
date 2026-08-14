@@ -258,7 +258,7 @@
                                  @ondragover="() => DragOverFrame(rowSet, rowIndex, cellIndex)"
                                  @ondrop:stopPropagation
                                  @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
-                                <img src="@State.GetUrl(stripKey)" alt="@stripKey"
+                                <img src="@State.GetUrl(stripKey)" alt="@stripKey" loading="lazy" decoding="async"
                                      style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(stripKey)"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, stripKey)"
@@ -296,7 +296,7 @@
                         {
                             var spareKey = key;
                             <div class="frame-cell" title="@spareKey">
-                                <img src="@State.GetUrl(spareKey)" alt="@spareKey"
+                                <img src="@State.GetUrl(spareKey)" alt="@spareKey" loading="lazy" decoding="async"
                                      style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(spareKey)"
                                      draggable="true"
                                      @onclick="() => OpenLightbox(item, spareKey)"

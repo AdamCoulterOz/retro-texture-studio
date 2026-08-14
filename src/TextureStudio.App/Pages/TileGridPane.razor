@@ -24,7 +24,7 @@
                  @onclick="e => OnItemClick(e, item)" @onclick:stopPropagation>
                 @if (url is { Length: > 0 })
                 {
-                    <img src="@url" alt="@displayName" draggable="true"
+                    <img src="@url" alt="@displayName" draggable="true" loading="lazy" decoding="async"
                          style="@State.AspectStyle(frameKey)"
                          @ondragstart="() => DragPayload.Keys = DragKeysFor(item)" />
                 }

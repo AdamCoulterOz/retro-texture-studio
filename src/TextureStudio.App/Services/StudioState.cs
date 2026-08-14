@@ -26,6 +26,9 @@ public sealed class StudioState(
     private readonly Dictionary<string, RgbaImage> _derivedDarks = [];
     private readonly Dictionary<string, string> _urlCache = [];
     private readonly HashSet<string> _urlPending = [];
+    private readonly Queue<(string Key, string CacheKey)> _urlQueue = new();
+    private readonly List<string> _urlOrder = [];
+    private bool _urlPumpRunning;
     private IReadOnlyList<GameAssetFile> _sourceFiles = [];
     private CancellationTokenSource? _autoSaveCts;
     private Task? _autoSaveTask;
@@ -1128,7 +1131,7 @@ public sealed class StudioState(
             : Archive.SheetLayouts.ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.Ordinal);
         TileKeys.Clear();
         _originals.Clear();
-        _urlCache.Clear();
+        ResetUrlCache();
         _artBoxCache.Clear();
         _tileOrder.Clear();
         _fileToTile.Clear();
@@ -1740,10 +1743,7 @@ public sealed class StudioState(
         {
             return url;
         }
-        if (_urlPending.Add(cacheKey))
-        {
-            _ = FillUrlAsync(key, cacheKey);
-        }
+        QueueUrl(key, cacheKey);
         return null;
     }
 
@@ -1756,10 +1756,7 @@ public sealed class StudioState(
         {
             return url;
         }
-        if (_urlPending.Add(cacheKey))
-        {
-            _ = FillUrlAsync(key, cacheKey);
-        }
+        QueueUrl(key, cacheKey);
         return null;
     }
 
@@ -1772,10 +1769,7 @@ public sealed class StudioState(
         {
             return url;
         }
-        if (_urlPending.Add(cacheKey))
-        {
-            _ = FillUrlAsync(key, cacheKey);
-        }
+        QueueUrl(key, cacheKey);
         return null;
     }
 
@@ -1788,10 +1782,7 @@ public sealed class StudioState(
         {
             return url;
         }
-        if (_urlPending.Add(cacheKey))
-        {
-            _ = FillUrlAsync(key, cacheKey);
-        }
+        QueueUrl(key, cacheKey);
         return null;
     }
 
@@ -1804,10 +1795,7 @@ public sealed class StudioState(
         {
             return url;
         }
-        if (_urlPending.Add(cacheKey))
-        {
-            _ = FillUrlAsync(key, cacheKey);
-        }
+        QueueUrl(key, cacheKey);
         return null;
     }
 
@@ -1832,45 +1820,147 @@ public sealed class StudioState(
     private bool IsDerivable(string key) =>
         Project.Meta.GetValueOrDefault(key) is { Role: PairRole.DerivedDark };
 
-    private async Task FillUrlAsync(string key, string cacheKey)
+    /// <summary>Ask for a tile's URL to be built. Misses queue and a single pump drains them
+    /// — never one interop call per rendered cell. The old shape fired an unbounded
+    /// fire-and-forget per miss: a terrain platter renders 1,975 cells, every one of them
+    /// launched a concurrent encode marshalling raw pixels across interop, and the WASM
+    /// thread drowned in its own completions. That is what "the browser crashes on import"
+    /// actually was.</summary>
+    private void QueueUrl(string key, string cacheKey)
     {
+        if (!_urlPending.Add(cacheKey))
+        {
+            return;
+        }
+        _urlQueue.Enqueue((key, cacheKey));
+        if (!_urlPumpRunning)
+        {
+            _urlPumpRunning = true;
+            _ = PumpUrlsAsync();
+        }
+    }
+
+    private async Task PumpUrlsAsync()
+    {
+        var built = 0;
         try
         {
-            // Crude but effective memory cap: the cache rebuilds lazily for visible tiles.
-            if (_urlCache.Count > 1600)
+            while (_urlQueue.TryDequeue(out var entry))
             {
-                _urlCache.Clear();
+                if (!_urlPending.Contains(entry.CacheKey))
+                {
+                    continue; // cancelled by a cache reset while queued
+                }
+                await EvictUrlsIfFullAsync();
+                string url;
+                try
+                {
+                    url = await codec.ToObjectUrlAsync(ImageForUrl(entry.Key, entry.CacheKey));
+                }
+                catch
+                {
+                    url = "";
+                }
+                _urlCache[entry.CacheKey] = url;
+                _urlOrder.Add(entry.CacheKey);
+                _urlPending.Remove(entry.CacheKey);
+                // Progress lands in strides and the single thread yields between them, so a
+                // big grid fills visibly while the app stays interactive.
+                if (++built % 16 == 0)
+                {
+                    Notify();
+                    await Task.Delay(1);
+                }
             }
-            var image = cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
-                : cacheKey.EndsWith("|ra") ? RedrawArtCrop(key)
-                : cacheKey.EndsWith("|da") ? ArtCrop(GetDisplay(key))
-                : cacheKey.EndsWith("|oa") ? ArtCrop(GetOriginal(key))
-                : cacheKey.EndsWith("|r") ? GetDisplay(key)
-                : GetOriginal(key);
-            _urlCache[cacheKey] = await codec.ToDataUrlAsync(image);
-        }
-        catch
-        {
-            _urlCache[cacheKey] = "";
         }
         finally
         {
-            _urlPending.Remove(cacheKey);
-        }
-        // Throttle re-renders while a large grid is filling its URL cache.
-        if (_urlPending.Count == 0 || _urlPending.Count % 8 == 0)
-        {
+            _urlPumpRunning = false;
             Notify();
+        }
+    }
+
+    private RgbaImage ImageForUrl(string key, string cacheKey) =>
+        cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
+        : cacheKey.EndsWith("|ra") ? RedrawArtCrop(key)
+        : cacheKey.EndsWith("|da") ? ArtCrop(GetDisplay(key))
+        : cacheKey.EndsWith("|oa") ? ArtCrop(GetOriginal(key))
+        : cacheKey.EndsWith("|r") ? GetDisplay(key)
+        : GetOriginal(key);
+
+    /// <summary>Evict the oldest half when the cache fills, revoking their blobs.
+    ///
+    /// The predecessor cleared the WHOLE cache past 1,600 entries — and a single terrain
+    /// platter renders more cells than that, so every fill pushed the count over, wiped
+    /// everything including what was on screen, and the next render re-missed it all:
+    /// permanent thrash. Evicting oldest-first leaves the current screen's URLs alone, and
+    /// anything evicted while still visible simply re-queues on its next render.</summary>
+    private async Task EvictUrlsIfFullAsync()
+    {
+        const int cap = 6000;
+        if (_urlCache.Count < cap)
+        {
+            return;
+        }
+        var evicted = new List<string>();
+        var keep = new List<string>();
+        foreach (var cacheKey in _urlOrder)
+        {
+            if (evicted.Count < cap / 2 && _urlCache.Remove(cacheKey, out var url))
+            {
+                if (url.Length > 0)
+                {
+                    evicted.Add(url);
+                }
+            }
+            else if (_urlCache.ContainsKey(cacheKey))
+            {
+                keep.Add(cacheKey);
+            }
+        }
+        _urlOrder.Clear();
+        _urlOrder.AddRange(keep);
+        await codec.RevokeUrlsAsync(evicted);
+    }
+
+    /// <summary>Drop every display URL and let the visible ones rebuild. Blobs are revoked in
+    /// the background — they live browser-side, so forgetting the string alone would leak
+    /// the pixels.</summary>
+    private void ResetUrlCache()
+    {
+        var urls = _urlCache.Values.Where(url => url.Length > 0).ToList();
+        _urlCache.Clear();
+        _urlOrder.Clear();
+        _urlPending.Clear();
+        _urlQueue.Clear();
+        if (urls.Count > 0)
+        {
+            _ = codec.RevokeUrlsAsync(urls);
         }
     }
 
     private void InvalidateUrl(string key, bool redraw)
     {
-        _urlCache.Remove(key + (redraw ? "|r" : "|o"));
+        // The blob behind an invalidated URL is browser-side memory; dropping only the string
+        // would leak it a redraw at a time.
+        var dropped = new List<string>();
+        void Drop(string cacheKey)
+        {
+            if (_urlCache.Remove(cacheKey, out var url) && url.Length > 0)
+            {
+                dropped.Add(url);
+            }
+        }
+        Drop(key + (redraw ? "|r" : "|o"));
+        Drop(key + (redraw ? "|da" : "|oa"));
         if (redraw)
         {
-            _urlCache.Remove(key + "|rr");
-            _urlCache.Remove(key + "|ra");
+            Drop(key + "|rr");
+            Drop(key + "|ra");
+        }
+        if (dropped.Count > 0)
+        {
+            _ = codec.RevokeUrlsAsync(dropped);
         }
     }
 
@@ -3494,8 +3584,7 @@ public sealed class StudioState(
         _originals.Clear();
         _redraws.Clear();
         _derivedDarks.Clear();
-        _urlCache.Clear();
-        _urlPending.Clear();
+        ResetUrlCache();
         Selection.Clear();
         ActiveGroup = null;
         Project = new Project();

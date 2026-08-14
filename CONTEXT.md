@@ -500,6 +500,24 @@ files for a few minutes after that.
 
 ### Performance (WASM is single-threaded)
 
+- **Tile art reaches the DOM as blob object URLs, never data URLs.** A data URL
+  parks the whole PNG as base64 in a DOM attribute and hauls the encoded bytes
+  back through interop to build it; a blob stays browser-side and the attribute
+  is ~50 chars. Whoever drops a URL must revoke it (`ImageCodec.RevokeUrlsAsync`)
+  — eviction, invalidation and the wholesale resets all do, because a forgotten
+  blob string leaks its pixels.
+- **URL building is a single sequential pump, not a call per rendered cell.**
+  Misses queue (`QueueUrl`); one loop drains them, notifying every 16 with a
+  yield. The old fire-and-forget-per-miss launched ~2,000 concurrent encodes for
+  one terrain platter and drowned the WASM thread in its own completions.
+- **Eviction is oldest-half at 6,000 entries, never a wholesale clear.** The old
+  cap (clear everything past 1,600) was smaller than one terrain platter's cell
+  count, so every fill wiped the cache, everything re-missed, and the tab
+  thrashed forever — that was the "import crashes the browser".
+- **Grids are lazy end to end**: `loading="lazy" decoding="async"` on tile imgs,
+  `content-visibility: auto` on item cells, placement thumbs and platter cells,
+  so offscreen art costs neither decode nor paint.
+
 - **No multi-megapixel C# loops or big buffer marshals on hot paths.** Compose,
   preview, annotate, and grid building all happen browser-side in `interop.js`;
   only 64px source tiles cross the interop boundary.

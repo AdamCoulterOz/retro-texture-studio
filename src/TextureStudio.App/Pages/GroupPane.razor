@@ -200,7 +200,7 @@
                          @ondrop="() => DropOn(group, index)">
                         @if (State.GetUrl(key) is { Length: > 0 } url)
                         {
-                            <img src="@url" alt="@key" draggable="true"
+                            <img src="@url" alt="@key" draggable="true" loading="lazy" decoding="async"
                                  @ondragstart="() => DragPayload.Keys = DragKeysFor(group, index)"
                                  @ondragend="() => _dropTarget = null" />
                         }
@@ -227,7 +227,7 @@
                                  @ondrop="() => DropOn(group, index)">
                                 @if (State.GetUrl(key) is { Length: > 0 } url)
                                 {
-                                    <img src="@url" alt="@key" draggable="true"
+                                    <img src="@url" alt="@key" draggable="true" loading="lazy" decoding="async"
                                          @ondragstart="() => DragPayload.Keys = DragKeysFor(group, index)"
                                          @ondragend="() => _dropTarget = null" />
                                 }
@@ -278,7 +278,7 @@
                         {
                             var key = refKey;
                             var excluded = group.ApprovedRefExcluded.Contains(key);
-                            <img class="approved-thumb @(excluded ? "excluded" : "")"
+                            <img class="approved-thumb @(excluded ? "excluded" : "")" loading="lazy" decoding="async"
                                  src="@State.GetRedrawArtUrl(key)" alt="@key"
                                  style="@State.AspectStyle(key)"
                                  title="@key, click to @(excluded ? "include" : "exclude")"
@@ -605,7 +605,7 @@
                                         <div class="pthumb @(_placementSelection.Contains(p) ? "selected" : "") @(_placementFocus == p ? "focused" : "") @(p.Included ? "" : "excluded") @(p.Edited ? "edited" : "")"
                                              title="@PlacementLabel(p)"
                                              @onclick="e => ThumbClick(job, p, e)">
-                                            <img src="@(p.PreviewUrl ?? State.GetOriginalUrl(p.TileKey))"
+                                            <img src="@(p.PreviewUrl ?? State.GetOriginalUrl(p.TileKey))" loading="lazy" decoding="async"
                                                  alt="@p.TileKey" draggable="false" style="@State.AspectStyle(p.TileKey)" />
                                             <input type="checkbox" class="pthumb-inc" title="include this tile"
                                                    checked="@p.Included" @onclick:stopPropagation

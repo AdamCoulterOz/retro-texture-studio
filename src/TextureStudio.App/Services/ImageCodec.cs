@@ -19,6 +19,23 @@ public sealed class ImageCodec(IJSRuntime js)
     public async Task<string> ToDataUrlAsync(RgbaImage image) =>
         "data:image/png;base64," + Convert.ToBase64String(await EncodePngAsync(image));
 
+    /// <summary>Encode to a blob object URL — the display path for tile art. The pixels cross
+    /// interop once and stay in the browser; nothing comes back but a short URL, where the data
+    /// URL above hauls the encoded PNG back into .NET and then parks it in a DOM attribute.
+    /// Callers own the lifetime: evicted URLs must go through <see cref="RevokeUrlsAsync"/>.</summary>
+    public async Task<string> ToObjectUrlAsync(RgbaImage image) =>
+        await js.InvokeAsync<string>(
+            "studioInterop.rgbaToObjectUrl", image.Width, image.Height, image.Pixels);
+
+    public async Task RevokeUrlsAsync(IReadOnlyCollection<string> urls)
+    {
+        var blobs = urls.Where(u => u.StartsWith("blob:", StringComparison.Ordinal)).ToArray();
+        if (blobs.Length > 0)
+        {
+            await js.InvokeVoidAsync("studioInterop.revokeObjectUrls", (object)blobs);
+        }
+    }
+
     public async Task CopyPngToClipboardAsync(byte[] png) =>
         await js.InvokeVoidAsync("studioInterop.copyPngToClipboard", png);
 
