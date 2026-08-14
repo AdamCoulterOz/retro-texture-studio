@@ -78,6 +78,7 @@ different engine system, out of scope for external textures).
 | `tools/make-icons.py` | Generates every icon size plus `favicon.svg` from one geometry. Re-run after changing it: `python3 tools/make-icons.py src/TextureStudio.App/wwwroot`. |
 | `tools/deploy.sh` | **The only way to deploy.** Publish → base-href rewrite → re-stamp → verify → force-push `gh-pages`. |
 | `tools/sw_manifest.py` | Re-stamps `service-worker-assets.js` for files the deploy edits, and (`--verify`) refuses a tree whose hashes would make the worker's install throw. |
+| `tools/css_equivalent.py` | **Run before landing any CSS move.** Answers whether two stylesheets are the same cascade — no declaration lost, no order-critical pair flipped. Reordering CSS changes rendering; a text diff of a reordered file cannot tell you that. |
 | `src/TextureStudio.App/Services/BrowserSupport.cs` + `Pages/BrowserGate.razor` | The capability gate: which browser APIs the studio requires, and the blocking overlay shown when one is absent. |
 | `src/TextureStudio.Core/Formats/` | VSWAP container + wall/sprite codecs (the whole Wolfenstein family shares them), plus `XnbFile` and `LzxDecoder` — XNA's compiled-content container and its compression, which any XNA/MonoGame game needs. Outside any one plugin for that reason. |
 | `src/TextureStudio.Core/Imaging/PackComposer.cs` | Renders one `PackEntry` — a lone redraw, or a sheet stitched from many placements — so the CLI and the browser pack identically. Whole-multiple enlargement is nearest-neighbour, never bilinear. |
