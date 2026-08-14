@@ -1408,3 +1408,28 @@ first try. What did not was the import's write speed.
 - Everything else verified live at full scale: 14,829 tiles imported, 102-item
   filed library, Abigail's beach set holding walk frames and portraits together,
   a 1,869-frame terrain item opening instantly with thumbnails streaming in.
+
+## 2026-08-14: Generate From a Set, and the First Real Stardew Generation
+
+Asked mid-test: "I want to be able to generate from a frame set too, without
+building a layout manually in the grid." Every set row (and the spare row) now
+carries a generate button that materialises a group named for the item and set,
+refreshes its keys from the set, makes it active and starts the sheet — one
+click. The group is reused by name on re-runs, so the set stays the source of
+truth and its group is a disposable vehicle.
+
+Then it was used for the studio's first real Stardew generation, live in Chrome:
+Abigail's beach set — 29 mixed frames, 1×2 walk cells beside 4×4 portraits, the
+unit-aware layout's first composite in production. Gemini returned the sheet
+with the grid fully respected; slicing keyed all 29 cleanly (the purple hair
+against the magenta matte — the exact case the comparison-based despill was
+built for — came back with no fringe); the Adjust & Apply workbench did its
+first real work (focus switching between a 1×2 stage and a square one,
+shift-range selection, batch include dropping Apply 29 → 26 in one click); and
+Apply landed 29 redraws in the workspace, rendering in Preview everywhere.
+
+Also learned, the hard way, twice: never CLI-build while the dotnet watch server
+is serving — it re-fingerprints the framework assets underneath it, and every
+reload after that fetches a module that no longer exists. And stacked hot-reload
+patches can crash Mono's metadata outright. Edit, let the watcher apply, restart
+the server when in doubt.

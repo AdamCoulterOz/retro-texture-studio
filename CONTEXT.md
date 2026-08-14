@@ -499,6 +499,15 @@ files for a few minutes after that.
   axis (width from `--stage`, height from the aspect), so drags stay exact on
   non-square tiles.
 
+### Generating
+
+- **A frame set generates directly.** Every set row (and the spare row) carries a
+  generate button that materialises a group named `<Item> · <set>`, refreshes its
+  keys from the set, makes it active and starts the sheet — the grid is a place
+  to arrange art, not a toll booth. Re-running reuses the group by name, so the
+  set stays the source of truth and its group is a disposable vehicle. Derived
+  darks are filtered like every other group entry point.
+
 ### Performance (WASM is single-threaded)
 
 - **Tile art reaches the DOM as blob object URLs, never data URLs.** A data URL

@@ -240,6 +240,9 @@
                         {
                             <span class="joined-chip" title="these frames butt together into one image">joined</span>
                         }
+                        <button class="icon-btn set-generate" disabled="@State.Busy"
+                                title="generate a redraw sheet from this set — no need to build a group first"
+                                @onclick="() => State.GenerateFromFramesAsync(item, rowSet.Name, rowSet.TileKeys)"><IconGlanceSparkles /></button>
                         @if (State.SetEditMode)
                         {
                             <button class="close-btn set-row-remove"
@@ -277,6 +280,7 @@
 
             @{
                 var spare = State.UnassignedFrames(item);
+                var spareSetName = item.FrameSets.Count == 0 ? "" : "unassigned";
             }
             @* The spare row appears while a frame is in flight even when empty: it is the only
                place to drop a frame to take it out of a set, so it has to exist to be a target. *@
@@ -290,6 +294,12 @@
                             <span class="set-name-text">@(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")</span>
                             <FramePills Keys="spare" />
                         </span>
+                        @if (spare.Count > 0)
+                        {
+                            <button class="icon-btn set-generate" disabled="@State.Busy"
+                                    title="generate a redraw sheet from these frames — no need to build a group first"
+                                    @onclick="() => State.GenerateFromFramesAsync(item, spareSetName, spare)"><IconGlanceSparkles /></button>
+                        }
                     </div>
                     <div class="frame-strip">
                         @foreach (var key in spare)

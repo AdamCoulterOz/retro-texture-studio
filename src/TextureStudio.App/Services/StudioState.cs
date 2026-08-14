@@ -1675,6 +1675,38 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>Generate straight from a frame set — the grid is a place to arrange art,
+    /// not a toll booth on the way to the model.
+    ///
+    /// The set materialises as a group named for the item and set, reused on re-runs with its
+    /// keys refreshed from the set — so the set stays the source of truth and its group is a
+    /// disposable vehicle. Derived darks are filtered the same way every other group entry
+    /// point filters them.</summary>
+    public async Task GenerateFromFramesAsync(TileItem item, string setName, IReadOnlyList<string> keys)
+    {
+        var frames = keys
+            .Where(key => Project.Meta.GetValueOrDefault(key)?.Role != PairRole.DerivedDark)
+            .ToList();
+        if (frames.Count == 0)
+        {
+            SetStatus("Nothing to generate: the set has no frames with art of their own.");
+            return;
+        }
+        var itemName = item.Name.Length > 0 ? item.Name : ItemNamePlaceholder(item);
+        var name = setName.Length > 0 ? $"{itemName} · {setName}" : itemName;
+        var group = Project.Groups.FirstOrDefault(g => g.Name == name);
+        if (group is null)
+        {
+            group = new TileGroup { Name = name };
+            Project.Groups.Add(group);
+        }
+        group.TileKeys = frames;
+        ValidateRuns(group);
+        ActiveGroup = group;
+        Notify();
+        await StartGenerationJobAsync(BuildPrompt());
+    }
+
     /// <summary>Merge any items of the same kind sharing one (trimmed) non-empty name —
     /// catches duplicates created before rename-merge existed or by hand-edited files.</summary>
     private void ReconcileDuplicateItems()

@@ -1268,6 +1268,7 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
     background: color-mix(in srgb, var(--edge) 40%, var(--panel)); min-width: 0; }
 .set-row.active { border-color: var(--cta); }
 .set-row-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.set-generate { margin-left: auto; }
 
 /* The set button is a toggle like Preview in the top bar: no fill at rest, filled on hover,
    and held filled while its detail column is open. Only the type is overridden here — the
