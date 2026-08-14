@@ -119,7 +119,10 @@
     private string FrameFor(TileItem item) =>
         item.IsAnimation && item.TileKeys.Count > 1
             ? item.TileKeys[_animationTick % item.TileKeys.Count]
-            : item.TileKeys[0];
+            // The chosen portrait fronts the card; first frame only when none is chosen.
+            : item.PrimaryKey is { Length: > 0 } primary && item.TileKeys.Contains(primary)
+                ? primary
+                : item.TileKeys[0];
 
     /// <summary>Every item, in the game's own tile order, filtered only by category — kinds
     /// are a pipeline concern, not a browsing one.</summary>

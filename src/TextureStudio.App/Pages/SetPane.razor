@@ -136,6 +136,7 @@
     private readonly HashSet<string> _gridSel = [];
     private string? _gridAnchor;
     private bool _gridMenuOpen;
+    private string? _gridMenuKey;
     private double _gridMenuX, _gridMenuY;
 
     private RenderFragment FrameGrid(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
@@ -158,6 +159,11 @@
                      @oncontextmenu="e => OpenGridMenu(e, cellKey)"
                      @ondrop:stopPropagation
                      @ondrop="() => DropOnGridCell(item, owner, cellIndex)">
+                    @if (item.PrimaryKey == cellKey)
+                    {
+                        <span class="primary-star"
+                              title="primary frame — fronts the item and travels with generations as the subject's definitive look">★</span>
+                    }
                     <img src="@State.GetUrl(cellKey)" alt="@cellKey"
                          loading="lazy" decoding="async"
                          style="@State.AspectStyle(cellKey)"
@@ -188,6 +194,12 @@
         <div class="ctx-backdrop" @onclick="CloseGridMenu"
              @oncontextmenu:preventDefault @oncontextmenu="CloseGridMenu"></div>
         <div class="ctx-menu" style="left:@(_gridMenuX)px; top:@(_gridMenuY)px">
+            @if (_gridMenuKey is { } menuKey)
+            {
+                <button @onclick="() => TogglePrimary(item, menuKey)">
+                    @(item.PrimaryKey == menuKey ? "Clear primary frame" : "Make primary frame")
+                </button>
+            }
             <button @onclick="() => CreateSetFromSelection(item, frames)">
                 Create set from @_gridSel.Count frame@(_gridSel.Count == 1 ? "" : "s")
             </button>
@@ -302,9 +314,18 @@
             _gridSel.Add(key);
             _gridAnchor = key;
         }
+        _gridMenuKey = key;
         _gridMenuX = e.ClientX;
         _gridMenuY = e.ClientY;
         _gridMenuOpen = true;
+    }
+
+    /// <summary>Primary is the right-clicked frame, not the selection — an item has exactly
+    /// one portrait, so the gesture is singular even when many frames are selected.</summary>
+    private void TogglePrimary(TileItem item, string key)
+    {
+        _gridMenuOpen = false;
+        State.SetPrimaryFrame(item, item.PrimaryKey == key ? null : key);
     }
 
     private void CloseGridMenu() => _gridMenuOpen = false;

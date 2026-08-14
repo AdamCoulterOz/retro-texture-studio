@@ -176,6 +176,10 @@ public sealed class TileItem
     public string Description { get; set; } = "";
     /// <summary>Frames form an animation — the item's grid tile cycles through them.</summary>
     public bool IsAnimation { get; set; }
+    /// <summary>The frame that best shows what this item looks like — its portrait. It fronts
+    /// the item card and is attached to generations as the subject's definitive appearance,
+    /// alongside <see cref="References"/>. Null means no frame has been chosen.</summary>
+    public string? PrimaryKey { get; set; }
     /// <summary>Optional stand-in for Name in generation prompts only — reword content that
     /// trips image-safety filters without touching the curated metadata.</summary>
     public string? GenerationAlias { get; set; }

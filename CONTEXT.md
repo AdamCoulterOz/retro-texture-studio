@@ -510,6 +510,22 @@ files for a few minutes after that.
   legacy named sheets are adopted by name on first open, so no twins linger;
   ownerless empty groups are swept on load (ones still carrying revisions are
   kept for adoption). Generation is the sheet's own Generate press.
+- **An item has one primary frame — its portrait.** Right-click any frame in the
+  set column's grid → "Make primary frame" (`TileItem.PrimaryKey`; the gesture is
+  singular even over a multi-selection). A ★ marks it in the grid, it fronts the
+  item's card in place of frame zero (animations keep cycling), and it travels
+  with every generation as the subject's definitive appearance.
+- **Generations know what the author wrote.** The sheet-map prompt's item lines
+  carry the item description ("About this subject: …"), and each frame set with
+  cells on the sheet gets its own line — name, kind spelled out as intent
+  ("an action — steps of one motion in order" / variants / joined panels), its
+  cells by (row,col), and its description. Frame labels were already per-cell.
+- **Identity references attach per item on the sheet.** After the style refs and
+  the legacy per-group character ref: the item's primary frame (its redraw when
+  one exists — the HD art is the better likeness, else the original), then every
+  `TileItem.References` image with its label woven into the prompt. `ItemsOn` /
+  `PrimaryFrameOf` are the single source both `BuildPrompt` and
+  `BuildGenerationImagesAsync` walk, so attachment indexes always agree.
 - **The sheet is a three-step workflow, and each bar says which step it is.**
   The layout platter is "Layout · step 1 of 3", a pending result's bar is
   "Review & Revise · step 2 of 3", placement is "Adjust & Apply · step 3 of 3" —

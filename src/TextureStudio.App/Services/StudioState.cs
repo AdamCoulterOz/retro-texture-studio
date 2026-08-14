@@ -2409,7 +2409,41 @@ public sealed class StudioState(
                 : "Items on this sheet:\n");
             foreach (var (item, cells) in itemsOnSheet)
             {
-                sb.Append($"• {ItemName(item)} [{item.Category}], {cells.Count} cell(s).\n");
+                sb.Append($"• {ItemName(item)} [{item.Category}], {cells.Count} cell(s).");
+                if (item.Description is { Length: > 0 } about)
+                {
+                    sb.Append($" About this subject: {about}");
+                }
+                sb.Append('\n');
+                // The frame sets that appear on this sheet, so the model knows which cells
+                // form one motion or one variant family — and what the author says each
+                // depicts. Cells are named by their sheet coordinates, matching the map.
+                var cellKeys = cells.Select(c => c.TileKey).ToHashSet();
+                foreach (var set in item.FrameSets)
+                {
+                    var setCells = manifest.Cells
+                        .Where(c => cellKeys.Contains(c.TileKey) && set.TileKeys.Contains(c.TileKey))
+                        .OrderBy(c => set.TileKeys.IndexOf(c.TileKey))
+                        .Select(c => $"({c.CellIndex / manifest.Columns + 1},{c.CellIndex % manifest.Columns + 1})")
+                        .ToList();
+                    if (setCells.Count == 0)
+                    {
+                        continue;
+                    }
+                    var kind = set.Kind switch
+                    {
+                        FrameSetKind.Variant => "variants — alternative art of the same subject",
+                        FrameSetKind.Join => "joined panels of one continuous image",
+                        _ => "an action — steps of one motion in order",
+                    };
+                    sb.Append($"  ◦ Set \"{(set.Name is { Length: > 0 } ? set.Name : "untitled")}\" " +
+                              $"({kind}), cells {string.Join(" ", setCells)}.");
+                    if (set.Description is { Length: > 0 } says)
+                    {
+                        sb.Append($" It depicts: {says}");
+                    }
+                    sb.Append('\n');
+                }
             }
         }
         return sb.ToString();
@@ -3302,6 +3336,33 @@ public sealed class StudioState(
     private List<StyleRefInfo> ActiveStyleRefs() =>
         workspace.IsOpen ? Project.Generation.StyleRefs : [];
 
+    /// <summary>The items whose frames appear on this sheet, in library order — the single
+    /// source the prompt enumeration and the attachment list both walk, so their image
+    /// indexes always agree. Usually one item, since a sheet belongs to its set.</summary>
+    private List<TileItem> ItemsOn(TileGroup group)
+    {
+        var keys = group.TileKeys.ToHashSet();
+        return Project.Items.Where(i => i.TileKeys.Any(keys.Contains)).ToList();
+    }
+
+    /// <summary>An item's primary frame, provided it still exists on the item — a stale key
+    /// (the frame was re-imported away) silently means "none chosen".</summary>
+    private static string? PrimaryFrameOf(TileItem item) =>
+        item.PrimaryKey is { Length: > 0 } key && item.TileKeys.Contains(key) ? key : null;
+
+    /// <summary>What generations call this item: the safety alias when set, else the curated
+    /// name, else the engine-derived placeholder.</summary>
+    public string GenerationItemName(TileItem item) =>
+        item.GenerationAlias is { Length: > 0 } alias ? alias
+        : item.Name.Length > 0 ? item.Name
+        : ItemNamePlaceholder(item);
+
+    public void SetPrimaryFrame(TileItem item, string? key)
+    {
+        item.PrimaryKey = key;
+        Notify();
+    }
+
     /// <summary>Assembles the attachment list for a generation call. Order matters and must
     /// match <see cref="BuildPrompt"/>: sheet, style refs (in order), character ref,
     /// approved frames.</summary>
@@ -3319,6 +3380,23 @@ public sealed class StudioState(
             await workspace.ReadAsync(group.CharacterRefFile) is { } characterRef)
         {
             images.Add(characterRef);
+        }
+        // The subject's own identity references, per item on the sheet: the primary frame
+        // (its redraw when one exists — the HD art is the better likeness), then the item's
+        // attached reference images. Same walk as BuildPrompt, so image indexes line up.
+        foreach (var item in ItemsOn(group))
+        {
+            if (PrimaryFrameOf(item) is { } primaryKey)
+            {
+                images.Add(await codec.EncodePngAsync(GetRedraw(primaryKey) ?? GetOriginal(primaryKey)));
+            }
+            foreach (var reference in item.References)
+            {
+                if (workspace.IsOpen && await workspace.ReadAsync(reference.File) is { } png)
+                {
+                    images.Add(png);
+                }
+            }
         }
         var approvedKeys = ApprovedReferenceKeys(group);
         if (approvedKeys.Count > 0 && workspace.IsOpen)
@@ -3377,6 +3455,31 @@ public sealed class StudioState(
                 "colors exactly so every redrawn cell reads as this exact character. It " +
                 "shows APPEARANCE ONLY, never copy its composition, framing, cropping or " +
                 "layout; the output must keep the input sheet's exact grid geometry");
+        }
+        if (group is not null)
+        {
+            // Mirrors BuildGenerationImagesAsync: primary frame first, then the item's own
+            // reference images, per item in library order.
+            foreach (var item in ItemsOn(group))
+            {
+                var itemName = GenerationItemName(item);
+                if (PrimaryFrameOf(item) is not null)
+                {
+                    attachments.Add(
+                        $"the primary frame of {itemName} — the definitive design for this " +
+                        "subject: match the face, hair, build, clothing and colors exactly " +
+                        "in every cell depicting it. APPEARANCE ONLY, never copy its " +
+                        "composition, framing or layout");
+                }
+                foreach (var reference in item.References)
+                {
+                    attachments.Add($"a reference image for {itemName}" +
+                                    (reference.Label is { Length: > 0 } label
+                                        ? $": {label}"
+                                        : ", showing what the subject looks like") +
+                                    ". APPEARANCE ONLY, never copy its composition or layout");
+                }
+            }
         }
         if (group is not null && ApprovedReferenceKeys(group).Count > 0)
         {

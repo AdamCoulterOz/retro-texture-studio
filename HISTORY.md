@@ -1576,3 +1576,27 @@ last frame dropped onto the first cell landed at the front, dropped onto the
 tail went back — original order restored exactly. Frame edit mode is gone with
 the rows; only references still have an Edit toggle, and the set column's Edit
 button now shows only for them.
+
+## 2026-08-14: A New Space for Identity — the Primary Frame
+
+New worktree (claude/primary-frame-refs, port 5613) for three asks, all about
+generations knowing WHO they are drawing:
+
+- **A primary frame per item.** Right-click in the frame grid → "Make primary
+  frame". It gets a ★, fronts the item card instead of frame zero, and rides
+  along with every generation.
+- **The prompt now carries the author's words.** Item descriptions land in the
+  sheet map as "About this subject:", and every frame set with cells on the
+  sheet gets a line — name, kind spelled as intent, its cells by coordinate,
+  and its description. TileItem.References had a comment promising they would
+  replace the group-level character ref "until that migration" — this is that
+  migration arriving: primary frame plus references attach per item, after the
+  style refs, with ItemsOn/PrimaryFrameOf as the one walk both the prompt text
+  and the attachment list share.
+
+Dev-loop note: the 5613 launch entry lives twice — committed here with a
+relative path, and uncommitted in the stardew worktree with an absolute
+project path, because the preview runner reads launch.json from the session's
+launch directory. Also: a fresh page load can trip Mono's hot_reload
+component (hot_reload.c:847) when the server has stacked deltas from a rapid
+edit run — restart the server, not just the page.
