@@ -562,13 +562,15 @@
        taking width from the grid. Its title is the set's kind, so the column says what it
        is looking at rather than carrying a generic word. *@
     @if (PropsVisible && State.SelectedItem is not null &&
-         (State.SelectedSet is not null || State.ReferencesSelected))
+         (State.SelectedSet is not null || State.ReferencesSelected || State.SpareSelected))
     {
         <div class="side-section set-column" style="width:@(_setWidth)px">
             <h5>
                 @(State.ReferencesSelected
                     ? "References"
-                    : StudioState.SetKindLabel(State.SelectedSet!.Kind))
+                    : State.SpareSelected
+                        ? (State.SelectedItem.FrameSets.Count == 0 ? "Frames" : "Unassigned")
+                        : StudioState.SetKindLabel(State.SelectedSet!.Kind))
                 <span class="size-controls" @onclick:stopPropagation>
                     <button class="@(State.FrameEditMode ? "active" : "")"
                             title="@(State.FrameEditMode ? "finish editing frames" : "reorder or remove frames")"
@@ -576,7 +578,7 @@
                         @(State.FrameEditMode ? "Done" : "Edit")
                     </button>
                     <button class="close-btn" title="close this column"
-                            @onclick="() => { if (State.ReferencesSelected) State.SelectReferences(); else State.SelectSet(null); }"><IconDismiss /></button>
+                            @onclick="() => { if (State.ReferencesSelected) State.SelectReferences(); else if (State.SpareSelected) State.SelectSpare(); else State.SelectSet(null); }"><IconDismiss /></button>
                 </span>
             </h5>
             <SetPane />

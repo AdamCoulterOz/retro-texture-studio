@@ -3117,6 +3117,45 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>Move several frames at once — the multi-select version of
+    /// <see cref="AssignFrame"/>, one edit and one notify for the whole batch. Order within
+    /// <paramref name="keys"/> is preserved at the insertion point; -1 appends.</summary>
+    public void AssignFrames(TileItem item, IReadOnlyList<string> keys, FrameSet? target,
+                             int index = -1)
+    {
+        if (keys.Count == 0)
+        {
+            return;
+        }
+        var moving = keys.ToHashSet();
+        foreach (var existing in item.FrameSets)
+        {
+            if (ReferenceEquals(existing, target) && index >= 0)
+            {
+                // Removals above the aim point pull it down, same as the single-frame move.
+                index -= existing.TileKeys.Take(index).Count(moving.Contains);
+            }
+            existing.TileKeys.RemoveAll(moving.Contains);
+        }
+        target?.TileKeys.InsertRange(
+            index < 0 ? target.TileKeys.Count : Math.Clamp(index, 0, target.TileKeys.Count),
+            keys);
+        Notify();
+    }
+
+    /// <summary>File the given frames into a brand-new set on the item and open that set in
+    /// the set column, where the first thing to do is name it.</summary>
+    public FrameSet CreateSetFromFrames(TileItem item, IReadOnlyList<string> keys)
+    {
+        var set = new FrameSet();
+        item.FrameSets.Add(set);
+        AssignFrames(item, keys, set);
+        SelectedSet = set;
+        SpareSelected = false;
+        Notify();
+        return set;
+    }
+
     /// <summary>Reorder a set within its item. Same remove-then-insert as frames, including
     /// the decrement when moving down the list.</summary>
     public void MoveSet(TileItem item, FrameSet set, int index)

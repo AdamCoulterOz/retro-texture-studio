@@ -514,9 +514,15 @@ files for a few minutes after that.
   The layout platter is "Layout · step 1 of 3", a pending result's bar is
   "Review & Revise · step 2 of 3", placement is "Adjust & Apply · step 3 of 3" —
   the steps only ever appear in that order under one open sheet.
-- **The spare row is selectable like a set.** "Unassigned"/"Frames" opens in the
-  set column with labels editable; it just has no name/kind/description, because
-  it is not a set.
+- **The spare row opens as a filing grid.** "Unassigned"/"Frames" opens in the
+  set column as a selectable grid — click, ⇧ range, ⌘ toggle — because that
+  column's job is to get frames INTO sets. The selection moves as one payload
+  three ways: dragged onto any set row in the item column, right-click → "Create
+  set from N frames" (which opens the new set ready to name), or right-click →
+  "Move to" an existing set. All three land in `AssignFrames`/
+  `CreateSetFromFrames` — one edit, one notify, whatever the count. Labels stay
+  editable under each thumb; it still has no name/kind/description, because it
+  is not a set.
 - **The inset is undone automatically at Adjust & Apply.** Sprites are composed
   inset into matte (`pad = max(4, W/10)` per side) so edges survive the model.
   Content matching (`ComputePlacement`) undoes that implicitly — except when the
@@ -541,6 +547,18 @@ files for a few minutes after that.
   seconds and the cost lands where art is actually shown. An incomplete mirror
   (an interrupted import) still falls through to the full decode-and-write pass
   and heals itself.
+- **dragover never enters .NET.** The browser fires dragover continuously under
+  the cursor; marshaling each one into interpreted WASM (and re-rendering for a
+  highlight) floods the event queue until the drop lands ~10 seconds late. A JS
+  delegate in interop.js owns allow-drop and the `.drop-indicator` highlight for
+  every drop target; Blazor keeps only dragstart (payload) and drop (the one
+  event that matters). Drags are recognised by a `data-dnd` attribute on their
+  source elements, so OS file drags keep the browser's default behaviour.
+- **The archive keeps a 4-sheet LRU of decoded textures.** Lazy per-tile access
+  arrives interleaved across a screenful of sheets — a portrait row, a character
+  row, a spare grid — and the old single-slot cache paid a full LZX decode on
+  every flip between them. Four decoded sheets is a screenful; the app's own
+  per-tile `_originals` cache takes over from there.
 - **URL building is a single sequential pump, not a call per rendered cell.**
   Misses queue (`QueueUrl`); one loop drains them, notifying every 16 with a
   yield. The old fire-and-forget-per-miss launched ~2,000 concurrent encodes for

@@ -1523,3 +1523,39 @@ cache keeps that cheap per sheet). An incomplete mirror still falls through
 and heals, which is what an interrupted import needs. Restore measured after:
 "already up to date" at 671ms past WASM boot, overlay down at ~4s, platter
 and thumbs filling on demand.
+
+## 2026-08-14: The Unassigned Grid, and Why a Drop Took Ten Seconds
+
+Three complaints in one message: the Unassigned row still did not open the set
+column, filing frames into sets needed to be easier than one-at-a-time drags,
+and drag-and-drop was "very laggy... like 10 seconds after dropping for it to
+actually resolve."
+
+- **The column never opened because of one missing condition.** `SelectSpare()`
+  set its flag and cleared `SelectedSet` — and Home.razor's column gate checked
+  `SelectedSet` and `ReferencesSelected` only, so the column closed instead.
+  The SetPane branch behind it had been right all along.
+- **The ten seconds was the dragover flood.** Every dragover event — they fire
+  continuously under the cursor — marshalled into interpreted WASM and most
+  re-rendered a large pane for a highlight class. The events queued faster than
+  they drained, so the drop sat behind hundreds of stale dragovers. All
+  dragover handling moved to a JS delegate (allow-drop + highlight at native
+  speed, `data-dnd` marks our drags); Blazor keeps dragstart and drop only. A
+  drop now resolves in about a second on the 14.8k-tile workspace, and that
+  measurement was taken with a polling loop competing for the same thread.
+- **Filing became a grid with a selection.** The spare frames render as a
+  selectable grid (click / ⇧ range / ⌘ toggle). The selection moves as one
+  payload: dragged onto a set row, "Create set from N frames" (lands in the set
+  column ready to name), or "Move to" any existing set — all through new
+  batch-shaped `AssignFrames`/`CreateSetFromFrames`, one notify per move.
+  Proven live: four flute-labelled frames became a named "Flute" set in two
+  clicks; two frames dropped into it and back out through the real handlers.
+- **Lazy decode met its access pattern.** The restore fast path made first
+  sight decode a tile's sheet on demand — but on-demand arrives interleaved
+  across sheets, and the archive's single-slot texture cache re-paid a full LZX
+  decode per flip. It now keeps the last four decoded sheets; the per-tile
+  cache above it takes over from there. 130/130 tests still green.
+
+Also relearned the hard way: two stacked hot-reload patches orphaned an
+in-flight JS interop promise and the URL pump awaited it forever — every thumb
+empty, thread idle. A patched page is suspect; reload before diagnosing.

@@ -226,13 +226,15 @@
                 var rowSet = frameSet;
                         var sheetOwnerId = "set:" + item.Id + ":" + rowSet.Id;
                 var rowIndex = setIndex;
-                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "") @RowDropClass(rowSet, rowIndex)"
-                     @ondragover:preventDefault @ondragover="() => DragOverRow(rowSet, rowIndex)"
+                @* No @ondragover here or anywhere below: allow-drop and the highlight run in
+                   a JS delegate (interop.js), because marshaling the continuous dragover
+                   stream into WASM queued the drop seconds behind the pointer. *@
+                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
                      @ondrop="() => DropOnRow(item, rowSet, rowIndex)">
                     <div class="set-row-head">
                         @if (State.SetEditMode)
                         {
-                            <span class="drag-handle" title="drag to reorder this set" draggable="true"
+                            <span class="drag-handle" title="drag to reorder this set" draggable="true" data-dnd
                                   @ondragstart="() => _dragSet = rowSet" @ondragend="ResetDrag">☰</span>
                         }
                         <button class="set-name @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
@@ -260,15 +262,13 @@
                         {
                             var stripKey = frameKey;
                             var cellIndex = frameIndex;
-                            <div class="frame-cell @FrameDropClass(rowSet, cellIndex)"
+                            <div class="frame-cell"
                                  title="@State.FrameLabel(rowSet, stripKey)"
-                                 @ondragover:preventDefault @ondragover:stopPropagation
-                                 @ondragover="() => DragOverFrame(rowSet, rowIndex, cellIndex)"
                                  @ondrop:stopPropagation
                                  @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
                                 <img src="@State.GetUrl(stripKey)" alt="@stripKey" loading="lazy" decoding="async"
                                      style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(stripKey)"
-                                     draggable="true"
+                                     draggable="true" data-dnd
                                      @onclick="() => OpenLightbox(item, stripKey)"
                                      @ondragstart="() => BeginFrameDrag(stripKey)"
                                      @ondragend="ResetDrag" />
@@ -277,7 +277,7 @@
                         }
                         @if (rowSet.TileKeys.Count == 0)
                         {
-                            <span class="hint">@(_dragFrameKey is null ? "empty" : "drop a frame here")</span>
+                            <span class="hint">@(DragPayload.Keys.Count == 0 ? "empty" : "drop frames here")</span>
                         }
                     </div>
                 </div>
@@ -290,10 +290,9 @@
             }
             @* The spare row appears while a frame is in flight even when empty: it is the only
                place to drop a frame to take it out of a set, so it has to exist to be a target. *@
-            @if (spare.Count > 0 || _dragFrameKey is not null)
+            @if (spare.Count > 0 || DragPayload.Keys.Count > 0)
             {
-                <div class="set-row spare-row @RowDropClass(null, -1)"
-                     @ondragover:preventDefault @ondragover="() => DragOverRow(null, -1)"
+                <div class="set-row spare-row"
                      @ondrop="() => DropOnRow(item, null, -1)">
                     <div class="set-row-head">
                         @* A button like every named set: the spare frames open in the set
@@ -318,7 +317,7 @@
                             <div class="frame-cell" title="@spareKey">
                                 <img src="@State.GetUrl(spareKey)" alt="@spareKey" loading="lazy" decoding="async"
                                      style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(spareKey)"
-                                     draggable="true"
+                                     draggable="true" data-dnd
                                      @onclick="() => OpenLightbox(item, spareKey)"
                                      @ondragstart="() => BeginFrameDrag(spareKey)"
                                      @ondragend="ResetDrag" />
@@ -453,7 +452,6 @@
     private bool AliasVisible(TileMeta meta) =>
         _aliasOpen.Contains(meta) || meta.GenerationAlias is { Length: > 0 };
 
-    private string? _dragFrameKey;
     private int _tick;
     private Timer? _timer;
     private TileItem? _lightboxItem;
@@ -524,85 +522,27 @@
     }
 
     // ---- Dragging frames between sets, and sets within the item ----
-    // Exactly one of _dragFrameKey / _dragSet is ever set, so a drop knows what it is being
-    // asked to do without the drag data transfer, which is unreadable during dragover anyway.
+    // Frames travel in the shared DragPayload (so a multi-selection dragged from the set
+    // column lands here too); a dragged set stays private to this pane. dragover never
+    // reaches .NET — allow-drop and the highlight live in interop.js — so the only events
+    // that cross the bridge are the start and the drop.
 
-    /// <summary>The set a dragged frame would land in; null means the unassigned row.</summary>
-    private FrameSet? _dropSet;
-    private bool _dropIsSpare;
-    /// <summary>Insertion point within <see cref="_dropSet"/>; -1 appends.</summary>
-    private int _dropFrameIndex = -1;
-    /// <summary>The set being dragged, and where it would land. -1 is nowhere.</summary>
+    /// <summary>The set being dragged for reorder, when the drag is a set at all.</summary>
     private FrameSet? _dragSet;
-    private int _dropSetIndex = -1;
 
     private void BeginFrameDrag(string key)
     {
-        _dragFrameKey = key;
-        // Also published for the group grid, which accepts frames dropped from here.
+        // Published for every pane that takes frames: the rows here and the group grid.
+        // The notify lets drop-only targets (an empty set, the spare row) appear.
         DragPayload.Keys = [key];
+        State.Notify();
     }
 
     private void ResetDrag()
     {
-        _dragFrameKey = null;
         _dragSet = null;
-        _dropSet = null;
-        _dropIsSpare = false;
-        _dropFrameIndex = -1;
-        _dropSetIndex = -1;
-        StateHasChanged();
-    }
-
-    /// <summary>Over a row but not over one of its frames: a dragged set lands here, a dragged
-    /// frame goes to the end of this row.</summary>
-    private void DragOverRow(FrameSet? rowSet, int rowIndex)
-    {
-        if (_dragSet is not null)
-        {
-            if (rowIndex < 0 || _dropSetIndex == rowIndex)
-            {
-                return;   // the spare row is not a position a set can take
-            }
-            _dropSetIndex = rowIndex;
-        }
-        else if (_dragFrameKey is not null)
-        {
-            if (ReferenceEquals(_dropSet, rowSet) && _dropFrameIndex == -1 &&
-                _dropIsSpare == (rowSet is null))
-            {
-                return;
-            }
-            _dropSet = rowSet;
-            _dropIsSpare = rowSet is null;
-            _dropFrameIndex = -1;
-        }
-        else
-        {
-            return;
-        }
-        StateHasChanged();
-    }
-
-    /// <summary>A cell stops the drop bubbling so it can insert *at* this position rather than
-    /// appending. A dragged set has no business landing in a strip, though, so it is handed
-    /// back to the row — otherwise the strip is a dead zone that swallows the drag.</summary>
-    private void DragOverFrame(FrameSet? rowSet, int rowIndex, int index)
-    {
-        if (_dragSet is not null)
-        {
-            DragOverRow(rowSet, rowIndex);
-            return;
-        }
-        if (_dragFrameKey is null ||
-            (ReferenceEquals(_dropSet, rowSet) && _dropFrameIndex == index))
-        {
-            return;
-        }
-        _dropSet = rowSet;
-        _dropIsSpare = rowSet is null;
-        _dropFrameIndex = index;
-        StateHasChanged();
+        DragPayload.Keys = [];
+        State.Notify();
     }
 
     private void DropOnRow(TileItem item, FrameSet? rowSet, int rowIndex)
@@ -611,9 +551,9 @@
         {
             State.MoveSet(item, moved, rowIndex);
         }
-        else if (_dragFrameKey is { } key)
+        else if (DragPayload.Keys is { Count: > 0 } keys)
         {
-            State.AssignFrame(item, key, rowSet);
+            State.AssignFrames(item, keys, rowSet);
         }
         ResetDrag();
     }
@@ -625,26 +565,12 @@
             DropOnRow(item, rowSet, rowIndex);
             return;
         }
-        if (_dragFrameKey is { } key)
+        if (DragPayload.Keys is { Count: > 0 } keys)
         {
-            State.AssignFrame(item, key, rowSet, index);
+            State.AssignFrames(item, keys, rowSet, index);
         }
         ResetDrag();
     }
-
-    /// <summary>Row-level marker: a set about to be dropped here, or a frame about to be
-    /// appended to this row.</summary>
-    private string RowDropClass(FrameSet? rowSet, int rowIndex) =>
-        (_dragSet is not null && _dropSetIndex == rowIndex) ||
-        (_dragFrameKey is not null && _dropFrameIndex == -1 &&
-         ReferenceEquals(_dropSet, rowSet) && _dropIsSpare == (rowSet is null))
-            ? "drop-indicator"
-            : "";
-
-    private string FrameDropClass(FrameSet? rowSet, int index) =>
-        _dragFrameKey is not null && _dropFrameIndex == index && ReferenceEquals(_dropSet, rowSet)
-            ? "drop-indicator"
-            : "";
 
     private void SetCategory(TileItem item, string? category)
     {

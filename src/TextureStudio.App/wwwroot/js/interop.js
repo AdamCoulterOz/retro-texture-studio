@@ -967,3 +967,38 @@ window.studioInterop.autoSizePrompt = function (el, force) {
   }, { capture: true });
   addEventListener("pointerdown", () => root.classList.remove("kbd"), { capture: true });
 })();
+
+/* ---- Drag-and-drop hot path, kept out of .NET entirely. dragover fires continuously
+   under the cursor; marshaling each one into interpreted WASM (and re-rendering for the
+   highlight) floods the event queue so badly that the drop itself lands ~10s late. So:
+   Blazor owns dragstart (payload) and drop (the one event that matters), while this
+   delegate owns allow-drop and the .drop-indicator highlight, at native speed. Only drags
+   born inside the app count — a file from the OS keeps the browser's default behaviour. */
+(() => {
+  let appDrag = false;
+  let hovered = null;
+  const clear = () => { hovered?.classList.remove("drop-indicator"); hovered = null; };
+  addEventListener("dragstart", e => {
+    if (e.target instanceof Element && e.target.closest("[data-dnd]")) appDrag = true;
+  }, { capture: true });
+  const end = () => { appDrag = false; clear(); };
+  addEventListener("dragend", end, { capture: true });
+  addEventListener("drop", end, { capture: true });
+  addEventListener("dragover", e => {
+    if (!appDrag || !(e.target instanceof Element)) {
+      return;
+    }
+    // Innermost target wins: a cell means "insert here", its row means "append".
+    const t = e.target.closest(".frame-cell, .set-frame-row, .frame-drop-tail, .set-row, .grid-cell, .grid-drop-tail");
+    if (!t) {
+      clear();
+      return;
+    }
+    e.preventDefault();
+    if (t !== hovered) {
+      clear();
+      hovered = t;
+      t.classList.add("drop-indicator");
+    }
+  }, { capture: true });
+})();

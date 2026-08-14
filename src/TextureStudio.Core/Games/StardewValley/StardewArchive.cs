@@ -17,11 +17,13 @@ public sealed class StardewArchive : IGameArchive
     private readonly Dictionary<string, Sheet> _sheets = [];
     private readonly List<GameTile> _tiles = [];
 
-    // Tiles are enumerated sheet by sheet and consumed in that order, so remembering the last
-    // decoded sheet turns "decode once per tile" into "decode once per sheet". Holding more than
-    // one would cost tens of megabytes to save nothing.
-    private string? _decodedKey;
-    private RgbaImage? _decoded;
+    // A small LRU of decoded sheets. Sequential consumers (the import pass) only ever need
+    // the newest entry, but lazy on-demand access arrives interleaved across a screenful of
+    // sheets — a portrait row, a character row, a spare row — and a single-slot cache pays a
+    // full LZX decode on every flip between them. Four sheets is a screenful; beyond that the
+    // caller's own per-tile cache has taken over. Newest last.
+    private readonly List<(string Key, RgbaImage Image)> _decodedSheets = [];
+    private const int DecodedSheetsKept = 4;
 
     public string SourceName { get; }
 
@@ -142,14 +144,30 @@ public sealed class StardewArchive : IGameArchive
     public RgbaImage Decode(string tileId)
     {
         var (sheet, cell) = Locate(tileId);
-        if (_decodedKey != StardewSheets.SheetKeyOf(tileId))
+        var sheetKey = StardewSheets.SheetKeyOf(tileId);
+        var slot = _decodedSheets.FindIndex(entry => entry.Key == sheetKey);
+        RgbaImage image;
+        if (slot >= 0)
         {
-            _decoded = XnbFile.ReadTexture(sheet.Bytes, sheet.Asset).Image;
-            _decodedKey = StardewSheets.SheetKeyOf(tileId);
+            image = _decodedSheets[slot].Image;
+            if (slot != _decodedSheets.Count - 1)
+            {
+                _decodedSheets.RemoveAt(slot);
+                _decodedSheets.Add((sheetKey, image));
+            }
+        }
+        else
+        {
+            image = XnbFile.ReadTexture(sheet.Bytes, sheet.Asset).Image;
+            _decodedSheets.Add((sheetKey, image));
+            if (_decodedSheets.Count > DecodedSheetsKept)
+            {
+                _decodedSheets.RemoveAt(0);
+            }
         }
         var x = cell % sheet.Columns * sheet.CellWidth;
         var y = cell / sheet.Columns * sheet.CellHeight;
-        return _decoded!.Crop(x, y, sheet.CellWidth, sheet.CellHeight);
+        return image.Crop(x, y, sheet.CellWidth, sheet.CellHeight);
     }
 
     public IReadOnlyDictionary<string, SheetLayout> SheetLayouts =>
