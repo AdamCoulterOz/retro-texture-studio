@@ -2124,6 +2124,8 @@ figcaption { color: var(--ink-body); font-size: 11px; }
 .placement-stage:active { cursor: grabbing; }
 .placement-ghost { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.35;
     image-rendering: pixelated; pointer-events: none; }
+/* The Original flip: the ghost stands alone at full strength, the redraw hidden. */
+.placement-ghost.solo { opacity: 1; }
 .placement-art { position: absolute; image-rendering: pixelated; pointer-events: none;
     transform-origin: center; }
 .placement-stage.wall { cursor: default; }

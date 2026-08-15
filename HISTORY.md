@@ -1907,3 +1907,19 @@ And joins became the virtual single sprite the owner asked for:
   expands to whole joins first.
 - The "click selects · ⇧ range · ⌘ toggle" help line is gone; the gestures
   are idiomatic.
+
+## 2026-08-15: Joins Align as One, Split at the Bake
+
+Step 3 was splitting joined pairs back into member tiles at slice time — but
+the parts need aligning TOGETHER first, as the owner put it. The slice now
+iterates compose groups: a joined run cuts as ONE box spanning the run,
+keys once, and aligns against the stitched originals (its own ghost URL);
+JoinKeys/JoinVertical ride the placement and its persisted record. Only at
+apply does SplitJoinedBake cut the baked image back into member tiles —
+sequential crops at each member's native footprint, matching StitchRun's
+own geometry — with per-member redraws, versions and baselines. The Baby's
+16 split thumbs become 8 whole ones.
+
+Two flips joined the family: **Original** in the step-3 editor header swaps
+the focused frame between its redraw and the original art, and step 2's
+input flip was renamed Original to match.

@@ -193,8 +193,8 @@
                         @if (job.InputPng is not null || job.InputFile is not null)
                         {
                             <button class="@(_showInput ? "active" : "")"
-                                    title="@(_showInput ? "showing the INPUT sheet — click for the generated result" : "flip to the input sheet to judge alignment and layout")"
-                                    @onclick="() => ToggleInputAsync(job)">Input</button>
+                                    title="@(_showInput ? "showing the ORIGINAL input sheet — click for the generated result" : "flip to the original input sheet to judge alignment and layout")"
+                                    @onclick="() => ToggleInputAsync(job)">Original</button>
                         }
                         <span class="pending-title">Review &amp; Revise <span class="sheet-step">step 2 of 3</span></span>
                         <span class="bar-spacer"></span>
@@ -333,6 +333,9 @@
                                         <span class="pill pill-ready"
                                               title="every change here applies to all @selectedCount selected frames">@(selectedCount)&#215;</span>
                                     }
+                                    <button class="@(_showOriginal ? "active" : "")"
+                                            title="@(_showOriginal ? "showing the ORIGINAL art — click for the redrawn frame" : "flip to the original art for comparison")"
+                                            @onclick="() => _showOriginal = !_showOriginal">Original</button>
                                 </div>
                                 @if (focus.IsSprite)
                                 {
@@ -349,9 +352,12 @@
                                          @onkeydown="e => PlacementKey(job, e)"
                                          @onkeydown:preventDefault
                                          @onkeyup="PlacementKeyUp">
-                                        <img class="placement-ghost" src="@State.GetOriginalUrl(focus.TileKey)"
+                                        <img class="placement-ghost @(_showOriginal ? "solo" : "")"
+                                             src="@(focus.JoinKeys is { Count: > 1 } ghostJoin
+                                                 ? State.GetJoinOriginalUrl(ghostJoin, focus.JoinVertical)
+                                                 : State.GetOriginalUrl(focus.TileKey))"
                                              alt="original" draggable="false" />
-                                        @if (focus.PreviewUrl is not null)
+                                        @if (focus.PreviewUrl is not null && !_showOriginal)
                                         {
                                             <img class="placement-art" src="@focus.PreviewUrl" alt="@focus.TileKey"
                                                  draggable="false" style="@PlacementStyle(focus)" />
@@ -866,6 +872,7 @@
 
 
     private bool _showInput;
+    private bool _showOriginal;
 
     /// <summary>Flip the pending canvas between the generated result and the composed
     /// input it was asked to upscale. The input preview builds on first flip — from the

@@ -671,6 +671,8 @@ public sealed class StudioState(
                 OffsetY = record.OffsetY,
                 Rotation = record.Rotation,
                 TrimPx = record.TrimPx,
+                JoinKeys = record.JoinKeys,
+                JoinVertical = record.JoinVertical,
             };
             placement.PreviewUrl = await TrimmedPreviewAsync(placement);
             restored.Add(placement);
@@ -731,6 +733,31 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>A joined bake cut back into its member tiles: sequential crops along the
+    /// stitch axis at each member's native footprint x factor, matching StitchRun's own
+    /// geometry (horizontal members bottom-aligned, vertical members left-aligned). A
+    /// plain placement passes through untouched.</summary>
+    private List<(string Key, RgbaImage Image)> SplitJoinedBake(SlicePlacement placement, RgbaImage baked)
+    {
+        if (placement.JoinKeys is not { Count: > 1 } members)
+        {
+            return [(placement.TileKey, baked)];
+        }
+        var parts = new List<(string, RgbaImage)>(members.Count);
+        var offset = 0;
+        foreach (var member in members)
+        {
+            var native = GetOriginal(member);
+            var w = Math.Min(native.Width * UpscaleFactor, baked.Width);
+            var h = Math.Min(native.Height * UpscaleFactor, baked.Height);
+            parts.Add(placement.JoinVertical
+                ? (member, baked.Crop(0, Math.Min(offset, baked.Height - h), w, h))
+                : (member, baked.Crop(Math.Min(offset, baked.Width - w), baked.Height - h, w, h)));
+            offset += placement.JoinVertical ? h : w;
+        }
+        return parts;
+    }
+
     /// <summary>The editor preview of a placement with its trim applied — what the stage
     /// shows, so the trim's effect is visible before apply.</summary>
     public Task<string> TrimmedPreviewAsync(SlicePlacement placement) =>
@@ -754,6 +781,8 @@ public sealed class StudioState(
             OffsetY = p.OffsetY,
             Rotation = p.Rotation,
             TrimPx = p.TrimPx,
+            JoinKeys = p.JoinKeys,
+            JoinVertical = p.JoinVertical,
             AnchorX = p.AnchorX,
             AnchorY = p.AnchorY,
             BoundsX = p.BoundsX,
@@ -2204,7 +2233,8 @@ public sealed class StudioState(
     }
 
     private RgbaImage ImageForUrl(string key, string cacheKey) =>
-        cacheKey.StartsWith("join|", StringComparison.Ordinal) ? JoinImageFor(cacheKey)
+        cacheKey.StartsWith("join|", StringComparison.Ordinal) ||
+        cacheKey.StartsWith("joino|", StringComparison.Ordinal) ? JoinImageFor(cacheKey)
         : cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
         : cacheKey.EndsWith("|ra") ? RedrawArtCrop(key)
         : cacheKey.EndsWith("|da") ? ArtCrop(GetDisplay(key))
@@ -2212,14 +2242,29 @@ public sealed class StudioState(
         : cacheKey.EndsWith("|r") ? GetDisplay(key)
         : GetOriginal(key);
 
-    /// <summary>Rebuild a joined display image from its cache key ("join|v|k1,k2" /
-    /// "join|h|k1,k2"): the members' display art stitched exactly as the compose would.</summary>
+    /// <summary>Rebuild a joined image from its cache key ("join|v|k1,k2" for display art,
+    /// "joino|v|k1,k2" for originals): the members stitched exactly as the compose would.</summary>
     private RgbaImage JoinImageFor(string cacheKey)
     {
         var parts = cacheKey.Split('|');
+        var originals = cacheKey.StartsWith("joino|", StringComparison.Ordinal);
         var memberKeys = parts[2].Split(',');
         return SheetComposer.StitchRun(
-            memberKeys.Select(GetDisplay).ToList(), vertical: parts[1] == "v");
+            memberKeys.Select(k => originals ? GetOriginal(k) : GetDisplay(k)).ToList(),
+            vertical: parts[1] == "v");
+    }
+
+    /// <summary>The stitched ORIGINALS of a join — the alignment ghost for a joined
+    /// placement, so the parts are positioned together against the true combined art.</summary>
+    public string? GetJoinOriginalUrl(IReadOnlyList<string> keys, bool vertical)
+    {
+        var cacheKey = $"joino|{(vertical ? "v" : "h")}|{string.Join(',', keys)}";
+        if (_urlCache.TryGetValue(cacheKey, out var url))
+        {
+            return url;
+        }
+        QueueUrl(keys[0], cacheKey);
+        return null;
     }
 
     /// <summary>Display URL for a whole join — the members stitched into the one virtual
@@ -2795,19 +2840,38 @@ public sealed class StudioState(
         Notify();
         var sheet = await EnsureJobSheetAsync(job);
         var background = SheetSlicer.EstimateBackground(sheet);
-        var placements = new List<SlicePlacement>(job.Manifest.Cells.Count);
-        foreach (var cell in job.Manifest.Cells)
+        var composeGroups = SheetComposer.ComposeGroups(job.Manifest.Cells);
+        var placements = new List<SlicePlacement>(composeGroups.Count);
+        foreach (var run in composeGroups)
         {
-            SetStatus($"Slicing… {placements.Count + 1}/{job.Manifest.Cells.Count}");
+            SetStatus($"Slicing… {placements.Count + 1}/{composeGroups.Count}");
             await Task.Delay(1);
+            var lead = run[0];
+            // A joined run stays ONE virtual sprite through alignment — its parts must be
+            // positioned together — and only splits back into members at apply time. It is
+            // sliced as one box spanning the run, against the stitched originals.
+            var joined = run.Count > 1;
+            var vertical = lead.SeamlessVertical;
+            var cell = joined
+                ? lead with
+                {
+                    W = vertical ? lead.W : run.Sum(c => c.W),
+                    H = vertical ? run.Sum(c => c.H) : lead.H,
+                    Seamless = false,
+                    SeamlessVertical = false,
+                }
+                : lead;
             // Back at the tile's own resolution times the factor the user asked for. That is
             // not always what the sheet was generated at — a grid too big for the model's
             // ceiling composes lower — so this is where the slicer's resampling earns its keep,
             // and where the two agree it is a straight 1:1 round trip.
-            var native = GetOriginal(cell.TileKey);
+            var original = joined
+                ? SheetComposer.StitchRun(
+                    run.Select(c => GetOriginal(c.TileKey)).ToList(), vertical)
+                : GetOriginal(lead.TileKey);
             var result = SheetSlicer.SliceCell(
                 sheet, background, job.Manifest, cell,
-                native.Width * UpscaleFactor, native.Height * UpscaleFactor);
+                original.Width * UpscaleFactor, original.Height * UpscaleFactor);
             var isSprite = Game.KindOf(result.TileKey) == TileKind.Cutout;
             var keyMode = "-";
             if (isSprite)
@@ -2819,7 +2883,10 @@ public sealed class StudioState(
             }
             placements.Add(await BuildPlacementAsync(
                 result.TileKey, result.Image, isSprite, keyMode,
-                result.UsedFallback, result.WrapError));
+                result.UsedFallback, result.WrapError,
+                originalOverride: joined ? original : null,
+                joinKeys: joined ? run.Select(c => c.TileKey).ToList() : null,
+                joinVertical: joined && vertical));
         }
         job.Sheet = null;
         job.Placements = placements;
@@ -2838,14 +2905,16 @@ public sealed class StudioState(
     /// matching declines on a full-cell sprite), significant-bounds anchor, preview.</summary>
     private async Task<SlicePlacement> BuildPlacementAsync(
         string tileKey, RgbaImage keyed, bool isSprite, string keyMode,
-        bool usedFallback, double wrapError)
+        bool usedFallback, double wrapError,
+        RgbaImage? originalOverride = null, List<string>? joinKeys = null,
+        bool joinVertical = false)
     {
         var auto = SpritePlacement.Identity;
         double anchorX = 0.5, anchorY = 0.5;
         (double X, double Y, double W, double H) boundsRect = (0, 0, 1, 1);
         if (isSprite)
         {
-            var original = GetOriginal(tileKey);
+            var original = originalOverride ?? GetOriginal(tileKey);
             auto = SpriteFootprint.ComputePlacement(keyed, original);
             if (auto == SpritePlacement.Identity)
             {
@@ -2875,6 +2944,8 @@ public sealed class StudioState(
             KeyMode = keyMode,
             UsedFallback = usedFallback,
             WrapError = wrapError,
+            JoinKeys = joinKeys,
+            JoinVertical = joinVertical,
             Auto = auto,
             Scale = auto.Scale,
             OffsetX = auto.OffsetX,
@@ -3138,46 +3209,51 @@ public sealed class StudioState(
                 ? SpriteFootprint.ApplyPlacement(
                     TrimEdges(placement.Keyed, placement.TrimPx), placement.Current)
                 : placement.Keyed;
-            if (placement.IsSprite &&
-                AlphaKeyer.BaselineFraction(image) is { } fraction)
+            // A joined placement was aligned as one virtual sprite; NOW it splits back into
+            // its member tiles, each cropped at its own native footprint within the stitch.
+            foreach (var (tileKey, tileImage) in SplitJoinedBake(placement, image))
             {
-                baselines.Add((placement.TileKey, fraction));
-            }
-            // Encode once and reuse the bytes for both the live redraw and the revision copy
-            // (SetRedraw's own persistence would encode the same image a second time).
-            SetRedraw(placement.TileKey, image, persist: false);
-            if (workspace.IsOpen)
-            {
-                try
+                if (placement.IsSprite &&
+                    AlphaKeyer.BaselineFraction(tileImage) is { } fraction)
                 {
-                    var png = await codec.EncodePngAsync(image);
-                    await workspace.WriteAsync($"redraws/{FileNameFor(placement.TileKey)}", png);
-                    if (persistRevision)
+                    baselines.Add((tileKey, fraction));
+                }
+                // Encode once and reuse the bytes for both the live redraw and the revision
+                // copy (SetRedraw's own persistence would encode the same image again).
+                SetRedraw(tileKey, tileImage, persist: false);
+                if (workspace.IsOpen)
+                {
+                    try
                     {
-                        await workspace.WriteAsync($"{revisionDir}/{FileNameFor(placement.TileKey)}", png);
+                        var png = await codec.EncodePngAsync(tileImage);
+                        await workspace.WriteAsync($"redraws/{FileNameFor(tileKey)}", png);
+                        if (persistRevision)
+                        {
+                            await workspace.WriteAsync($"{revisionDir}/{FileNameFor(tileKey)}", png);
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        persistWarning = FirstLine(ex.Message);
                     }
                 }
-                catch (Exception ex)
+                var tileVersions = Project.TileVersions.TryGetValue(tileKey, out var list)
+                    ? list
+                    : Project.TileVersions[tileKey] = [];
+                tileVersions.Add(new TileVersionInfo
                 {
-                    persistWarning = FirstLine(ex.Message);
-                }
+                    Id = revisionId,
+                    Kind = job.Kind,
+                    GroupName = job.Group.Name,
+                    Created = DateTime.Now,
+                    File = $"{revisionDir}/{FileNameFor(tileKey)}",
+                    Scale = placement.Scale,
+                    OffsetX = placement.OffsetX,
+                    OffsetY = placement.OffsetY,
+                    Rotation = placement.Rotation,
+                });
+                GetMeta(tileKey).ActiveVersionId = revisionId;
             }
-            var tileVersions = Project.TileVersions.TryGetValue(placement.TileKey, out var list)
-                ? list
-                : Project.TileVersions[placement.TileKey] = [];
-            tileVersions.Add(new TileVersionInfo
-            {
-                Id = revisionId,
-                Kind = job.Kind,
-                GroupName = job.Group.Name,
-                Created = DateTime.Now,
-                File = $"{revisionDir}/{FileNameFor(placement.TileKey)}",
-                Scale = placement.Scale,
-                OffsetX = placement.OffsetX,
-                OffsetY = placement.OffsetY,
-                Rotation = placement.Rotation,
-            });
-            GetMeta(placement.TileKey).ActiveVersionId = revisionId;
         }
         if (persistWarning is not null)
         {
@@ -3188,7 +3264,7 @@ public sealed class StudioState(
             Id = revisionId,
             Kind = job.Kind,
             Created = DateTime.Now,
-            TileKeys = placements.Select(p => p.TileKey).ToList(),
+            TileKeys = placements.SelectMany(p => p.JoinKeys ?? [p.TileKey]).ToList(),
         });
         job.Group.ActiveRevisionId = revisionId;
         job.State = JobState.Done;

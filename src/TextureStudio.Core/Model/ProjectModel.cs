@@ -455,6 +455,10 @@ public sealed class PlacementRecord
     public double Rotation { get; set; }
     /// <summary>Pixels erased from each edge of the keyed art at apply time.</summary>
     public int TrimPx { get; set; }
+    /// <summary>Join member keys in stitch order, when this placement is a virtual joined
+    /// sprite; null for an ordinary single tile.</summary>
+    public List<string>? JoinKeys { get; set; }
+    public bool JoinVertical { get; set; }
     public double AnchorX { get; set; } = 0.5;
     public double AnchorY { get; set; } = 0.5;
     public double BoundsX { get; set; }
