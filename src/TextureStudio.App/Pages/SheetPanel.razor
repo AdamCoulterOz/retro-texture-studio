@@ -114,7 +114,7 @@
                         @if (unitKeys.Count > 1)
                         {
                             <img class="approved-thumb @(included ? "" : "excluded")" loading="lazy" decoding="async"
-                                 src="@State.GetJoinUrl(new FrameJoin { Keys = unitKeys, Vertical = unit.Vertical })"
+                                 src="@State.GetJoinRedrawUrl(unitKeys, unit.Vertical)"
                                  alt="@unitKeys[0]"
                                  title="@string.Join(" + ", unitKeys), click to @(included ? "detach" : "attach")"
                                  @onclick="() => ToggleApprovedRefUnit(group, unitKeys)" />

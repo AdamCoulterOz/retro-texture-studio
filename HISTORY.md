@@ -1981,3 +1981,23 @@ covers it, and past the viewport the tree itself scrolls. The lightbox
 survives only for style references. Casualties, noted: the per-frame Role
 select and version chips lived only in the dead lightbox; single-frame
 items keep theirs in column two.
+
+## 2026-08-15: The Preview Toggle Comes Back to Life
+
+The Preview button looked dead: item hero, set cards and frame grids kept
+whatever art they had. Two cache truths behind one symptom. The URL pump
+read the LIVE toggle while building "|r"-keyed entries — so entries still
+queued when the user toggled Preview off (the natural second click when the
+first showed nothing) drained as originals cached under redraw keys,
+poisoned until eviction. And the join composites carried no toggle in their
+keys at all: one shared "join|…" entry froze every joined frame at whatever
+state pumped first.
+
+The cure is one principle: a pumped image is a pure function of its cache
+key. GetDisplay split — the toggle stays at the door, the redrawn-form body
+(RedrawnDisplay) feeds the pump. GetJoinUrl picks its key at request time
+like GetUrl always has, reusing the ghost's stitched-originals entry when
+Preview is off. Invalidation now sweeps composite join keys by membership,
+so an apply reaches joined frames too. The approved strip gets its own
+"joinr|" raw-redraw stitch — approved art should never follow a display
+toggle.

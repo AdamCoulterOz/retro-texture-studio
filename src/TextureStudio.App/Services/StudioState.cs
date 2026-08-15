@@ -1475,12 +1475,16 @@ public sealed class StudioState(
     /// DerivedDark: darkened copy of its light source's redraw.
     /// AlternateDark: its own redraw (or the specified light source's) IS light-form art —
     /// the display is always the darkened version, never the raw redraw.</summary>
-    public RgbaImage GetDisplay(string key)
+    public RgbaImage GetDisplay(string key) =>
+        ShowRedraw ? RedrawnDisplay(key) : GetOriginal(key);
+
+    /// <summary>The redrawn-form display image regardless of the toggle — what GetDisplay
+    /// shows when Preview is on. The URL pump builds "|r"/"|da"/"join|" art from THIS,
+    /// never from GetDisplay: the pump used to read the live toggle, so entries still
+    /// queued when the user toggled Preview off drained as ORIGINALS cached under redraw
+    /// keys — and the poisoned entries made the Preview button look dead from then on.</summary>
+    private RgbaImage RedrawnDisplay(string key)
     {
-        if (!ShowRedraw)
-        {
-            return GetOriginal(key);
-        }
         var meta = Project.Meta.GetValueOrDefault(key);
         if (meta is { Role: PairRole.AlternateDark })
         {
@@ -2303,23 +2307,30 @@ public sealed class StudioState(
 
     private RgbaImage ImageForUrl(string key, string cacheKey) =>
         cacheKey.StartsWith("join|", StringComparison.Ordinal) ||
-        cacheKey.StartsWith("joino|", StringComparison.Ordinal) ? JoinImageFor(cacheKey)
+        cacheKey.StartsWith("joino|", StringComparison.Ordinal) ||
+        cacheKey.StartsWith("joinr|", StringComparison.Ordinal) ? JoinImageFor(cacheKey)
         : cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
         : cacheKey.EndsWith("|ra") ? RedrawArtCrop(key)
-        : cacheKey.EndsWith("|da") ? ArtCrop(GetDisplay(key))
+        : cacheKey.EndsWith("|da") ? ArtCrop(RedrawnDisplay(key))
         : cacheKey.EndsWith("|oa") ? ArtCrop(GetOriginal(key))
-        : cacheKey.EndsWith("|r") ? GetDisplay(key)
+        : cacheKey.EndsWith("|r") ? RedrawnDisplay(key)
         : GetOriginal(key);
 
-    /// <summary>Rebuild a joined image from its cache key ("join|v|k1,k2" for display art,
-    /// "joino|v|k1,k2" for originals): the members stitched exactly as the compose would.</summary>
+    /// <summary>Rebuild a joined image from its cache key: "join|v|k1,k2" is redrawn-form
+    /// display art, "joino|…" the originals, "joinr|…" the raw approved redraws — always
+    /// the members stitched exactly as the compose would. Each prefix is a pure function
+    /// of the key: the pump must never read the live Preview toggle (see RedrawnDisplay).</summary>
     private RgbaImage JoinImageFor(string cacheKey)
     {
         var parts = cacheKey.Split('|');
-        var originals = cacheKey.StartsWith("joino|", StringComparison.Ordinal);
         var memberKeys = parts[2].Split(',');
         return SheetComposer.StitchRun(
-            memberKeys.Select(k => originals ? GetOriginal(k) : GetDisplay(k)).ToList(),
+            memberKeys.Select(k => parts[0] switch
+            {
+                "joino" => GetOriginal(k),
+                "joinr" => GetRedraw(k) ?? GetOriginal(k),
+                _ => RedrawnDisplay(k),
+            }).ToList(),
             vertical: parts[1] == "v");
     }
 
@@ -2337,15 +2348,37 @@ public sealed class StudioState(
     }
 
     /// <summary>Display URL for a whole join — the members stitched into the one virtual
-    /// sprite they form. Built by the same pump as every other tile URL.</summary>
+    /// sprite they form. Built by the same pump as every other tile URL. The Preview toggle
+    /// picks the key HERE, at request time, the same way GetUrl flips |r/|o — one shared
+    /// "join|…" key used to ignore the toggle and froze joins at whatever state pumped
+    /// first. Off (or nothing redrawn yet) reuses the stitched-originals entry the
+    /// placement ghost already caches.</summary>
     public string? GetJoinUrl(FrameJoin join)
     {
+        if (!(ShowRedraw && join.Keys.Any(HasRedrawnArt)))
+        {
+            return GetJoinOriginalUrl(join.Keys, join.Vertical);
+        }
         var cacheKey = $"join|{(join.Vertical ? "v" : "h")}|{string.Join(',', join.Keys)}";
         if (_urlCache.TryGetValue(cacheKey, out var url))
         {
             return url;
         }
         QueueUrl(join.Keys[0], cacheKey);
+        return null;
+    }
+
+    /// <summary>RAW-redraw join URL — the stitched approved art, ignoring the Preview
+    /// toggle and display darkening; the join twin of <see cref="GetRedrawUrl"/> for the
+    /// approved-frames strip.</summary>
+    public string? GetJoinRedrawUrl(IReadOnlyList<string> keys, bool vertical)
+    {
+        var cacheKey = $"joinr|{(vertical ? "v" : "h")}|{string.Join(',', keys)}";
+        if (_urlCache.TryGetValue(cacheKey, out var url))
+        {
+            return url;
+        }
+        QueueUrl(keys[0], cacheKey);
         return null;
     }
 
@@ -2429,6 +2462,19 @@ public sealed class StudioState(
         {
             Drop(key + "|rr");
             Drop(key + "|ra");
+        }
+        // Stitched joins bake this key's art in under composite keys of their own; new art
+        // must reach them too, or a joined frame keeps showing its pre-apply stitch. All
+        // three variants can embed either form (display and raw fall back to the original),
+        // so membership is the whole test.
+        foreach (var joinKey in _urlCache.Keys
+                     .Where(k => (k.StartsWith("join|", StringComparison.Ordinal) ||
+                                  k.StartsWith("joino|", StringComparison.Ordinal) ||
+                                  k.StartsWith("joinr|", StringComparison.Ordinal)) &&
+                                 k.Split('|')[2].Split(',').Contains(key))
+                     .ToList())
+        {
+            Drop(joinKey);
         }
         if (dropped.Count > 0)
         {
