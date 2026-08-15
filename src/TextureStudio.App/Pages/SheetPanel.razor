@@ -104,17 +104,29 @@
             @if (group.UseApprovedRef)
             {
                 <div class="approved-ref-thumbs">
-                    @* Opt-in: everything starts dimmed and nothing is attached until
-                       clicked in — a large library attached 25 stale frames by default. *@
-                    @foreach (var refKey in refCandidates)
+                    @* Opt-in: everything starts dimmed and nothing is attached until clicked
+                       in. Joins are one VIRTUAL frame here — one stitched thumb, toggling
+                       every member together. *@
+                    @foreach (var unit in State.ApprovedReferenceUnits(group))
                     {
-                        var key = refKey;
-                        var included = group.ApprovedRefIncluded.Contains(key);
-                        <img class="approved-thumb @(included ? "" : "excluded")" loading="lazy" decoding="async"
-                             src="@State.GetRedrawArtUrl(key)" alt="@key"
-                             style="@State.AspectStyle(key)"
-                             title="@key, click to @(included ? "detach" : "attach")"
-                             @onclick="() => ToggleApprovedRefKey(group, key)" />
+                        var unitKeys = unit.Keys;
+                        var included = unitKeys.All(group.ApprovedRefIncluded.Contains);
+                        @if (unitKeys.Count > 1)
+                        {
+                            <img class="approved-thumb @(included ? "" : "excluded")" loading="lazy" decoding="async"
+                                 src="@State.GetJoinUrl(new FrameJoin { Keys = unitKeys, Vertical = unit.Vertical })"
+                                 alt="@unitKeys[0]"
+                                 title="@string.Join(" + ", unitKeys), click to @(included ? "detach" : "attach")"
+                                 @onclick="() => ToggleApprovedRefUnit(group, unitKeys)" />
+                        }
+                        else
+                        {
+                            <img class="approved-thumb @(included ? "" : "excluded")" loading="lazy" decoding="async"
+                                 src="@State.GetRedrawArtUrl(unitKeys[0])" alt="@unitKeys[0]"
+                                 style="@State.AspectStyle(unitKeys[0])"
+                                 title="@unitKeys[0], click to @(included ? "detach" : "attach")"
+                                 @onclick="() => ToggleApprovedRefUnit(group, unitKeys)" />
+                        }
                     }
                 </div>
             }
@@ -347,11 +359,16 @@
             .Select(i => group.TileKeys[i]).ToList();
     }
 
-    private void ToggleApprovedRefKey(TileGroup group, string key)
+    /// <summary>Attach/detach a virtual unit — a join's members always travel together.</summary>
+    private void ToggleApprovedRefUnit(TileGroup group, List<string> keys)
     {
-        if (!group.ApprovedRefIncluded.Remove(key))
+        if (keys.All(group.ApprovedRefIncluded.Contains))
         {
-            group.ApprovedRefIncluded.Add(key);
+            group.ApprovedRefIncluded.RemoveAll(keys.Contains);
+        }
+        else
+        {
+            group.ApprovedRefIncluded.AddRange(keys.Where(k => !group.ApprovedRefIncluded.Contains(k)));
         }
         State.Notify();
     }

@@ -3561,6 +3561,43 @@ public sealed class StudioState(
             .ToList();
     }
 
+    /// <summary>The approved-frames candidates as VIRTUAL units: a join whose members all
+    /// have redraws is one unit (shown and attached stitched); everything else is itself.
+    /// Vertical rides along for the stitch.</summary>
+    public List<(List<string> Keys, bool Vertical)> ApprovedReferenceUnits(TileGroup group)
+    {
+        var candidates = ApprovedReferenceCandidates(group);
+        var candidateSet = candidates.ToHashSet();
+        var itemByKey = new Dictionary<string, TileItem>();
+        foreach (var item in Project.Items)
+        {
+            foreach (var key in item.TileKeys)
+            {
+                itemByKey[key] = item;
+            }
+        }
+        var units = new List<(List<string>, bool)>();
+        var seen = new HashSet<string>();
+        foreach (var key in candidates)
+        {
+            if (!seen.Add(key))
+            {
+                continue;
+            }
+            var join = itemByKey.GetValueOrDefault(key) is { } item ? JoinFor(item, key) : null;
+            if (join is not null && join.Keys.All(candidateSet.Contains))
+            {
+                seen.UnionWith(join.Keys);
+                units.Add((join.Keys.ToList(), join.Vertical));
+            }
+            else
+            {
+                units.Add(([key], false));
+            }
+        }
+        return units;
+    }
+
     /// <summary>Approved redraws actually attached as the identity anchor: only the ones
     /// the user picked, gated by the toggle. Opt-in — nothing attaches by default. Capped
     /// at 25.</summary>
@@ -4007,13 +4044,28 @@ public sealed class StudioState(
                 }
             }
         }
-        var approvedKeys = ApprovedReferenceKeys(group);
+        var approvedKeys = ApprovedReferenceKeys(group).ToHashSet();
         if (approvedKeys.Count > 0 && workspace.IsOpen)
         {
             var pngs = new List<byte[]>();
-            foreach (var key in approvedKeys)
+            // Units, not raw keys: a join contributes ONE stitched frame — the halves are
+            // an implementation detail the reference grid should never show the model.
+            foreach (var (unitKeys, vertical) in ApprovedReferenceUnits(group))
             {
-                if (await workspace.ReadAsync($"redraws/{FileNameFor(key)}") is { } png)
+                if (!unitKeys.All(approvedKeys.Contains))
+                {
+                    continue;
+                }
+                if (unitKeys.Count > 1)
+                {
+                    var members = unitKeys.Select(GetRedraw).ToList();
+                    if (members.All(m => m is not null))
+                    {
+                        pngs.Add(await codec.EncodePngAsync(
+                            SheetComposer.StitchRun(members!.Select(m => m!).ToList(), vertical)));
+                    }
+                }
+                else if (await workspace.ReadAsync($"redraws/{FileNameFor(unitKeys[0])}") is { } png)
                 {
                     pngs.Add(png);
                 }

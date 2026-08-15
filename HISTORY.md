@@ -1932,3 +1932,11 @@ thumbs still sized themselves from the LEAD member's aspect — a 22x16 half
 true shape is its own KEYED art: stage, wall stage, thumbs and the drag
 maths (StageHeightPx) all read the keyed dimensions now, so a joined
 placement gets the joined aspect, and singles are unchanged by identity.
+
+## 2026-08-15: Approved Frames Speak in Virtual Units Too
+
+The approved-frames strip still showed hat halves and body halves as
+separate thumbs. It now lists VIRTUAL units: a join whose members all have
+redraws is one stitched thumb, toggling every member together, and the
+attached reference grid stitches each included join from its members'
+in-memory redraws — the model never sees the halves.
