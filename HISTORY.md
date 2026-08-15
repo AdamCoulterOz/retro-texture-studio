@@ -2023,3 +2023,13 @@ Authoring is the same two menu items: selecting equal-width horizontal runs
 and joining above/below stacks them into a grid (equal-height vertical runs
 butt side by side the same way); the merged cell wears ⊞. Un-join dissolves
 the whole grid back to singles.
+
+## 2026-08-15: The Magenta Is Optional
+
+Manual slice seeded #FF00FF as its first key colour and a guard kept the
+list from ever going below one — so the default could be swapped but never
+simply removed. The guard is gone: any swatch clicks away, magenta
+included, and an empty list is a valid session meaning "key nothing" — the
+cut frames keep their pixels untouched, which is exactly right for a sheet
+with no matte. The eyedropper re-adds any colour, magenta included, by
+sampling it.

@@ -3167,11 +3167,13 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>Any keyed colour can go, the seeded magenta included — zero colours is a
+    /// valid session and means the cut frames keep their pixels untouched (a sheet with no
+    /// matte to key). The eyedropper re-adds any colour, magenta included, by sampling it.</summary>
     public void ManualRemoveColor(GenerationJob job, string hex)
     {
-        if (job.Manual is { } manual && manual.KeyColors.Count > 1)
+        if (job.Manual is { } manual && manual.KeyColors.Remove(hex))
         {
-            manual.KeyColors.Remove(hex);
             Notify();
         }
     }
