@@ -1356,6 +1356,17 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
     color: var(--accent); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; }
 .join-mark { position: absolute; top: 2px; left: 5px; font-size: 11px;
     color: var(--accent); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; }
+/* A join renders as one merged cell: members butted with zero gap, row or column. */
+.fgrid-cell.joined { border-style: dashed; border-color: color-mix(in srgb, var(--accent) 40%, transparent); }
+.fgrid-cell.joined .join-frame { display: flex; gap: 0; justify-content: center;
+    align-items: flex-end; min-height: 0; }
+.fgrid-cell.joined .join-frame.col { flex-direction: column; align-items: center; }
+.fgrid-cell.joined .join-frame img { display: block; height: calc(var(--fgrid-cell, 84px) * 0.76);
+    width: auto; object-fit: contain; image-rendering: pixelated; cursor: pointer; margin: 0; }
+.fgrid-cell.joined .join-frame.col img { height: auto; width: 70%; max-height: none; }
+/* Vertical runs on the platter: one strip, stacked, no rounding gap between members. */
+.run-strip.vertical { flex-direction: column; }
+.run-strip.vertical .run-cell { aspect-ratio: auto; min-height: 0; flex: 1 1 0; }
 .pane-title-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 .fgrid-cell img { max-width: 100%; height: calc(var(--fgrid-cell, 84px) * 0.76); width: auto;
     object-fit: contain; margin: 0 auto; cursor: pointer; image-rendering: pixelated; }

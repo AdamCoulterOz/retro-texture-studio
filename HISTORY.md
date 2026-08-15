@@ -1865,3 +1865,22 @@ framing and layout come from the sprites being upscaled; approved frames
 ask for consistency rather than exact match; the magenta fill must reach
 each cell's bounding-box edge; and the front-facing re-positioning
 paragraph is gone entirely.
+
+## 2026-08-15: Joins Behave Like Joins
+
+The Baby's throw sheet told on three gaps at once: only the pairs that
+happened to sit adjacent in the set actually stitched on the composed sheet
+(the join menu's contiguity gate silently blocked the rest), the platter
+showed a rounding hairline between vertical members, and the frames grid
+did not show joins at all.
+
+- **Any selection joins.** A join demands adjacency, so joining IS an
+  ordering statement: the members pull together at the first member's slot
+  in their current relative order, and the join lands validated. The
+  contiguity gate is gone.
+- **The frames grid renders a join as one merged cell** — members butted
+  row or column with zero gap, dashed accent border, one label, the ↔/↕
+  mark. Clicking or dragging any member selects and carries the whole join.
+- **Vertical runs on the platter are one strip now** — a flex column like
+  the horizontal strips have always been, so no per-cell percentage
+  rounding can open a hairline between stacked members.

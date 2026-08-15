@@ -44,8 +44,11 @@
             {
                 var firstCell = manifest.Cells[seg[0]];
                 var lastCell = manifest.Cells[seg[^1]];
-                <div class="abs-cell run-strip @(_platterSel.Contains(seg[0]) ? "sel" : "")"
-                     style="left: @Pct(firstCell.X, canvas); top: @Pct(firstCell.Y, canvas); width: @Pct(lastCell.X + lastCell.W - firstCell.X, canvas);">
+                var runVertical = firstCell.SeamlessVertical;
+                <div class="abs-cell run-strip @(runVertical ? "vertical" : "") @(_platterSel.Contains(seg[0]) ? "sel" : "")"
+                     style="left: @Pct(firstCell.X, canvas); top: @Pct(firstCell.Y, canvas); @(runVertical
+                         ? $"width: {Pct(firstCell.W, canvas)}; height: {Pct(lastCell.Y + lastCell.H - firstCell.Y, canvas)};"
+                         : $"width: {Pct(lastCell.X + lastCell.W - firstCell.X, canvas)};")">
                     @foreach (var memberIndex in seg)
                     {
                         var index = memberIndex;
@@ -315,8 +318,11 @@
         {
             var joinsPrevious = i > 0 &&
                 manifest.Cells[i].Seamless && manifest.Cells[i - 1].Seamless &&
-                manifest.Cells[i - 1].Y == manifest.Cells[i].Y &&
-                manifest.Cells[i - 1].X + manifest.Cells[i - 1].W == manifest.Cells[i].X;
+                (manifest.Cells[i - 1].SeamlessVertical
+                    ? manifest.Cells[i - 1].X == manifest.Cells[i].X &&
+                      manifest.Cells[i - 1].Y + manifest.Cells[i - 1].H == manifest.Cells[i].Y
+                    : manifest.Cells[i - 1].Y == manifest.Cells[i].Y &&
+                      manifest.Cells[i - 1].X + manifest.Cells[i - 1].W == manifest.Cells[i].X);
             if (joinsPrevious && current is not null)
             {
                 current.Add(i);
