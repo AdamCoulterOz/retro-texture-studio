@@ -1940,3 +1940,21 @@ separate thumbs. It now lists VIRTUAL units: a join whose members all have
 redraws is one stitched thumb, toggling every member together, and the
 attached reference grid stitches each included join from its members'
 in-memory redraws — the model never sees the halves.
+
+## 2026-08-15: The Prompt Learns to Say Less
+
+The owner pasted a compiled prompt and the noise was undeniable: the subject
+name repeated on sixteen cell lines, the composition rule stated three ways,
+two overlapping magenta paragraphs, an items section restating the cell list
+— and sixteen degenerate "cells (1,1) through (1,1)" CRITICAL clauses from a
+strip-grouping loop that still tested horizontal adjacency on vertical
+joins.
+
+The rewrite is five labelled sections: STYLE, SUBJECT, IMAGES, SHEET RULES,
+CELLS. The deep change is CELLS: one numbered line per VISUAL cell in
+reading order (sorted by top edge then left), where a joined run is simply
+one cell — exactly what the composed sheet shows the model. The join, the
+grid, the unit sizes and the coordinates are all internal bookkeeping the
+model never needed; each rule now appears exactly once; the strip clauses
+are deleted outright because there is nothing left to warn about. Roughly
+2,900 characters became ~1,300 on the sheet that prompted it.

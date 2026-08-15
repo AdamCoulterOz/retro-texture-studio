@@ -2579,8 +2579,11 @@ public sealed class StudioState(
     /// <summary>Smallest Gemini size preset that keeps the requested per-tile resolution.</summary>
 
 
-    /// <summary>The payoff for the item/frame metadata: a per-cell map plus per-item context
-    /// so the model knows exactly what every cell depicts.</summary>
+    /// <summary>The payoff for the item/frame metadata: the CELLS section — one line per
+    /// VISUAL cell, in reading order. A joined run is one cell here, exactly as the composed
+    /// sheet shows it: the join is deliberately invisible to the model, which only ever sees
+    /// N pictures and N descriptions. No grid coordinates and no unit sizes — nothing to
+    /// miscount; the layout obligation lives in SHEET RULES.</summary>
     public string BuildSheetMapPrompt(SheetManifest manifest)
     {
         var itemByKey = new Dictionary<string, TileItem>();
@@ -2591,162 +2594,69 @@ public sealed class StudioState(
                 itemByKey[key] = item;
             }
         }
-        string ItemName(TileItem? item) =>
-            item is null ? "?"
-            : item.GenerationAlias is { Length: > 0 } alias ? alias
-            : item.Name.Length > 0 ? item.Name : ItemNamePlaceholder(item);
+        var units = SheetComposer.ComposeGroups(manifest.Cells)
+            .OrderBy(run => run[0].Y).ThenBy(run => run[0].X)
+            .ToList();
+        var unitNumberOf = new Dictionary<string, int>();
+        for (var i = 0; i < units.Count; i++)
+        {
+            foreach (var cell in units[i])
+            {
+                unitNumberOf[cell.TileKey] = i + 1;
+            }
+        }
+        var multiItem = units
+            .Select(unit => itemByKey.GetValueOrDefault(unit[0].TileKey))
+            .Where(item => item is not null)
+            .Distinct().Count() > 1;
 
         var sb = new System.Text.StringBuilder();
-        sb.Append($"\nThe sheet is a {manifest.Columns}×{manifest.Rows} cell grid ");
-        sb.Append($"({manifest.UnitPx}px per grid unit; a cell may span several units and its listing gives its size); unlisted cells are empty background. ");
-        sb.Append("Preserve the exact grid geometry and canvas: every cell's art stays ");
-        sb.Append("inside that cell's bounds at its original position and size, never ");
-        sb.Append("re-layout, enlarge, crop, or re-frame rows or cells, and leave empty ");
-        sb.Append("areas empty. ");
-        sb.Append("Redraw every sprite at the SAME size and position within its cell as the ");
-        sb.Append("input (with the exception of insetting solid magenta background items ");
-        sb.Append("slightly), small objects must stay small with empty background around ");
-        sb.Append("them; never enlarge art to fill a cell. Stay faithful to each original ");
-        sb.Append("object's design, do not modernize or reinterpret it unless otherwise ");
-        sb.Append("instructed to. ");
-        sb.Append("Cell map (row,col from top-left):\n");
-        var itemsOnSheet = new Dictionary<TileItem, List<SheetCell>>();
-        foreach (var cell in manifest.Cells)
+        sb.Append("\n\nCELLS (reading order: left\u2192right, then top\u2192bottom; one line per bright cell; unlisted areas are empty)\n");
+        for (var i = 0; i < units.Count; i++)
         {
-            var row = cell.CellIndex / manifest.Columns + 1;
-            var col = cell.CellIndex % manifest.Columns + 1;
-            var item = itemByKey.GetValueOrDefault(cell.TileKey);
-            var meta = Project.Meta.GetValueOrDefault(cell.TileKey);
-            var label = meta?.GenerationAlias is { Length: > 0 } frameAlias ? frameAlias
-                : meta?.Label is { Length: > 0 } p ? p : FrameLabelPlaceholder(cell.TileKey);
-            sb.Append($"({row},{col}) {ItemName(item)}, {label}");
-            if (Game.KindOf(cell.TileKey) == TileKind.Cutout &&
-                GetArtBox(cell.TileKey) is { } artBox)
+            var unit = units[i];
+            sb.Append($"{i + 1}. ");
+            // Names prefix the lines only when the sheet genuinely mixes items.
+            if (multiItem && itemByKey.GetValueOrDefault(unit[0].TileKey) is { } cellItem)
             {
-                var original = GetOriginal(cell.TileKey);
-                var widthPct = 100 * artBox.W / original.Width;
-                var heightPct = 100 * artBox.H / original.Height;
-                if (Math.Max(widthPct, heightPct) <= 85)
-                {
-                    sb.Append(" [small object]");
-                }
+                sb.Append($"{GenerationItemName(cellItem)}: ");
             }
+            sb.Append(UnitLabel(unit));
+            // Alternate darks are composed LIGHTENED beside their light siblings; this note
+            // keeps the model matching the light frame instead of inventing a lighting.
+            var meta = Project.Meta.GetValueOrDefault(unit[0].TileKey);
             if (meta?.Role == PairRole.AlternateDark)
             {
-                var referenceKey = meta.LightSourceKey ?? DefaultLightSource(cell.TileKey);
-                if (referenceKey is not null)
+                var referenceKey = meta.LightSourceKey ?? DefaultLightSource(unit[0].TileKey);
+                if (referenceKey is not null &&
+                    unitNumberOf.TryGetValue(referenceKey, out var referenceUnit))
                 {
-                    var referenceCell = manifest.Cells.FirstOrDefault(c => c.TileKey == referenceKey);
-                    var referenceMeta = Project.Meta.GetValueOrDefault(referenceKey);
-                    var referenceLabel = referenceCell is not null
-                        ? $"cell ({referenceCell.CellIndex / manifest.Columns + 1}," +
-                          $"{referenceCell.CellIndex % manifest.Columns + 1})"
-                        : $"its light frame \"{(referenceMeta?.GenerationAlias is { Length: > 0 } ra ? ra : referenceMeta?.Label is { Length: > 0 } rp ? rp : FrameLabelPlaceholder(referenceKey))}\"";
-                    sb.Append($" [variant frame: match the lighting and brightness of {referenceLabel} " +
-                              "exactly, keeping only this cell's own variation]");
+                    sb.Append($" (variant of cell {referenceUnit}: match its lighting exactly, keeping only this cell's own variation)");
                 }
             }
             sb.Append('\n');
-            if (item is not null)
-            {
-                itemsOnSheet.TryAdd(item, []);
-                itemsOnSheet[item].Add(cell);
-            }
-        }
-        // Call out each seamless strip so the model knows exactly which cells must flow
-        // together — a sheet can mix butted strips with ordinary independent cells. LIST
-        // order: a vertical run's cell indexes are a row apart, and index-sorting would
-        // interleave other cells between its members.
-        var ordered = manifest.Cells.ToList();
-        for (var i = 0; i < ordered.Count; i++)
-        {
-            if (!ordered[i].Seamless)
-            {
-                continue;
-            }
-            var start = i;
-            while (i + 1 < ordered.Count && ordered[i + 1].Seamless &&
-                   ordered[i + 1].Y == ordered[i].Y &&
-                   ordered[i + 1].X == ordered[i].X + ordered[i].W)
-            {
-                i++;
-            }
-            var row = ordered[start].CellIndex / manifest.Columns + 1;
-            var colA = ordered[start].CellIndex % manifest.Columns + 1;
-            var colB = ordered[i].CellIndex % manifest.Columns + 1;
-            if (ordered[start].SeamlessVertical)
-            {
-                var vCol = colA;
-                var rowB = ordered[i].CellIndex / manifest.Columns + 1;
-                sb.Append($"CRITICAL, cells ({row},{vCol}) through ({rowB},{vCol}) are ONE " +
-                          "continuous vertical strip, butted edge-to-edge with NO gap between " +
-                          "them in the input. Reproduce them exactly the same way: one unbroken " +
-                          "image covering the strip's full height, no gutters or dividers " +
-                          "inserted, the artwork flowing across the shared edges with no " +
-                          "visible seam.\n");
-                continue;
-            }
-            sb.Append($"CRITICAL, cells ({row},{colA}) through ({row},{colB}) are ONE " +
-                      "continuous strip, butted edge-to-edge with NO gap between them in " +
-                      "the input. Reproduce them exactly the same way: one unbroken " +
-                      "panorama covering the strip's full width. Do NOT split the strip " +
-                      "into separate cells, do NOT insert background-colored gutters, " +
-                      "gaps, dividers, borders, or frames between or around them, and do " +
-                      "NOT shrink, re-center, or re-space their content. The artwork must " +
-                      "flow across the shared edges with no visible seam, occupying " +
-                      "exactly the same pixels as the input strip.\n");
-        }
-        if (itemsOnSheet.Count > 0)
-        {
-            // The frames/angles wording only applies when some multi-cell item actually has
-            // independent (non-butted) cells; pure mural strips already got their clause.
-            var hasFrameItems = itemsOnSheet.Any(kv =>
-                kv.Value.Count > 1 && kv.Value.Any(c => !c.Seamless));
-            sb.Append(hasFrameItems
-                ? "Items on this sheet (a multi-cell item's cells depict the SAME subject in " +
-                  "different frames/angles, keep design, colors and proportions identical " +
-                  "across them):\n"
-                : "Items on this sheet:\n");
-            foreach (var (item, cells) in itemsOnSheet)
-            {
-                sb.Append($"• {ItemName(item)} [{item.Category}], {cells.Count} cell(s).");
-                if (item.Description is { Length: > 0 } about)
-                {
-                    sb.Append($" About this subject: {about}");
-                }
-                sb.Append('\n');
-                // The frame sets that appear on this sheet, so the model knows which cells
-                // form one motion or one variant family — and what the author says each
-                // depicts. Cells are named by their sheet coordinates, matching the map.
-                var cellKeys = cells.Select(c => c.TileKey).ToHashSet();
-                foreach (var set in item.FrameSets)
-                {
-                    var setCells = manifest.Cells
-                        .Where(c => cellKeys.Contains(c.TileKey) && set.TileKeys.Contains(c.TileKey))
-                        .OrderBy(c => set.TileKeys.IndexOf(c.TileKey))
-                        .Select(c => $"({c.CellIndex / manifest.Columns + 1},{c.CellIndex % manifest.Columns + 1})")
-                        .ToList();
-                    if (setCells.Count == 0)
-                    {
-                        continue;
-                    }
-                    var kind = set.Kind switch
-                    {
-                        FrameSetKind.Variant => "variants — alternative art of the same subject",
-                        FrameSetKind.Join => "joined panels of one continuous image",
-                        _ => "an action — steps of one motion in order",
-                    };
-                    sb.Append($"  ◦ Set \"{(set.Name is { Length: > 0 } ? set.Name : "untitled")}\" " +
-                              $"({kind}), cells {string.Join(" ", setCells)}.");
-                    if (set.Description is { Length: > 0 } says)
-                    {
-                        sb.Append($" It depicts: {says}");
-                    }
-                    sb.Append('\n');
-                }
-            }
         }
         return sb.ToString();
+    }
+
+    /// <summary>A visual cell's one-line description: the first member carrying an explicit
+    /// alias or label wins, so a join named on either half reads right; the lead member's
+    /// engine placeholder is the fallback.</summary>
+    private string UnitLabel(IReadOnlyList<SheetCell> unit)
+    {
+        foreach (var cell in unit)
+        {
+            var meta = Project.Meta.GetValueOrDefault(cell.TileKey);
+            if (meta?.GenerationAlias is { Length: > 0 } alias)
+            {
+                return alias;
+            }
+            if (meta?.Label is { Length: > 0 } label)
+            {
+                return label;
+            }
+        }
+        return FrameLabelPlaceholder(unit[0].TileKey);
     }
 
     public async Task ExportActiveGroupAsync(bool toClipboard, bool download)
@@ -4078,108 +3988,112 @@ public sealed class StudioState(
         return images;
     }
 
-    /// <summary>Sheet-mechanics instructions that always apply — kept out of the
-    /// user-editable style prompt (implementation detail, not art direction). Also the
-    /// exact text the one-time migration strips from previously-seeded style prompts.</summary>
-    private const string SheetMechanicsPrompt =
-        "Keep the exact same aspect ratio, composition and framing, do not " +
-        "crop, extend, or add borders. Each bright cell is a separate texture: keep every " +
-        "horizontal and vertical registration line at the same relative height and width across " +
-        "cells, and keep each cell's edges continuation-compatible. The dark gray background and separators " +
-        "are canvas, not art, leave them flat dark gray. Do not add any watermark, text, or " +
-        "signature.";
-
-    /// <summary>One-time cleanup: earlier versions seeded the mechanics text into the
-    /// user-editable style prompt — pull it out so it isn't sent twice.</summary>
-
     public string BuildPrompt()
     {
         var group = ActiveGroup;
-        var prompt = "Upscale this sprite sheet.\n" +
-                     "Style Description: " + Project.Generation.StylePrompt + "\n" +
-                     SheetMechanicsPrompt;
-        var attachments = new List<string> { "the sprite sheet to redraw" };
-        var styleRefCount = 0;
+        var sb = new System.Text.StringBuilder();
+        sb.Append("Upscale this sprite sheet.\n");
+        if (Project.Generation.StylePrompt is { Length: > 0 } style)
+        {
+            sb.Append($"\nSTYLE\n{style}\n");
+        }
+
+        var items = group is null ? new List<TileItem>() : ItemsOn(group);
+        if (items.Count > 0)
+        {
+            sb.Append("\nSUBJECT\n");
+            var onSheet = group!.TileKeys.ToHashSet();
+            foreach (var item in items)
+            {
+                sb.Append($"{GenerationItemName(item)} ({item.Category})");
+                if (item.Description is { Length: > 0 } about)
+                {
+                    sb.Append($" \u2014 {about}");
+                }
+                sb.Append('\n');
+                foreach (var set in item.FrameSets)
+                {
+                    if (!set.TileKeys.Any(onSheet.Contains))
+                    {
+                        continue;
+                    }
+                    var kind = set.Kind switch
+                    {
+                        FrameSetKind.Variant => "variants \u2014 alternative art of the same subject",
+                        FrameSetKind.Join => "joined panels of one continuous image",
+                        _ => "an action (steps of one motion, in order)",
+                    };
+                    sb.Append($"Set \"{(set.Name.Length > 0 ? set.Name : "untitled")}\", {kind}");
+                    if (set.Description is { Length: > 0 } says)
+                    {
+                        sb.Append($": {says}");
+                    }
+                    sb.Append('\n');
+                }
+            }
+        }
+
+        // IMAGES — the enumeration must mirror BuildGenerationImagesAsync's order exactly.
+        var imageLines = new List<string> { "the sprite sheet to upscale" };
         foreach (var reference in ActiveStyleRefs())
         {
-            attachments.Add("a style reference image, " +
-                            (reference.Context is { Length: > 0 } context
-                                ? context
-                                : "match its art direction"));
-            styleRefCount++;
+            imageLines.Add(
+                "a style reference (context only \u2014 never copy its subjects or layout)" +
+                (reference.Context is { Length: > 0 } context ? $": {context}" : ""));
         }
         if (group?.CharacterRefFile is not null)
         {
-            attachments.Add(
-                "a character reference showing what this sheet's subject looks like: treat " +
-                "it as the definitive design, match the face, hair, build, clothing and " +
-                "colors exactly so every redrawn cell reads as this exact character. It " +
-                "shows APPEARANCE ONLY, never copy its composition, framing, cropping or " +
-                "layout; the output must keep the input sheet's exact grid geometry");
+            imageLines.Add("what the subject looks like: match appearance only; " +
+                           "composition, framing and layout come from image 1");
         }
-        if (group is not null)
+        foreach (var item in items)
         {
-            // Mirrors BuildGenerationImagesAsync: primary frame first, then the item's own
-            // reference images, per item in library order.
-            foreach (var item in ItemsOn(group))
+            var itemName = GenerationItemName(item);
+            if (PrimaryFrameOf(item) is not null)
             {
-                var itemName = GenerationItemName(item);
-                if (PrimaryFrameOf(item) is not null)
-                {
-                    attachments.Add(
-                        $"the primary frame of {itemName} — the definitive design for this " +
-                        "subject: match their general appearance every cell depicting them, " +
-                        "keep the composition, framing and layout from the sprites being " +
-                        "upscaled though");
-                }
-                foreach (var reference in item.References)
-                {
-                    attachments.Add($"a reference image for {itemName}" +
-                                    (reference.Label is { Length: > 0 } label
-                                        ? $": {label}"
-                                        : ", showing what the subject looks like") +
-                                    ". APPEARANCE ONLY, never copy its composition or layout");
-                }
+                imageLines.Add($"{itemName}'s primary frame: match their appearance from " +
+                               "it; take composition, framing and layout from image 1");
+            }
+            foreach (var reference in item.References)
+            {
+                imageLines.Add($"a reference for {itemName}" +
+                               (reference.Label is { Length: > 0 } label ? $": {label}" : "") +
+                               " (appearance only)");
             }
         }
         if (group is not null && ApprovedReferenceKeys(group).Count > 0)
         {
-            attachments.Add(
-                "a grid of this subject's already upscaled/redrawn frames from earlier " +
-                "sheets: new frames must align to be consistent style, appearance, " +
-                "proportions and rendering (they are the same character)");
+            var who = items.Count == 1 ? GenerationItemName(items[0]) : "the subject";
+            imageLines.Add($"a grid of {who}'s already-upscaled frames from earlier " +
+                           "sheets: keep new frames consistent with their style, " +
+                           "appearance, proportions and rendering (same character)");
         }
-        if (attachments.Count > 1)
+        sb.Append("\nIMAGES\n");
+        for (var i = 0; i < imageLines.Count; i++)
         {
-            prompt += $"\n{attachments.Count} images are attached.";
-            for (var i = 0; i < attachments.Count; i++)
-            {
-                prompt += $" Image {i + 1} is {attachments[i]}.";
-                if (styleRefCount > 0 && i == styleRefCount)
-                {
-                    // Placed directly after the last style reference so "them" binds to
-                    // the style images, not the identity references that follow.
-                    prompt += " Use them as context only; do not copy their subject " +
-                              "matter, characters, or layout into your output.";
-                }
-            }
+            sb.Append($"Image {i + 1} is {imageLines[i]}.\n");
         }
+
+        sb.Append("\nSHEET RULES\n");
+        sb.Append("- Keep the exact canvas size and cell layout: every bright cell stays " +
+                  "exactly where it is, at its size, with its art at its original position " +
+                  "and scale inside it. Never re-layout, enlarge, crop, extend, or add " +
+                  "borders, watermarks or text. The dark canvas and separators stay flat " +
+                  "dark gray; empty areas stay empty.\n");
         if (group?.TileKeys.Any(k => Game.KindOf(k) == TileKind.Cutout) == true)
         {
-            prompt += "\nCells with a solid magenta background are transparent-sprite cells: " +
-                      "keep their backgrounds EXACTLY solid flat magenta (#FF00FF) in your " +
-                      "output, no gradients, no shadows, no background detail, and never use " +
-                      "magenta inside the character art itself. The magenta background fill " +
-                      "should completely fill right to the edge of each cell's bounding box. " +
-                      "For cells with a solid magenta " +
-                      "background, make sure the redrawn image is inset from the magenta " +
-                      "background so there is visible magenta background around all four edges " +
-                      "of each cell. The input sheet already shows every magenta-cell item " +
-                      "inset exactly like this, keep the same framing in your output and " +
-                      "never let the art touch any edge of its cell.";
+            sb.Append("- Magenta (#FF00FF) is transparency: keep each magenta cell's " +
+                      "background flat solid magenta right to the cell's edges, keep the " +
+                      "art inset with magenta visible on all four sides (exactly as the " +
+                      "input shows), and never use magenta inside the art itself.\n");
         }
+        sb.Append("- Cells vary in size; each cell is one complete picture whatever its " +
+                  "size. Stay faithful to each original design; small objects stay small.");
+
+        // No trailing newline: the CELLS section (and a custom template) opens with its
+        // own blank-line separator, so every section boundary is exactly one blank line.
         var custom = group?.PromptTemplate;
-        return string.IsNullOrWhiteSpace(custom) ? prompt : $"{prompt}\n\n{custom}";
+        return string.IsNullOrWhiteSpace(custom) ? sb.ToString() : $"{sb}\n\n{custom.Trim()}";
     }
 
     /// <summary>Kick off a generation as a background job: the UI stays free, the job appears

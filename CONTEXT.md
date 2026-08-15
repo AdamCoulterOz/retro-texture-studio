@@ -529,6 +529,15 @@ files for a few minutes after that.
   singular even over a multi-selection). A ★ marks it in the grid, it fronts the
   item's card in place of frame zero (animations keep cycling), and it travels
   with every generation as the subject's definitive appearance.
+- **The prompt is five labelled sections, and joins never leak into it.**
+  Upscale line, STYLE, SUBJECT (item + description + each set on the sheet with
+  its kind as intent), IMAGES (numbered, mirroring the attachment order
+  exactly), SHEET RULES (layout, magenta, faithfulness — each rule once), then
+  CELLS: one line per VISUAL cell in reading order, numbered — a joined run is
+  one cell, exactly as the composed sheet shows it, with no coordinates, no
+  unit sizes and no join vocabulary for the model to miscount. A cell's label
+  is its first member's explicit alias/label, else the lead's placeholder;
+  alternate-dark notes reference cells by their new numbers.
 - **Generations know what the author wrote.** The sheet-map prompt's item lines
   carry the item description ("About this subject: …"), and each frame set with
   cells on the sheet gets its own line — name, kind spelled out as intent
