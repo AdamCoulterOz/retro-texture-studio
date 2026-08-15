@@ -825,6 +825,57 @@ public class StardewTests
         }
     }
 
+    // ---- manual keying: the user names the background colors ----
+
+    /// <summary>The manual slicer's keyer: magenta runs the full matte key, and every other
+    /// named color is removed by border flood — so a grey box the model drew AROUND the
+    /// matte goes with it, while art of the same grey in the interior survives (it is not
+    /// border-connected).</summary>
+    [Fact]
+    public void KeyManual_RemovesTheGreyBoxAroundTheMatteButNotGreyArt()
+    {
+        var img = new RgbaImage(40, 40);
+        img.Fill(120, 120, 120);                       // grey box fills the border region
+        var matte = new RgbaImage(28, 28);
+        matte.Fill(255, 0, 255);                       // magenta matte inside the grey
+        img.Paste(matte, 6, 6);
+        var art = new RgbaImage(12, 12);
+        art.Fill(30, 200, 40);                         // green art inside the matte
+        img.Paste(art, 14, 14);
+        // A grey detail INSIDE the art, same color as the box: must survive.
+        var detail = new RgbaImage(2, 2);
+        detail.Fill(120, 120, 120);
+        img.Paste(detail, 19, 19);
+
+        AlphaKeyer.KeyManual(img, [(255, 0, 255), (120, 120, 120)]);
+
+        Assert.Equal(0, img.Pixels[img.Offset(1, 1) + 3]);     // grey box: keyed
+        Assert.Equal(0, img.Pixels[img.Offset(8, 8) + 3]);     // matte: keyed
+        Assert.Equal(255, img.Pixels[img.Offset(15, 15) + 3]); // green art: kept
+        Assert.Equal(255, img.Pixels[img.Offset(19, 19) + 3]); // interior grey: kept
+    }
+
+    /// <summary>The flood traverses already-keyed pixels, so a grey box INSIDE the matte —
+    /// matte outside, box inside it — still falls once the matte is gone.</summary>
+    [Fact]
+    public void KeyManual_ReachesABoxInsideTheKeyedMatte()
+    {
+        var img = new RgbaImage(40, 40);
+        img.Fill(255, 0, 255);                          // matte fills the sheet cell
+        var box = new RgbaImage(24, 24);
+        box.Fill(120, 120, 120);                        // grey box inside the matte
+        img.Paste(box, 8, 8);
+        var art = new RgbaImage(10, 10);
+        art.Fill(30, 200, 40);
+        img.Paste(art, 15, 15);
+
+        AlphaKeyer.KeyManual(img, [(255, 0, 255), (120, 120, 120)]);
+
+        Assert.Equal(0, img.Pixels[img.Offset(2, 2) + 3]);      // matte: keyed
+        Assert.Equal(0, img.Pixels[img.Offset(10, 10) + 3]);    // box behind the matte: keyed
+        Assert.Equal(255, img.Pixels[img.Offset(18, 18) + 3]);  // art: kept
+    }
+
     // ---- joined cells compose as one image ----
 
     /// <summary>A joined cutout run must be matted ONCE, as one sprite. The Bear's 32px

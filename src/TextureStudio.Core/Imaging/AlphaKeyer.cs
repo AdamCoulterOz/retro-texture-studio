@@ -334,6 +334,104 @@ public static class AlphaKeyer
     /// the outermost ring, which may contain slivers of sheet gutter from imprecise slicing.
     /// That outermost margin is cleared unconditionally (sprite art never reaches the cell
     /// edge) so gutter slivers can't poison the fill.</summary>
+    /// <summary>Manual key — the user named the background colors themselves. Magenta-family
+    /// entries run the full matte key, despill included; every other color is removed by a
+    /// border flood through pixels near ANY named color, so a grey box drawn AROUND the
+    /// matte goes with it while same-grey art in the interior survives. Already-transparent
+    /// pixels are traversable, letting the flood cross a keyed matte ring to reach a box
+    /// inside it.</summary>
+    public static string KeyManual(
+        RgbaImage img, IReadOnlyList<(byte R, byte G, byte B)> colors, int tolerance = 45)
+    {
+        var floodColors = new List<(byte R, byte G, byte B)>();
+        var matted = false;
+        foreach (var color in colors)
+        {
+            var isMatte = Math.Abs(color.R - MatteR) < 70 && color.G < 110 &&
+                          Math.Abs(color.B - MatteB) < 70;
+            if (isMatte)
+            {
+                if (!matted)
+                {
+                    KeyOutMatte(img);
+                    matted = true;
+                }
+            }
+            else
+            {
+                floodColors.Add(color);
+            }
+        }
+        if (floodColors.Count > 0)
+        {
+            KeyOutBorderConnectedColors(img, floodColors, tolerance);
+        }
+        return "manual";
+    }
+
+    /// <summary>Border flood through pixels near any of the given colors, clearing what it
+    /// reaches. The same shape as <see cref="KeyOutBorderConnectedBackground"/> but with a
+    /// named color set instead of the sampled corner color, and transparent pixels count as
+    /// background so the flood can traverse an already-keyed region.</summary>
+    public static void KeyOutBorderConnectedColors(
+        RgbaImage img, IReadOnlyList<(byte R, byte G, byte B)> colors, int tolerance = 45)
+    {
+        var w = img.Width;
+        var h = img.Height;
+        var cleared = new bool[w * h];
+        var queue = new Queue<int>();
+
+        void TryEnqueue(int x, int y)
+        {
+            var index = y * w + x;
+            if (cleared[index])
+            {
+                return;
+            }
+            var o = index * 4;
+            var matches = img.Pixels[o + 3] == 0;
+            for (var c = 0; !matches && c < colors.Count; c++)
+            {
+                matches = Math.Abs(img.Pixels[o] - colors[c].R) <= tolerance &&
+                          Math.Abs(img.Pixels[o + 1] - colors[c].G) <= tolerance &&
+                          Math.Abs(img.Pixels[o + 2] - colors[c].B) <= tolerance;
+            }
+            if (matches)
+            {
+                cleared[index] = true;
+                queue.Enqueue(index);
+            }
+        }
+
+        for (var x = 0; x < w; x++)
+        {
+            TryEnqueue(x, 0);
+            TryEnqueue(x, h - 1);
+        }
+        for (var y = 0; y < h; y++)
+        {
+            TryEnqueue(0, y);
+            TryEnqueue(w - 1, y);
+        }
+        while (queue.Count > 0)
+        {
+            var index = queue.Dequeue();
+            var x = index % w;
+            var y = index / w;
+            if (x > 0) TryEnqueue(x - 1, y);
+            if (x < w - 1) TryEnqueue(x + 1, y);
+            if (y > 0) TryEnqueue(x, y - 1);
+            if (y < h - 1) TryEnqueue(x, y + 1);
+        }
+        for (var i = 0; i < cleared.Length; i++)
+        {
+            if (cleared[i])
+            {
+                img.Pixels[i * 4 + 3] = 0;
+            }
+        }
+    }
+
     public static void KeyOutBorderConnectedBackground(RgbaImage img, int tolerance = 45)
     {
         var w = img.Width;

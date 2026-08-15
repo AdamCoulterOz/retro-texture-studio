@@ -1346,6 +1346,24 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
     margin: 0 auto; cursor: pointer; image-rendering: pixelated; }
 .fgrid-cell.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .fgrid-cell .frame-label { width: 100%; min-width: 0; font-size: 11px; }
+/* Manual slice: cut lines over the sheet, mapping dropdowns per cell, key-colour swatches.
+   Lines are visual only — the canvas handles their dragging by proximity — so nothing here
+   intercepts the pointer except the per-cell select. */
+.manual-canvas { touch-action: none; }
+.slice-line { position: absolute; pointer-events: none; background: var(--accent); opacity: 0.85; }
+.slice-line.v { top: 0; bottom: 0; width: 2px; margin-left: -1px; }
+.slice-line.h { left: 0; right: 0; height: 2px; margin-top: -1px; }
+.slice-cell { position: absolute; pointer-events: none;
+    display: flex; align-items: flex-start; justify-content: flex-end; }
+.slice-cell.mapped { outline: 1px dashed color-mix(in srgb, var(--accent) 45%, transparent);
+    outline-offset: -2px; }
+.slice-cell select { pointer-events: auto; font-size: 10px; max-width: 92%; margin: 2px;
+    opacity: 0.55; background: var(--panel2); }
+.slice-cell select:hover, .slice-cell select:focus { opacity: 1; }
+.key-swatch { width: 18px; height: 18px; border-radius: 4px; border: 1px solid var(--edge);
+    cursor: pointer; align-self: center; flex: none; }
+.manual-help { margin: 2px 0 6px; }
+
 /* One context menu, viewport-positioned; the backdrop is the close button. */
 .ctx-backdrop { position: fixed; inset: 0; z-index: 60; }
 .ctx-menu { position: fixed; z-index: 61; min-width: 180px; max-height: 60vh; overflow-y: auto;

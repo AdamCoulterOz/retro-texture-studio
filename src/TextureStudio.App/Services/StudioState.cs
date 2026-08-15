@@ -2625,58 +2625,16 @@ public sealed class StudioState(
                 native.Width * UpscaleFactor, native.Height * UpscaleFactor);
             var isSprite = Game.KindOf(result.TileKey) == TileKind.Cutout;
             var keyMode = "-";
-            var auto = SpritePlacement.Identity;
-            double anchorX = 0.5, anchorY = 0.5;
-            (double X, double Y, double W, double H) boundsRect = (0, 0, 1, 1);
             if (isSprite)
             {
                 // Redrawn sprites come back with an opaque background fill; restore the
                 // cutout, then start from the auto footprint fit — everything stays
                 // hand-tunable in the placement step.
                 keyMode = AlphaKeyer.KeyAuto(result.Image);
-                var original = GetOriginal(result.TileKey);
-                auto = SpriteFootprint.ComputePlacement(result.Image, original);
-                if (auto == SpritePlacement.Identity)
-                {
-                    // Content matching declines when the original fills its cell — there is no
-                    // loose footprint to aim at — but the sheet WAS composed with the art inset
-                    // into matte, so identity leaves every full-cell sprite at the inset size
-                    // (a 16px-wide frame at two thirds). The inset is deterministic, so its
-                    // exact inverse is the right default instead.
-                    auto = InverseInsetPlacement(original);
-                }
-                if (SpriteFootprint.SignificantBounds(result.Image) is { } bounds)
-                {
-                    anchorX = (bounds.X + bounds.W / 2.0) / result.Image.Width;
-                    anchorY = (bounds.Y + bounds.H / 2.0) / result.Image.Height;
-                    boundsRect = (
-                        bounds.X / (double)result.Image.Width,
-                        bounds.Y / (double)result.Image.Height,
-                        bounds.W / (double)result.Image.Width,
-                        bounds.H / (double)result.Image.Height);
-                }
             }
-            var placement = new SlicePlacement
-            {
-                TileKey = result.TileKey,
-                Keyed = result.Image,
-                IsSprite = isSprite,
-                KeyMode = keyMode,
-                UsedFallback = result.UsedFallback,
-                WrapError = result.WrapError,
-                Auto = auto,
-                Scale = auto.Scale,
-                OffsetX = auto.OffsetX,
-                OffsetY = auto.OffsetY,
-                AnchorX = anchorX,
-                AnchorY = anchorY,
-                BoundsX = boundsRect.X,
-                BoundsY = boundsRect.Y,
-                BoundsW = boundsRect.W,
-                BoundsH = boundsRect.H,
-            };
-            placement.PreviewUrl = await codec.ToDataUrlAsync(result.Image);
-            placements.Add(placement);
+            placements.Add(await BuildPlacementAsync(
+                result.TileKey, result.Image, isSprite, keyMode,
+                result.UsedFallback, result.WrapError));
         }
         job.Sheet = null;
         job.Placements = placements;
@@ -2686,6 +2644,278 @@ public sealed class StudioState(
             ? $"Position {spriteCount} sprites over their ghost originals, untick any tiles " +
               "to keep as-is, then Apply."
             : $"Review {placements.Count} wall tiles, untick any to keep as-is, then Apply.");
+        Notify();
+        _ = PersistPlacementArtAsync(job);
+    }
+
+    /// <summary>A placement from an already-keyed frame — the shared tail of the automatic
+    /// and manual slicers: auto footprint fit (with the inverse-inset default when content
+    /// matching declines on a full-cell sprite), significant-bounds anchor, preview.</summary>
+    private async Task<SlicePlacement> BuildPlacementAsync(
+        string tileKey, RgbaImage keyed, bool isSprite, string keyMode,
+        bool usedFallback, double wrapError)
+    {
+        var auto = SpritePlacement.Identity;
+        double anchorX = 0.5, anchorY = 0.5;
+        (double X, double Y, double W, double H) boundsRect = (0, 0, 1, 1);
+        if (isSprite)
+        {
+            var original = GetOriginal(tileKey);
+            auto = SpriteFootprint.ComputePlacement(keyed, original);
+            if (auto == SpritePlacement.Identity)
+            {
+                // Content matching declines when the original fills its cell — there is no
+                // loose footprint to aim at — but the sheet WAS composed with the art inset
+                // into matte, so identity leaves every full-cell sprite at the inset size
+                // (a 16px-wide frame at two thirds). The inset is deterministic, so its
+                // exact inverse is the right default instead.
+                auto = InverseInsetPlacement(original);
+            }
+            if (SpriteFootprint.SignificantBounds(keyed) is { } bounds)
+            {
+                anchorX = (bounds.X + bounds.W / 2.0) / keyed.Width;
+                anchorY = (bounds.Y + bounds.H / 2.0) / keyed.Height;
+                boundsRect = (
+                    bounds.X / (double)keyed.Width,
+                    bounds.Y / (double)keyed.Height,
+                    bounds.W / (double)keyed.Width,
+                    bounds.H / (double)keyed.Height);
+            }
+        }
+        var placement = new SlicePlacement
+        {
+            TileKey = tileKey,
+            Keyed = keyed,
+            IsSprite = isSprite,
+            KeyMode = keyMode,
+            UsedFallback = usedFallback,
+            WrapError = wrapError,
+            Auto = auto,
+            Scale = auto.Scale,
+            OffsetX = auto.OffsetX,
+            OffsetY = auto.OffsetY,
+            AnchorX = anchorX,
+            AnchorY = anchorY,
+            BoundsX = boundsRect.X,
+            BoundsY = boundsRect.Y,
+            BoundsW = boundsRect.W,
+            BoundsH = boundsRect.H,
+        };
+        placement.PreviewUrl = await codec.ToDataUrlAsync(keyed);
+        return placement;
+    }
+
+    // ---- Manual slice mode ----
+    // For the sheets the automatic slicer cannot read: the user places the cut lines, names
+    // the background colors to key (magenta, plus e.g. a grey box the model drew around it),
+    // and says which grid cell is which frame. The output is ordinary placements — from the
+    // Adjust & Apply step onward nothing knows the cuts were hand-made.
+
+    /// <summary>Open manual mode on a Ready sheet, seeded from the manifest: a line at every
+    /// planned cell edge and the row-major cell→frame mapping those lines imply. The seeds
+    /// are where the cells SHOULD be — dragging them to where the edges actually are is the
+    /// entire point of the mode.</summary>
+    public async Task StartManualSliceAsync(GenerationJob job)
+    {
+        if (job.RawPng is null || job.State != JobState.Ready)
+        {
+            return;
+        }
+        await EnsureJobSheetAsync(job);   // pixels stay resident for the eyedropper
+        var manual = new ManualSliceSession();
+        var canvasW = (double)job.Manifest.CanvasWidth;
+        var canvasH = (double)job.Manifest.CanvasHeight;
+        manual.Xs = job.Manifest.Cells
+            .SelectMany(c => new[] { c.X / canvasW, (c.X + c.W) / canvasW })
+            .Distinct().OrderBy(v => v).ToList();
+        manual.Ys = job.Manifest.Cells
+            .SelectMany(c => new[] { c.Y / canvasH, (c.Y + c.H) / canvasH })
+            .Distinct().OrderBy(v => v).ToList();
+        SeedManualMapping(job, manual);
+        job.Manual = manual;
+        Notify();
+    }
+
+    /// <summary>Default mapping: a grid cell gets the manifest cell whose center it
+    /// contains. Gutter slivers between art columns match nothing and stay unmapped, which
+    /// is what keeps a plain line grid honest about gutters.</summary>
+    private static void SeedManualMapping(GenerationJob job, ManualSliceSession manual)
+    {
+        manual.Mapping.Clear();
+        var canvasW = (double)job.Manifest.CanvasWidth;
+        var canvasH = (double)job.Manifest.CanvasHeight;
+        var columns = manual.Xs.Count - 1;
+        for (var row = 0; row < manual.Ys.Count - 1; row++)
+        {
+            for (var col = 0; col < columns; col++)
+            {
+                var cx = (manual.Xs[col] + manual.Xs[col + 1]) / 2 * canvasW;
+                var cy = (manual.Ys[row] + manual.Ys[row + 1]) / 2 * canvasH;
+                var hit = job.Manifest.Cells.FirstOrDefault(c =>
+                    cx >= c.X && cx < c.X + c.W && cy >= c.Y && cy < c.Y + c.H);
+                if (hit is not null)
+                {
+                    manual.Mapping[row * columns + col] = hit.TileKey;
+                }
+            }
+        }
+    }
+
+    public void CancelManualSlice(GenerationJob job)
+    {
+        job.Manual = null;
+        job.Sheet = null;
+        Notify();
+    }
+
+    /// <summary>Add a cut line in the middle of the widest gap — the likeliest place a
+    /// missing boundary lives — and renumber the mapping around it.</summary>
+    public void ManualAddLine(GenerationJob job, bool vertical)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        var lines = vertical ? manual.Xs : manual.Ys;
+        var at = 0.5;
+        if (lines.Count >= 2)
+        {
+            var gap = 0.0;
+            for (var i = 1; i < lines.Count; i++)
+            {
+                if (lines[i] - lines[i - 1] > gap)
+                {
+                    gap = lines[i] - lines[i - 1];
+                    at = (lines[i] + lines[i - 1]) / 2;
+                }
+            }
+        }
+        lines.Add(at);
+        lines.Sort();
+        SeedManualMapping(job, manual);
+        Notify();
+    }
+
+    public void ManualRemoveLine(GenerationJob job, bool vertical, int index)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        var lines = vertical ? manual.Xs : manual.Ys;
+        if (index >= 0 && index < lines.Count && lines.Count > 2)
+        {
+            lines.RemoveAt(index);
+            SeedManualMapping(job, manual);
+            Notify();
+        }
+    }
+
+    /// <summary>Move a line, clamped a sliver short of its neighbours so cells can never
+    /// invert. The mapping keys by grid position, so a drag does not disturb it.</summary>
+    public void ManualDragLine(GenerationJob job, bool vertical, int index, double fraction)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        var lines = vertical ? manual.Xs : manual.Ys;
+        if (index < 0 || index >= lines.Count)
+        {
+            return;
+        }
+        var low = index > 0 ? lines[index - 1] + 0.002 : 0;
+        var high = index < lines.Count - 1 ? lines[index + 1] - 0.002 : 1;
+        lines[index] = Math.Clamp(fraction, low, high);
+        Notify();
+    }
+
+    /// <summary>Eyedrop: sample the sheet pixel under the click into the key-color list.</summary>
+    public async Task ManualSampleAsync(GenerationJob job, double fx, double fy)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        var sheet = await EnsureJobSheetAsync(job);
+        var x = Math.Clamp((int)(fx * sheet.Width), 0, sheet.Width - 1);
+        var y = Math.Clamp((int)(fy * sheet.Height), 0, sheet.Height - 1);
+        var o = sheet.Offset(x, y);
+        var hex = $"#{sheet.Pixels[o]:X2}{sheet.Pixels[o + 1]:X2}{sheet.Pixels[o + 2]:X2}";
+        if (!manual.KeyColors.Contains(hex))
+        {
+            manual.KeyColors.Add(hex);
+        }
+        manual.Sampling = false;
+        Notify();
+    }
+
+    public void ManualRemoveColor(GenerationJob job, string hex)
+    {
+        if (job.Manual is { } manual && manual.KeyColors.Count > 1)
+        {
+            manual.KeyColors.Remove(hex);
+            Notify();
+        }
+    }
+
+    /// <summary>Cut along the user's lines, key the named colors, and hand the frames to
+    /// the ordinary Adjust &amp; Apply step.</summary>
+    public async Task ManualSliceAsync(GenerationJob job)
+    {
+        if (job.Manual is not { } manual || job.RawPng is null)
+        {
+            return;
+        }
+        var mapped = manual.Mapping.Where(kv => kv.Value.Length > 0).ToList();
+        if (mapped.Count == 0)
+        {
+            SetStatus("Map at least one cell to a frame first.");
+            return;
+        }
+        SetStatus("Slicing along your lines…");
+        Notify();
+        var sheet = await EnsureJobSheetAsync(job);
+        var colors = manual.KeyColors.Select(hex => (
+            R: Convert.ToByte(hex.Substring(1, 2), 16),
+            G: Convert.ToByte(hex.Substring(3, 2), 16),
+            B: Convert.ToByte(hex.Substring(5, 2), 16))).ToList();
+        var columns = manual.Xs.Count - 1;
+        var placements = new List<SlicePlacement>(mapped.Count);
+        foreach (var (cellIndex, tileKey) in mapped.OrderBy(kv => kv.Key))
+        {
+            SetStatus($"Slicing… {placements.Count + 1}/{mapped.Count}");
+            await Task.Delay(1);
+            var col = cellIndex % columns;
+            var row = cellIndex / columns;
+            var x0 = (int)Math.Round(manual.Xs[col] * sheet.Width);
+            var x1 = (int)Math.Round(manual.Xs[col + 1] * sheet.Width);
+            var y0 = (int)Math.Round(manual.Ys[row] * sheet.Height);
+            var y1 = (int)Math.Round(manual.Ys[row + 1] * sheet.Height);
+            if (x1 - x0 < 2 || y1 - y0 < 2)
+            {
+                continue;
+            }
+            var crop = sheet.Crop(x0, y0, x1 - x0, y1 - y0);
+            var isSprite = Game.KindOf(tileKey) == TileKind.Cutout;
+            var native = GetOriginal(tileKey);
+            var tile = SheetSlicer.FitToTarget(
+                crop, Game.KindOf(tileKey),
+                native.Width * UpscaleFactor, native.Height * UpscaleFactor);
+            var keyMode = "-";
+            if (isSprite)
+            {
+                keyMode = AlphaKeyer.KeyManual(tile, colors);
+            }
+            placements.Add(await BuildPlacementAsync(
+                tileKey, tile, isSprite, keyMode, usedFallback: false,
+                SheetSlicer.WrapError(tile)));
+        }
+        job.Manual = null;
+        job.Sheet = null;
+        job.Placements = placements;
+        job.State = JobState.Placing;
+        SetStatus($"Position {placements.Count} hand-cut frames, then Apply.");
         Notify();
         _ = PersistPlacementArtAsync(job);
     }

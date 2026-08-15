@@ -1725,3 +1725,27 @@ Three quality-of-life asks:
 - **The approved-frames ref is opt-in per frame now.** It attached every
   approved frame unless each was clicked off — with a big library that meant
   25 stale references on every generation. ApprovedRefIncluded starts empty.
+
+## 2026-08-15: Cut It Yourself — Manual Slice Mode
+
+The counterpart to the adaptive slicer: when no automation can read a sheet,
+the owner asked to "place the slice lines and mark the background segments to
+key out... and mark which cells map to which frames."
+
+"Manual" on any Ready sheet opens the cut editor. Lines seed at the planned
+cell edges and drag onto the real ones (+ col / + row adds a line in the
+widest gap, alt-click removes one); an eyedropper samples extra key colours
+off the sheet itself — magenta starts present, and the grey box the model
+sometimes draws around the matte was the motivating second colour; every grid
+cell carries a dropdown naming its frame, seeded row-major from the manifest,
+and unmapped cells (the gutter slivers a line grid honestly produces) are
+simply not cut. Slice cuts along the lines, keys through KeyManual — full
+matte key for magenta-family colours, then a border flood that matches any
+named colour and traverses already-keyed pixels, so a box inside the matte
+falls too, while same-grey art in the interior survives — and hands ordinary
+placements to Adjust & Apply. The auto and manual paths share one
+BuildPlacementAsync, so from the workbench on nothing knows who cut.
+
+146/146 tests, including the two keying geometries: grey box around the
+matte (box keyed, interior grey art kept) and box inside the matte (flood
+crosses the keyed ring).

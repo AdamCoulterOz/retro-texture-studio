@@ -108,9 +108,14 @@ public static class SheetSlicer
     /// The comparison is against the <i>target's</i> aspect, not against square: a 1x2 tile's
     /// crop being twice as tall as it is wide is the shape it should be, and treating that as
     /// skew would matte away half of every villager.</summary>
-    private static RgbaImage ToTargetTile(RgbaImage crop, SheetCell cell, int targetWidth, int targetHeight)
+    private static RgbaImage ToTargetTile(RgbaImage crop, SheetCell cell, int targetWidth, int targetHeight) =>
+        FitToTarget(crop, cell.Kind, targetWidth, targetHeight);
+
+    /// <summary>Public seam for the manual slicer, which cuts by user-placed lines rather
+    /// than a manifest cell but needs the same aspect-true landing.</summary>
+    public static RgbaImage FitToTarget(RgbaImage crop, TileKind kind, int targetWidth, int targetHeight)
     {
-        var isCutout = cell.Kind == TileKind.Cutout;
+        var isCutout = kind == TileKind.Cutout;
         var cropAspect = (double)crop.Width / crop.Height;
         var targetAspect = (double)targetWidth / targetHeight;
         var aspectSkew = Math.Abs(cropAspect - targetAspect) / Math.Max(cropAspect, targetAspect);

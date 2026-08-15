@@ -354,6 +354,81 @@
                         <button @onclick="() => State.DismissJob(job)">Dismiss</button>
                     </div>
                 }
+                else if (job.State == JobState.Ready && job.Manual is { } manual)
+                {
+                    @* Manual slice: the user cuts where the edges actually are. Lines drag,
+                       alt-click removes one, the eyedropper names key colours, and each
+                       cell's dropdown says which frame it is. Unmapped cells are not cut. *@
+                    var manualColumns = manual.Xs.Count - 1;
+                    <div class="pending-header results-bar">
+                        <button title="add a vertical cut line in the widest gap"
+                                @onclick="() => State.ManualAddLine(job, true)">+ col</button>
+                        <button title="add a horizontal cut line in the widest gap"
+                                @onclick="() => State.ManualAddLine(job, false)">+ row</button>
+                        <button class="@(manual.Sampling ? "active" : "")"
+                                title="arm the eyedropper, then click the sheet to add a background colour to key out"
+                                @onclick="() => { manual.Sampling = !manual.Sampling; State.Notify(); }">+ colour</button>
+                        @foreach (var keyHex in manual.KeyColors)
+                        {
+                            var swatch = keyHex;
+                            <span class="key-swatch" style="background:@swatch"
+                                  title="@swatch is keyed out — click to remove"
+                                  @onclick="() => State.ManualRemoveColor(job, swatch)"></span>
+                        }
+                        <span class="pending-title">Manual slice</span>
+                        <span class="bar-spacer"></span>
+                        <button class="cta-btn" title="cut along the lines, key the colours, and continue to Adjust &amp; Apply"
+                                @onclick="() => State.ManualSliceAsync(job)">Slice</button>
+                        <button @onclick="() => State.CancelManualSlice(job)">Back</button>
+                    </div>
+                    <div class="manual-help hint">drag a line onto the real edge &#183; alt-click a
+                        line removes it &#183; each cell's dropdown names its frame &#183; unmapped
+                        cells are not cut</div>
+                    <div class="pending-canvas manual-canvas" @ref="_canvasRef"
+                         style="width:min(100%, 1100px); aspect-ratio:@job.SheetWidth / @job.SheetHeight;@(manual.Sampling ? " cursor:crosshair;" : "")"
+                         @onpointerdown="e => ManualDownAsync(job, e)"
+                         @onpointermove="e => ManualMove(job, e)"
+                         @onpointerup="ManualUp">
+                        @if (job.PreviewUrl is not null)
+                        {
+                            <img src="@job.PreviewUrl" alt="sheet to slice" draggable="false" />
+                        }
+                        @for (var gridRow = 0; gridRow < manual.Ys.Count - 1; gridRow++)
+                        {
+                            for (var gridCol = 0; gridCol < manualColumns; gridCol++)
+                            {
+                                var cellIdx = gridRow * manualColumns + gridCol;
+                                var cellLeft = manual.Xs[gridCol];
+                                var cellTop = manual.Ys[gridRow];
+                                var cellW = manual.Xs[gridCol + 1] - cellLeft;
+                                var cellH = manual.Ys[gridRow + 1] - cellTop;
+                                var mappedKey = manual.Mapping.GetValueOrDefault(cellIdx, "");
+                                <div class="slice-cell @(mappedKey.Length > 0 ? "mapped" : "")"
+                                     style="left:@FracPct(cellLeft); top:@FracPct(cellTop); width:@FracPct(cellW); height:@FracPct(cellH)">
+                                    <select value="@mappedKey" title="which frame this cell is"
+                                            @onchange="e => SetManualMapping(job, cellIdx, (string?)e.Value)"
+                                            @onpointerdown:stopPropagation>
+                                        <option value="">&#8212;</option>
+                                        @foreach (var manifestCell in job.Manifest.Cells)
+                                        {
+                                            <option value="@manifestCell.TileKey">
+                                                @(manifestCell.CellIndex + 1). @State.FrameLabelPlaceholder(manifestCell.TileKey)
+                                            </option>
+                                        }
+                                    </select>
+                                </div>
+                            }
+                        }
+                        @foreach (var lineX in manual.Xs)
+                        {
+                            <div class="slice-line v" style="left:@FracPct(lineX)"></div>
+                        }
+                        @foreach (var lineY in manual.Ys)
+                        {
+                            <div class="slice-line h" style="top:@FracPct(lineY)"></div>
+                        }
+                    </div>
+                }
                 else if (job.State == JobState.Ready && job.RawPng is not null)
                 {
                     var revBlocks = job.Blocks.OrderBy(b => b.ColorIndex).ToList();
@@ -371,6 +446,8 @@
                                 @onclick="() => _showPrompt = !_showPrompt">Prompt</button>
                         <span class="pending-title">Review &amp; Revise <span class="sheet-step">step 2 of 3</span></span>
                         <span class="bar-spacer"></span>
+                        <button title="cut the sheet by hand: place the slice lines, name the background colours to key, map cells to frames"
+                                @onclick="() => State.StartManualSliceAsync(job)">Manual</button>
                         <button class="cta-btn" title="key and position this sheet's tiles"
                                 @onclick="() => State.PrepareSliceAsync(job)">Next</button>
                         <button class="danger-btn" title="discard this result"
@@ -1424,6 +1501,97 @@
     private CanvasRect? _dragRect;
 
     private sealed record CanvasRect(double Left, double Top, double Width, double Height);
+
+    // ---- Manual slice: dragging cut lines, sampling colours, mapping cells ----
+
+    private (bool Vertical, int Index)? _manualDrag;
+
+    /// <summary>Culture-safe percent from a 0..1 fraction — see <see cref="Pct"/> for why
+    /// bare interpolation breaks under comma-decimal locales.</summary>
+    private static string FracPct(double fraction) =>
+        (fraction * 100).ToString("F3", System.Globalization.CultureInfo.InvariantCulture) + "%";
+
+    private async Task ManualDownAsync(GenerationJob job, PointerEventArgs e)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        var rect = await JS.InvokeAsync<CanvasRect>("studioInterop.getRect", _canvasRef);
+        if (rect.Width <= 0 || rect.Height <= 0)
+        {
+            return;
+        }
+        var fx = Math.Clamp((e.ClientX - rect.Left) / rect.Width, 0, 1);
+        var fy = Math.Clamp((e.ClientY - rect.Top) / rect.Height, 0, 1);
+        if (manual.Sampling)
+        {
+            await State.ManualSampleAsync(job, fx, fy);
+            return;
+        }
+        // Nearest line wins, within an 8px grab distance on its own axis.
+        var best = (Vertical: true, Index: -1, Distance: double.MaxValue);
+        for (var i = 0; i < manual.Xs.Count; i++)
+        {
+            if (Math.Abs(manual.Xs[i] - fx) < best.Distance)
+            {
+                best = (true, i, Math.Abs(manual.Xs[i] - fx));
+            }
+        }
+        for (var i = 0; i < manual.Ys.Count; i++)
+        {
+            if (Math.Abs(manual.Ys[i] - fy) < best.Distance)
+            {
+                best = (false, i, Math.Abs(manual.Ys[i] - fy));
+            }
+        }
+        if (best.Index < 0 || best.Distance > 8 / (best.Vertical ? rect.Width : rect.Height))
+        {
+            return;
+        }
+        if (e.AltKey)
+        {
+            State.ManualRemoveLine(job, best.Vertical, best.Index);
+            return;
+        }
+        _dragRect = rect;
+        _manualDrag = (best.Vertical, best.Index);
+    }
+
+    private void ManualMove(GenerationJob job, PointerEventArgs e)
+    {
+        if (_manualDrag is not { } drag || _dragRect is not { Width: > 0 } rect)
+        {
+            return;
+        }
+        var fraction = drag.Vertical
+            ? Math.Clamp((e.ClientX - rect.Left) / rect.Width, 0, 1)
+            : Math.Clamp((e.ClientY - rect.Top) / rect.Height, 0, 1);
+        State.ManualDragLine(job, drag.Vertical, drag.Index, fraction);
+    }
+
+    private void ManualUp()
+    {
+        _manualDrag = null;
+        _dragRect = null;
+    }
+
+    private void SetManualMapping(GenerationJob job, int cellIndex, string? key)
+    {
+        if (job.Manual is not { } manual)
+        {
+            return;
+        }
+        if (string.IsNullOrEmpty(key))
+        {
+            manual.Mapping.Remove(cellIndex);
+        }
+        else
+        {
+            manual.Mapping[cellIndex] = key;
+        }
+        State.Notify();
+    }
 
     private async Task PointerDown(PointerEventArgs e)
     {

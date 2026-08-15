@@ -87,10 +87,30 @@ public sealed class GenerationJob
     /// <summary>Persisted placement snapshot from a previous session, hydrated into
     /// <see cref="Placements"/> the first time the tab opens (no re-slice needed).</summary>
     public List<PlacementRecord>? PendingPlacements { get; set; }
+
+    /// <summary>Manual slice mode's live state, when open on this Ready sheet. Null means
+    /// the automatic slicer is in charge.</summary>
+    public ManualSliceSession? Manual { get; set; }
 }
 
 /// <summary>One sliced cell in the placement-tuning step: the keyed image plus a live
 /// transform the user can adjust over a ghost of the original before baking.</summary>
+/// <summary>An in-progress manual slice: user-placed cut lines, named key colors, and the
+/// grid-cell → frame mapping. Session state — the OUTPUT (placements) is what persists.
+/// Line positions are sheet fractions so the same lines fit any zoom.</summary>
+public sealed class ManualSliceSession
+{
+    public List<double> Xs { get; set; } = [];
+    public List<double> Ys { get; set; } = [];
+    /// <summary>Hex "#RRGGBB" background colors to key out; magenta starts present.</summary>
+    public List<string> KeyColors { get; set; } = ["#FF00FF"];
+    /// <summary>Grid cell (row-major between consecutive lines) → tile key. Cells without
+    /// an entry — the gutter slivers between art columns — are simply not sliced.</summary>
+    public Dictionary<int, string> Mapping { get; set; } = [];
+    /// <summary>Eyedropper armed: the next click on the sheet samples a key color.</summary>
+    public bool Sampling { get; set; }
+}
+
 public sealed class SlicePlacement
 {
     public required string TileKey { get; init; }

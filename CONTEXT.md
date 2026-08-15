@@ -549,6 +549,22 @@ files for a few minutes after that.
   handle-row reorder entirely. Only references still have an Edit mode; the
   spare view accepts drops but ignores position, because spare order is just
   item order.
+- **Manual slice exists for sheets the automatic slicer cannot read.** "Manual"
+  on a Ready sheet opens the cut editor: lines seeded at the planned cell edges
+  (drag onto the real edges, + col/+ row adds one in the widest gap, alt-click
+  removes), an eyedropper naming extra key colours (magenta starts present; a
+  grey box the model drew around the matte is the canonical second colour), and
+  a dropdown per grid cell saying which frame it is — unmapped cells (gutter
+  slivers) are not cut. Slice keys with `AlphaKeyer.KeyManual` (matte key for
+  magenta-family colours, border flood for the rest, transparent pixels
+  traversable) and lands in the ordinary Adjust & Apply — downstream, nothing
+  knows the cuts were hand-made.
+- **Applying does not end the adjustment session.** The keyed frames were
+  always archived under `jobs/<id>/`; apply now snapshots the transforms too,
+  and clicking an applied job in the rail reopens Adjust & Apply. Re-applying
+  mints a fresh revision. The workbench also carries a per-frame **trim**
+  (pixels erased — never cropped, which would shift the transforms' frame of
+  reference — from each edge, for ghosted box edges the keyer leaves).
 - **The inset is undone automatically at Adjust & Apply.** Sprites are composed
   inset into matte (`pad = max(4, W/10)` per side) so edges survive the model.
   Content matching (`ComputePlacement`) undoes that implicitly — except when the
