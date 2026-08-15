@@ -788,6 +788,27 @@ window.studioInterop.rgbaToObjectUrl = async function (width, height, rgba) {
   return URL.createObjectURL(blob);
 };
 
+// The batched form: one interop round trip builds a whole chunk of tile URLs. Each call
+// from .NET costs a marshal and a task hop, and the pump used to pay it once per tile —
+// several hundred times per screenful. Encodes run concurrently (8 wide) browser-side.
+window.studioInterop.rgbaToObjectUrls = async function (tiles) {
+  const urls = new Array(tiles.length);
+  let next = 0;
+  const worker = async () => {
+    while (next < tiles.length) {
+      const i = next++;
+      const t = tiles[i];
+      const canvas = new OffscreenCanvas(t.width, t.height);
+      canvas.getContext("2d").putImageData(
+        new ImageData(new Uint8ClampedArray(t.rgba), t.width, t.height), 0, 0);
+      const blob = await canvas.convertToBlob({ type: "image/png" });
+      urls[i] = URL.createObjectURL(blob);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(8, tiles.length) }, worker));
+  return urls;
+};
+
 window.studioInterop.revokeObjectUrls = function (urls) {
   for (const url of urls) URL.revokeObjectURL(url);
 };

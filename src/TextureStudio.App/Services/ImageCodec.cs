@@ -27,6 +27,15 @@ public sealed class ImageCodec(IJSRuntime js)
         await js.InvokeAsync<string>(
             "studioInterop.rgbaToObjectUrl", image.Width, image.Height, image.Pixels);
 
+    /// <summary>The batched form of <see cref="ToObjectUrlAsync"/>: one interop round trip
+    /// for a whole chunk of tiles, which is what makes the URL pump fast — the per-call
+    /// marshal-and-hop was most of its time.</summary>
+    public async Task<string[]> ToObjectUrlsAsync(IReadOnlyList<RgbaImage> images) =>
+        await js.InvokeAsync<string[]>(
+            "studioInterop.rgbaToObjectUrls",
+            (object)images.Select(i => new { width = i.Width, height = i.Height, rgba = i.Pixels })
+                .ToArray());
+
     public async Task RevokeUrlsAsync(IReadOnlyCollection<string> urls)
     {
         var blobs = urls.Where(u => u.StartsWith("blob:", StringComparison.Ordinal)).ToArray();

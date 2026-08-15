@@ -74,6 +74,16 @@
     }
     else
     {
+        @* The animation lives with its set: an Action's frames cycle here, on the one set
+           being looked at, instead of every library card churning at once. *@
+        @if (frameSet.Kind == FrameSetKind.Action && frameSet.TileKeys.Count > 1)
+        {
+            var animationKey = frameSet.TileKeys[_animationTick % frameSet.TileKeys.Count];
+            <div class="action-preview" title="@State.FrameLabel(frameSet, animationKey)">
+                <img src="@State.GetUrl(animationKey)" alt="animation preview"
+                     style="@State.AspectStyle(animationKey)" />
+            </div>
+        }
         <div class="item-props">
             <label>Name
                 <input value="@frameSet.Name" placeholder="Walk, Mossy, Mural…"
@@ -121,9 +131,29 @@
 </div>
 
 @code {
-    protected override void OnInitialized() => State.OnChange += StateHasChanged;
+    private int _animationTick;
+    private Timer? _animationTimer;
 
-    public void Dispose() => State.OnChange -= StateHasChanged;
+    protected override void OnInitialized()
+    {
+        State.OnChange += StateHasChanged;
+        // The one animation timer in the app, and it only re-renders this small pane, and
+        // only while an Action set with frames to cycle is actually open.
+        _animationTimer = new Timer(_ =>
+        {
+            if (State.SelectedSet is { Kind: FrameSetKind.Action, TileKeys.Count: > 1 })
+            {
+                _animationTick++;
+                _ = InvokeAsync(StateHasChanged);
+            }
+        }, null, 250, 250);
+    }
+
+    public void Dispose()
+    {
+        State.OnChange -= StateHasChanged;
+        _animationTimer?.Dispose();
+    }
 
     private ItemReference? _dragRef;
 

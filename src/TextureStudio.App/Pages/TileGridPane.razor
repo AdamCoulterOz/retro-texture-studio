@@ -19,7 +19,15 @@
             var frameKey = FrameFor(item);
             var url = State.GetItemArtUrl(frameKey);
             var displayName = item.Name.Length > 0 ? item.Name : State.ItemNamePlaceholder(item);
+            @* The card consumes its sprite's grid footprint — a 4x4 portrait spans 4x4
+               library cells instead of squishing into one. Width caps at the column count
+               (it cannot span tracks that do not exist), height at 6 to keep the grid
+               scrollable past the truly huge buildings. *@
+            var units = State.UnitsOf(frameKey);
+            var spanX = Math.Clamp(units.X, 1, State.ItemColumns);
+            var spanY = Math.Clamp(units.Y, 1, 6);
             <div class="item-cell @(State.SelectedItems.Contains(item) ? "selected" : "")"
+                 style="grid-column: span @spanX; grid-row: span @spanY"
                  title="@displayName (@item.TileKeys.Count frames)"
                  @onclick="e => OnItemClick(e, item)" @onclick:stopPropagation>
                 @if (url is { Length: > 0 })
@@ -47,22 +55,16 @@
             ? State.SelectedItems.SelectMany(i => i.TileKeys).Distinct().ToList()
             : [.. item.TileKeys];
 
-    private int _animationTick;
-    private Timer? _timer;
     private TileItem? _anchor;
     private DotNetObjectReference<TileGridPane>? _selfRef;
 
     protected override void OnInitialized()
     {
+        // No animation timer here any more: cycling every animated card re-rendered the
+        // whole library twice a second and demanded a fresh frame URL per item per tick —
+        // the single biggest source of the library feeling laggy. Cards are still; the
+        // animation preview lives in the set column, on the one set being looked at.
         State.OnChange += StateHasChanged;
-        _timer = new Timer(_ =>
-        {
-            _animationTick++;
-            if (VisibleItems().Any(i => i.IsAnimation && i.TileKeys.Count > 1))
-            {
-                _ = InvokeAsync(StateHasChanged);
-            }
-        }, null, 450, 450);
     }
 
     protected override async Task OnAfterRenderAsync(bool firstRender)
@@ -77,7 +79,6 @@
     public void Dispose()
     {
         State.OnChange -= StateHasChanged;
-        _timer?.Dispose();
         _ = JS.InvokeVoidAsync("studioInterop.unregisterSelectAllHandler");
         _selfRef?.Dispose();
     }
@@ -116,13 +117,11 @@
         State.SelectItem(null);
     }
 
-    private string FrameFor(TileItem item) =>
-        item.IsAnimation && item.TileKeys.Count > 1
-            ? item.TileKeys[_animationTick % item.TileKeys.Count]
-            // The chosen portrait fronts the card; first frame only when none is chosen.
-            : item.PrimaryKey is { Length: > 0 } primary && item.TileKeys.Contains(primary)
-                ? primary
-                : item.TileKeys[0];
+    /// <summary>One still frame per card: the chosen portrait when set, else frame zero.</summary>
+    private static string FrameFor(TileItem item) =>
+        item.PrimaryKey is { Length: > 0 } primary && item.TileKeys.Contains(primary)
+            ? primary
+            : item.TileKeys[0];
 
     /// <summary>Every item, in the game's own tile order, filtered only by category — kinds
     /// are a pipeline concern, not a browsing one.</summary>

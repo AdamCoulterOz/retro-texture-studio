@@ -452,43 +452,27 @@
     private bool AliasVisible(TileMeta meta) =>
         _aliasOpen.Contains(meta) || meta.GenerationAlias is { Length: > 0 };
 
-    private int _tick;
-    private Timer? _timer;
     private TileItem? _lightboxItem;
     private int _lightboxIndex;
 
     protected override void OnInitialized()
     {
+        // No cycling timer: it re-rendered this whole pane every 150ms whenever a
+        // multi-frame item was selected. The preview is one still frame — the portrait
+        // when chosen — and the animation preview lives with the Action set itself.
         State.OnChange += StateHasChanged;
-        // 150ms base tick: fast cycle advances every 3 ticks (450ms), slow every 20 (3s).
-        _timer = new Timer(_ =>
-        {
-            _tick++;
-            if (State.SelectedItem is { TileKeys.Count: > 1 } && _lightboxItem is null)
-            {
-                _ = InvokeAsync(StateHasChanged);
-            }
-        }, null, 150, 150);
     }
 
     public void Dispose()
     {
         State.OnChange -= StateHasChanged;
-        _timer?.Dispose();
     }
 
-
-    /// <summary>Big-preview frame: fast cycle for animations, slow cycle (~2.7s) for plain
-    /// multi-variant items.</summary>
-    private string PreviewFrame(TileItem item)
-    {
-        if (item.TileKeys.Count <= 1)
-        {
-            return item.TileKeys[0];
-        }
-        var step = item.IsAnimation ? _tick / 3 : _tick / 20;
-        return item.TileKeys[step % item.TileKeys.Count];
-    }
+    /// <summary>Big-preview frame: the chosen portrait when set, else frame zero.</summary>
+    private static string PreviewFrame(TileItem item) =>
+        item.PrimaryKey is { Length: > 0 } primary && item.TileKeys.Contains(primary)
+            ? primary
+            : item.TileKeys[0];
 
     private void OpenLightbox(TileItem item, string currentKey)
     {

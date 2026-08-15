@@ -601,7 +601,16 @@ files for a few minutes after that.
   row, a spare grid — and the old single-slot cache paid a full LZX decode on
   every flip between them. Four decoded sheets is a screenful; the app's own
   per-tile `_originals` cache takes over from there.
-- **URL building is a single sequential pump, not a call per rendered cell.**
+- **Nothing animates except the open Action set.** The library and item preview
+  are still images (the primary frame when chosen, else frame zero): the old
+  animation timers re-rendered whole panes and demanded fresh frame URLs on
+  every tick, which is what "really laggy" was. The one cycling preview sits at
+  the top of the set column and ticks only while an Action set is open. Library
+  cards span their sprite's grid footprint (`grid-column/row: span`, dense flow)
+  instead of squishing into one cell.
+- **URL building is a single sequential pump, and it batches: one interop call
+  builds a 24-tile stride** (8-wide concurrent encodes browser-side). The
+  per-call marshal-and-hop was most of the pump's time, not the encoding.
   Misses queue (`QueueUrl`); one loop drains them, notifying every 16 with a
   yield. The old fire-and-forget-per-miss launched ~2,000 concurrent encodes for
   one terrain platter and drowned the WASM thread in its own completions.

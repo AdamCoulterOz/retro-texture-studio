@@ -107,6 +107,10 @@ public class StardewTests
     [InlineData("Characters/raccoon", 32, 32)]
     [InlineData("Characters/mrs_raccoon", 32, 32)]
     [InlineData("Characters/SeaMonsterKrobus", 32, 32)]
+    [InlineData("Characters/Gourmand", 32, 32)]     // settled by eye: fat frames touch lines
+    [InlineData("Characters/TrashBear", 32, 32)]
+    [InlineData("Characters/KrobusRaven", 16, 32)]  // junk drawer: joins, not a grid
+    [InlineData("Characters/Clint", 16, 32)]        // rows 5-11 are wide: joins
     [InlineData("Characters/Abigail", 16, 32)]   // the family default, unchanged
     [InlineData("Portraits/Abigail", 64, 64)]
     [InlineData("Maps/spring_outdoorsTileSheet", 16, 16)]

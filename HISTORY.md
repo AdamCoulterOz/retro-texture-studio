@@ -1749,3 +1749,28 @@ BuildPlacementAsync, so from the workbench on nothing knows who cut.
 146/146 tests, including the two keying geometries: grey box around the
 matte (box keyed, interior grey art kept) and box inside the matte (flood
 crosses the keyed ring).
+
+## 2026-08-15: The Library Goes Still, and the Pump Goes Wide
+
+A batch from live use:
+
+- **Two more beasts import whole.** Gourmand and TrashBear dodged the
+  boundary audit — their fat frames touch the 32px lines — so the sheets were
+  rendered and looked at: both are clean 32x32 grids, both now overridden.
+  KrobusRaven (a junk drawer with a banner), the shadow-figure sheet (two
+  bands of DIFFERENT heights), and Clint rows 5-11 (wide forge frames on a
+  standard walk sheet) were confirmed by eye as un-griddable: their wide
+  sprites are platter joins, which compose whole since the run fix.
+- **The library and item preview are still images now.** The grid's 450ms
+  animation timer re-rendered the whole library and demanded a fresh URL per
+  animated item per tick — the single biggest source of "really laggy" — and
+  the inspector's 150ms cycler did the same to its pane. Both show one frame:
+  the primary when chosen, else frame zero. The one animation left lives at
+  the top of the set column, cycling only while an Action set is open.
+- **Cards consume their sprite's footprint.** A 4x4 portrait spans 4x4
+  library cells (dense grid flow backfills the holes) instead of squishing
+  into a single cell; width caps at the column count, height at 6.
+- **The URL pump batches.** One interop call now builds 24 tile URLs (8-wide
+  concurrent encodes browser-side) where each URL used to pay its own
+  marshal-and-hop — several hundred per screenful, and that overhead, not the
+  encoding, was most of the pump's time.

@@ -141,16 +141,23 @@ public static class StardewSheets
 
             // The wide beasts: 32x32 frames the family's 16-wide grid halved down the middle
             // — invisible to both the divisibility check AND the Junimo gap scan, because the
-            // butted halves leave no gap to find. Found by a boundary-crossing audit: on each
-            // of these, art crosses the 16px column lines constantly (12-41% of edge pixels)
-            // and the 32px lines never (0.0% both axes). Gourmand, TrashBear and the
-            // shadow-figure sheet also read 32 wide but have no quiet height line, so they
-            // stay on the family grid where joining halves still works.
+            // butted halves leave no gap to find. The first five came from a boundary-crossing
+            // audit (art crosses the 16px column lines constantly, the 32px lines never);
+            // Gourmand and TrashBear dodged the audit — their fat frames touch the 32px lines
+            // — and were settled by looking at the sheets: both are clean 32x32 grids.
+            //
+            // Deliberately NOT here, checked by eye: KrobusRaven (a junk drawer of creatures,
+            // a banner, and oddments on no uniform grid), the shadow-figure sheet
+            // (asldkfjsquaskutanfsldk — two bands of DIFFERENT frame heights), and Clint
+            // (rows 5-11 are 32-wide forge frames on an otherwise standard walk sheet).
+            // Their wide sprites are joined in the platter, which composes them whole.
             ["Characters/Bear"] = (32, 32),
             ["Characters/IslandParrot"] = (32, 32),
             ["Characters/raccoon"] = (32, 32),
             ["Characters/mrs_raccoon"] = (32, 32),
             ["Characters/SeaMonsterKrobus"] = (32, 32),
+            ["Characters/Gourmand"] = (32, 32),
+            ["Characters/TrashBear"] = (32, 32),
         };
 
     /// <summary>Cell size meaning "this sheet is one sprite".</summary>

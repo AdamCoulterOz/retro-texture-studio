@@ -2040,35 +2040,59 @@ public sealed class StudioState(
 
     private async Task PumpUrlsAsync()
     {
-        var built = 0;
+        // Chunked: decode a stride of tiles, then build ALL their URLs in one interop call.
+        // The old shape paid a marshal-and-hop per tile — several hundred per screenful —
+        // and that per-call overhead, not the encoding, was most of the pump's time.
+        const int Stride = 24;
         try
         {
-            while (_urlQueue.TryDequeue(out var entry))
+            var chunk = new List<(string CacheKey, RgbaImage Image)>(Stride);
+            while (true)
             {
-                if (!_urlPending.Contains(entry.CacheKey))
+                chunk.Clear();
+                while (chunk.Count < Stride && _urlQueue.TryDequeue(out var entry))
                 {
-                    continue; // cancelled by a cache reset while queued
+                    if (!_urlPending.Contains(entry.CacheKey))
+                    {
+                        continue; // cancelled by a cache reset while queued
+                    }
+                    try
+                    {
+                        chunk.Add((entry.CacheKey, ImageForUrl(entry.Key, entry.CacheKey)));
+                    }
+                    catch
+                    {
+                        // A tile that cannot decode caches empty rather than re-queueing
+                        // forever; same contract as before.
+                        _urlCache[entry.CacheKey] = "";
+                        _urlOrder.Add(entry.CacheKey);
+                        _urlPending.Remove(entry.CacheKey);
+                    }
+                }
+                if (chunk.Count == 0)
+                {
+                    break;
                 }
                 await EvictUrlsIfFullAsync();
-                string url;
+                string[] urls;
                 try
                 {
-                    url = await codec.ToObjectUrlAsync(ImageForUrl(entry.Key, entry.CacheKey));
+                    urls = await codec.ToObjectUrlsAsync(chunk.Select(c => c.Image).ToList());
                 }
                 catch
                 {
-                    url = "";
+                    urls = new string[chunk.Count];
                 }
-                _urlCache[entry.CacheKey] = url;
-                _urlOrder.Add(entry.CacheKey);
-                _urlPending.Remove(entry.CacheKey);
+                for (var i = 0; i < chunk.Count; i++)
+                {
+                    _urlCache[chunk[i].CacheKey] = urls[i] ?? "";
+                    _urlOrder.Add(chunk[i].CacheKey);
+                    _urlPending.Remove(chunk[i].CacheKey);
+                }
                 // Progress lands in strides and the single thread yields between them, so a
                 // big grid fills visibly while the app stays interactive.
-                if (++built % 16 == 0)
-                {
-                    Notify();
-                    await Task.Delay(1);
-                }
+                Notify();
+                await Task.Delay(1);
             }
         }
         finally
