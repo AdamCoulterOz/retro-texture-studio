@@ -2043,3 +2043,14 @@ slider in the manual toolbar (0–120) — and the whole iterate loop closed
 with it: the manual session no longer clears at slice time, so the
 workbench's Back drops straight back into the editor with lines, colours,
 mapping and reach intact. See fray, Back, raise reach, Slice again.
+
+## 2026-08-15: The Ghost Job
+
+Placeholder names pasted into the data ("<ItemName>") surfaced a restore
+hole: a Ready job whose sheet was never archived restored as Ready with no
+pixels to show — and the review pane needs pixels, so NO pane rendered.
+A tab with nothing in it and no Dismiss anywhere: unclearable by design,
+accidentally. Ready-with-no-SheetFile now restores as Interrupted, whose
+card has always had a Dismiss button. The owner's stuck workspace was
+cleaned by hand (ghost record out of JobHistory, the stranded group
+renamed from the placeholder), with a timestamped backup beside it.

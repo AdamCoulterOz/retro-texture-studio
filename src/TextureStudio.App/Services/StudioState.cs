@@ -960,6 +960,10 @@ public sealed class StudioState(
                 JobState.Placing => record.SheetFile is null
                     ? JobState.Interrupted
                     : JobState.Ready,
+                // A Ready record with no archived sheet has nothing to review — restored
+                // as Ready it rendered NO pane at all (the review bar needs pixels), a
+                // ghost tab with no Dismiss anywhere. Interrupted gives it its card.
+                JobState.Ready when record.SheetFile is null => JobState.Interrupted,
                 _ => state,
             };
             var job = new GenerationJob
