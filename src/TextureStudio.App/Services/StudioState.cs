@@ -1799,8 +1799,27 @@ public sealed class StudioState(
             SelectedSet = null;
             ReferencesSelected = false;
         }
+        SheetViewOpen = false;
         Notify();
     }
+
+    /// <summary>Which face the set column shows for the open set: its frames grid, or its
+    /// redraw sheet. The sheet moved INTO this column — the main window is only jobs now —
+    /// and switching sets returns to Frames, so the segment always describes what's
+    /// visible.</summary>
+    public bool SheetViewOpen { get; set; }
+
+    public void CloseSheetView()
+    {
+        SheetViewOpen = false;
+        Notify();
+    }
+
+    /// <summary>Set-card cell size in the item column — the − / + there resize only this.</summary>
+    public int SetCardPx { get; set; } = 84;
+
+    /// <summary>Frame-grid cell size in the set column — its − / + resize only this.</summary>
+    public int FrameGridPx { get; set; } = 84;
 
     /// <summary>Merge any items of the same kind sharing one (trimmed) non-empty name —
     /// catches duplicates created before rename-merge existed or by hand-edited files.</summary>
@@ -3377,6 +3396,7 @@ public sealed class StudioState(
         SelectedSet = ReferenceEquals(SelectedSet, set) ? null : set;
         ReferencesSelected = false;
         SpareSelected = false;
+        SheetViewOpen = false;
         Notify();
     }
 

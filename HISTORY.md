@@ -1798,3 +1798,25 @@ together, and the banner is an eight-half run.
 152/152, including a banded fixture round trip. The fixture's first draft
 died to the flat-cutout blank rule — uniform bands read as padding — which
 is the rule working.
+
+## 2026-08-15: The Sheet Moves Into the Set Column; the Main Window Is Jobs
+
+The owner's restructure, in one move:
+
+- **Sets became cards.** The item column's set rows — name bar plus a frame
+  strip each — are now still cards on a grid, the library's own grammar: one
+  first-frame image at its footprint (capped 2×2), pills in the corner, drop
+  target for frames dragged from the set column's grid. The spare card is the
+  drop that unassigns. The strips, and the per-row sheet buttons, are gone.
+- **The redraw sheet lives with its set.** A [Frames | Sheet] segmented
+  control tops the set column; Sheet renders the whole Layout step — platter,
+  joins, character ref, approved frames, prompt, Effort, Generate, revisions —
+  through a new SheetPanel component, extracted verbatim (markup and code)
+  from the main window. The main window is now only for jobs, with an
+  empty-state hint when none is open, and its Grid tab is gone.
+- **Zooms zoom grids, nothing else.** Column 2's − / + resize set-card cells,
+  column 3's new − / + resize the frame grid; the item hero pinned at 144px
+  (the old zoom's minimum), the Action preview at its 96px.
+
+152/152 tests; the app boots clean. The extraction left Pct behind for the
+job side's region maths and took everything platter with it.

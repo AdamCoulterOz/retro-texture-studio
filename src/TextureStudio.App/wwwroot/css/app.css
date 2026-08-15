@@ -1348,13 +1348,40 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
    accent ring, and the label input stays under each thumb so labelling never needs a
    different view. */
 .fgrid-help { margin: 0; }
-.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+/* --fgrid-cell is the set column's zoom: its − / + resize these cells and nothing else. */
+.fgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--fgrid-cell, 84px), 1fr)); gap: 8px; }
 .fgrid-cell { display: flex; flex-direction: column; gap: 4px; min-width: 0;
     padding: 4px; border-radius: 6px; border: 1px solid transparent; position: relative; }
 .primary-star { position: absolute; top: 2px; right: 5px; font-size: 12px;
     color: var(--accent); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5); pointer-events: none; }
-.fgrid-cell img { max-width: 100%; height: 64px; width: auto; object-fit: contain;
-    margin: 0 auto; cursor: pointer; image-rendering: pixelated; }
+.fgrid-cell img { max-width: 100%; height: calc(var(--fgrid-cell, 84px) * 0.76); width: auto;
+    object-fit: contain; margin: 0 auto; cursor: pointer; image-rendering: pixelated; }
+
+/* Sets as cards in the item column — the library's grammar: one still frame at its
+   footprint (capped 2x2), name below, pills in the corner. --card is that column's zoom. */
+.set-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--card, 84px), 1fr));
+    grid-auto-rows: minmax(calc(var(--card, 84px) + 8px), auto); grid-auto-flow: dense;
+    gap: 6px; padding: 2px 0; }
+.set-card { position: relative; display: flex; flex-direction: column; align-items: center;
+    min-width: 0; padding: 4px; border: 2px solid transparent; border-radius: var(--r-md);
+    background: var(--panel2); cursor: pointer; }
+.set-card.active { border-color: var(--accent); }
+.set-card.spare-card { border-style: dashed; border-color: var(--edge); }
+.set-card.spare-card.active { border-color: var(--accent); }
+.set-card img, .set-card .tile-placeholder { width: 100%; flex: 1; min-height: 0;
+    image-rendering: pixelated; object-fit: contain; }
+.set-card .set-card-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+    white-space: nowrap; font-size: 11px; color: var(--ink-body); padding-top: 2px; }
+.set-card .frame-pills { position: absolute; right: 2px; top: 2px; height: 16px; }
+.set-card .drag-handle { position: absolute; left: 2px; top: 2px; z-index: 1; }
+.set-card .set-card-remove { position: absolute; right: 2px; top: 20px; z-index: 1; }
+
+/* The set column's two faces. */
+.view-seg { margin-bottom: 6px; align-self: flex-start; }
+
+/* The main window with no job open — the sheet lives in the set column now. */
+.jobs-empty { display: flex; align-items: center; justify-content: center; height: 100%;
+    min-height: 200px; text-align: center; padding: 24px; }
 .fgrid-cell.sel { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, transparent); }
 .fgrid-cell .frame-label { width: 100%; min-width: 0; font-size: 11px; }
 /* Manual slice: cut lines over the sheet, mapping dropdowns per cell, key-colour swatches.

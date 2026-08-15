@@ -57,14 +57,22 @@
            One grid serves the spare frames and every named set (below); the spare view
            just has no name/kind/description, because it is not a set. *@
         var spareFrames = State.UnassignedFrames(spareItem);
-        <div class="set-frames">
-            @if (spareFrames.Count == 0)
-            {
-                <p class="hint">Every frame belongs to a set.</p>
-            }
-            @FrameGrid(spareItem, null, spareFrames)
-        </div>
-        @GridMenu(spareItem, null, spareFrames)
+        @ViewSegment(spareItem, null, spareFrames)
+        @if (State.SheetViewOpen)
+        {
+            <SheetPanel />
+        }
+        else
+        {
+            <div class="set-frames">
+                @if (spareFrames.Count == 0)
+                {
+                    <p class="hint">Every frame belongs to a set.</p>
+                }
+                @FrameGrid(spareItem, null, spareFrames)
+            </div>
+            @GridMenu(spareItem, null, spareFrames)
+        }
     }
     else if (State.SelectedItem is not { } item || State.SelectedSet is not { } frameSet ||
              !item.FrameSets.Contains(frameSet))
@@ -74,6 +82,13 @@
     }
     else
     {
+        @ViewSegment(item, frameSet, frameSet.TileKeys)
+        @if (State.SheetViewOpen)
+        {
+            <SheetPanel />
+        }
+        else
+        {
         @* The animation lives with its set: an Action's frames cycle here, on the one set
            being looked at, instead of every library card churning at once. *@
         @if (frameSet.Kind == FrameSetKind.Action && frameSet.TileKeys.Count > 1)
@@ -127,6 +142,7 @@
             <button class="danger-btn" title="delete this set; its frames return to the item"
                     @onclick="() => State.RemoveSet(item, frameSet)">Delete set</button>
         </div>
+        }
     }
 </div>
 
@@ -157,6 +173,37 @@
 
     private ItemReference? _dragRef;
 
+    // ---- The two faces of the column: frames, or the set's redraw sheet ----
+
+    /// <summary>The segmented control at the column's top. Sheet opens (or adopts) the
+    /// owned redraw sheet for what is being looked at — the same OpenFrameSheet the item
+    /// column's buttons used when the sheet lived in the main window.</summary>
+    private RenderFragment ViewSegment(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
+    {
+        <div class="seg view-seg">
+            <button class="seg-btn @(!State.SheetViewOpen ? "active" : "")"
+                    @onclick="State.CloseSheetView">Frames</button>
+            <button class="seg-btn @(State.SheetViewOpen ? "active" : "")"
+                    title="this set's redraw sheet — arrange the layout, join runs, Generate"
+                    @onclick="() => OpenSheetView(item, owner, frames)">Sheet</button>
+        </div>
+    };
+
+    private void OpenSheetView(TileItem item, FrameSet? owner, List<string> frames)
+    {
+        if (owner is not null)
+        {
+            State.OpenFrameSheet(item, owner.Name, owner.TileKeys, $"set:{item.Id}:{owner.Id}");
+        }
+        else
+        {
+            State.OpenFrameSheet(item, item.FrameSets.Count == 0 ? "" : "unassigned",
+                frames, $"item:{item.Id}");
+        }
+        State.SheetViewOpen = true;
+        State.Notify();
+    }
+
     // ---- The frame grid: one selectable, fileable view for the spare frames and every set ----
     // Selection is the grid's own; the moves go through StudioState so a drag to the item
     // column, a drop inside the grid and the right-click menu are the same operation with
@@ -178,7 +225,7 @@
                 &#183; drag the selection@(owner is null ? " onto a set" : " to reorder or refile"),
                 or right-click to file it</p>
         }
-        <div class="fgrid">
+        <div class="fgrid" style="--fgrid-cell:@(State.FrameGridPx)px">
             @foreach (var (key, index) in frames.Select((k, i) => (k, i)))
             {
                 var cellKey = key;

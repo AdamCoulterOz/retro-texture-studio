@@ -31,7 +31,9 @@
     {
         var item = State.SelectedItems[0];
         var previewKey = PreviewFrame(item);
-        var heroPx = 96 + State.FrameThumbSize * 2;
+        // Pinned at the old zoom's minimum: the column's − / + resize the set-card grid
+        // only, and the hero stays a constant, comparable size.
+        const int heroPx = 144;
         <div class="item-head">
         <div class="item-hero" title="click to open large view"
              @onclick="() => OpenLightbox(item, previewKey)">
@@ -218,124 +220,80 @@
                 </div>
             </div>
             }
-            @* Two drags share these rows and never overlap, because each starts somewhere
-               different: a frame drags from its image, a set only from the handle Edit
-               reveals. Which one is live decides what a drop means. *@
-            @foreach (var (frameSet, setIndex) in item.FrameSets.Select((s, i) => (s, i)))
-            {
-                var rowSet = frameSet;
-                        var sheetOwnerId = "set:" + item.Id + ":" + rowSet.Id;
-                var rowIndex = setIndex;
-                @* No @ondragover here or anywhere below: allow-drop and the highlight run in
-                   a JS delegate (interop.js), because marshaling the continuous dragover
-                   stream into WASM queued the drop seconds behind the pointer. *@
-                <div class="set-row @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
-                     @ondrop="() => DropOnRow(item, rowSet, rowIndex)">
-                    <div class="set-row-head">
+            @* Sets as CARDS on a grid, like the library: each shows one still frame (its
+               first) at its footprint, capped 2x2 within the card grid. Frames are dragged
+               FROM the set column's grid; every card here is a drop target for them. The
+               spare card is the drop that takes a frame OUT of its set. *@
+            @{
+                var spare = State.UnassignedFrames(item);
+            }
+            <div class="set-cards" style="--card:@(State.SetCardPx)px"
+                 @ondrop="() => DropOnRow(item, null, -1)">
+                @foreach (var (frameSet, setIndex) in item.FrameSets.Select((s, i) => (s, i)))
+                {
+                    var cardSet = frameSet;
+                    var cardIndex = setIndex;
+                    var cardKey = cardSet.TileKeys.FirstOrDefault();
+                    var cardUnits = cardKey is null ? new TileUnits(1, 1) : State.UnitsOf(cardKey);
+                    <div class="set-card @(ReferenceEquals(State.SelectedSet, cardSet) ? "active" : "")"
+                         style="grid-column: span @Math.Clamp(cardUnits.X, 1, 2); grid-row: span @Math.Clamp(cardUnits.Y, 1, 2)"
+                         title="@(cardSet.Name is { Length: > 0 } ? cardSet.Name : "Untitled set") (@cardSet.TileKeys.Count frames)"
+                         @onclick="() => State.SelectSet(cardSet)"
+                         @ondrop:stopPropagation
+                         @ondrop="() => DropOnRow(item, cardSet, cardIndex)">
                         @if (State.SetEditMode)
                         {
                             <span class="drag-handle" title="drag to reorder this set" draggable="true" data-dnd
-                                  @ondragstart="() => _dragSet = rowSet" @ondragend="ResetDrag">☰</span>
-                        }
-                        <button class="set-name @(ReferenceEquals(State.SelectedSet, rowSet) ? "active" : "")"
-                                title="open this set"
-                                @onclick="() => State.SelectSet(rowSet)">
-                            <span class="set-name-text">@(rowSet.Name is { Length: > 0 } ? rowSet.Name : "Untitled set")</span>
-                            <FramePills Keys="rowSet.TileKeys" />
-                        </button>
-                        @if (rowSet.Kind == FrameSetKind.Join)
-                        {
-                            <span class="joined-chip" title="these frames butt together into one image">joined</span>
-                        }
-                        <button class="icon-btn set-generate" disabled="@State.Busy"
-                                title="open this set's redraw sheet"
-                                @onclick="() => State.OpenFrameSheet(item, rowSet.Name, rowSet.TileKeys, sheetOwnerId)"><IconGlanceSparkles /></button>
-                        @if (State.SetEditMode)
-                        {
-                            <button class="close-btn set-row-remove"
+                                  @onclick:stopPropagation
+                                  @ondragstart="() => _dragSet = cardSet" @ondragend="ResetDrag">☰</span>
+                            <button class="close-btn set-card-remove"
                                     title="delete this set; its frames return to the item"
-                                    @onclick="() => State.RemoveSet(item, rowSet)"><IconDismiss /></button>
+                                    @onclick:stopPropagation
+                                    @onclick="() => State.RemoveSet(item, cardSet)"><IconDismiss /></button>
                         }
+                        @if (cardKey is not null && State.GetUrl(cardKey) is { Length: > 0 } cardUrl)
+                        {
+                            <img src="@cardUrl" alt="@cardKey" loading="lazy" decoding="async"
+                                 style="@State.AspectStyle(cardKey)" />
+                        }
+                        else
+                        {
+                            <div class="tile-placeholder"></div>
+                        }
+                        <FramePills Keys="cardSet.TileKeys" />
+                        <span class="set-card-name">
+                            @(cardSet.Name is { Length: > 0 } ? cardSet.Name : "Untitled set")
+                            @if (cardSet.Kind == FrameSetKind.Join)
+                            {
+                                <span class="joined-chip" title="these frames butt together into one image">joined</span>
+                            }
+                        </span>
                     </div>
-                    <div class="frame-strip @(rowSet.Kind == FrameSetKind.Join ? "joined" : "")">
-                        @foreach (var (frameKey, frameIndex) in rowSet.TileKeys.Select((k, i) => (k, i)))
+                }
+                @if (spare.Count > 0 || DragPayload.Keys.Count > 0)
+                {
+                    var spareKey = spare.FirstOrDefault();
+                    var spareUnits = spareKey is null ? new TileUnits(1, 1) : State.UnitsOf(spareKey);
+                    <div class="set-card spare-card @(State.SpareSelected ? "active" : "")"
+                         style="grid-column: span @Math.Clamp(spareUnits.X, 1, 2); grid-row: span @Math.Clamp(spareUnits.Y, 1, 2)"
+                         title="frames no set has claimed — drop a frame here to take it out of its set"
+                         @onclick="State.SelectSpare"
+                         @ondrop:stopPropagation
+                         @ondrop="() => DropOnRow(item, null, -1)">
+                        @if (spareKey is not null && State.GetUrl(spareKey) is { Length: > 0 } spareUrl)
                         {
-                            var stripKey = frameKey;
-                            var cellIndex = frameIndex;
-                            <div class="frame-cell"
-                                 title="@State.FrameLabel(rowSet, stripKey)"
-                                 @ondrop:stopPropagation
-                                 @ondrop="() => DropOnFrame(item, rowSet, rowIndex, cellIndex)">
-                                <img src="@State.GetUrl(stripKey)" alt="@stripKey" loading="lazy" decoding="async"
-                                     style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(stripKey)"
-                                     draggable="true" data-dnd
-                                     @onclick="() => OpenLightbox(item, stripKey)"
-                                     @ondragstart="() => BeginFrameDrag(stripKey)"
-                                     @ondragend="ResetDrag" />
-                                <span class="frame-cell-label">@State.FrameLabel(rowSet, stripKey)</span>
-                            </div>
+                            <img src="@spareUrl" alt="@spareKey" loading="lazy" decoding="async"
+                                 style="@State.AspectStyle(spareKey)" />
                         }
-                        @if (rowSet.TileKeys.Count == 0)
+                        else
                         {
-                            <span class="hint">@(DragPayload.Keys.Count == 0 ? "empty" : "drop frames here")</span>
+                            <div class="tile-placeholder"></div>
                         }
+                        <FramePills Keys="spare" />
+                        <span class="set-card-name">@(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")</span>
                     </div>
-                </div>
-            }
-
-            @{
-                var spare = State.UnassignedFrames(item);
-                var spareSetName = item.FrameSets.Count == 0 ? "" : "unassigned";
-                var spareOwnerId = "item:" + item.Id;
-            }
-            @* The spare row appears while a frame is in flight even when empty: it is the only
-               place to drop a frame to take it out of a set, so it has to exist to be a target. *@
-            @if (spare.Count > 0 || DragPayload.Keys.Count > 0)
-            {
-                <div class="set-row spare-row"
-                     @ondrop="() => DropOnRow(item, null, -1)">
-                    <div class="set-row-head">
-                        @* A button like every named set: the spare frames open in the set
-                           column too, rather than being the one row that cannot. *@
-                        <button class="set-name @(State.SpareSelected ? "active" : "")"
-                                title="open these frames in the set column"
-                                @onclick="State.SelectSpare">
-                            <span class="set-name-text">@(item.FrameSets.Count == 0 ? "Frames" : "Unassigned")</span>
-                            <FramePills Keys="spare" />
-                        </button>
-                        @if (spare.Count > 0)
-                        {
-                            <button class="icon-btn set-generate" disabled="@State.Busy"
-                                    title="open these frames' redraw sheet"
-                                    @onclick="() => State.OpenFrameSheet(item, spareSetName, spare, spareOwnerId)"><IconGlanceSparkles /></button>
-                        }
-                    </div>
-                    <div class="frame-strip">
-                        @foreach (var key in spare)
-                        {
-                            var spareKey = key;
-                            <div class="frame-cell" title="@spareKey">
-                                <img src="@State.GetUrl(spareKey)" alt="@spareKey" loading="lazy" decoding="async"
-                                     style="height:@(State.FrameThumbSize)px;width:auto;@State.AspectStyle(spareKey)"
-                                     draggable="true" data-dnd
-                                     @onclick="() => OpenLightbox(item, spareKey)"
-                                     @ondragstart="() => BeginFrameDrag(spareKey)"
-                                     @ondragend="ResetDrag" />
-                                @if (State.SelectedSet is { } target && item.FrameSets.Contains(target))
-                                {
-                                    <button class="frame-cell-add"
-                                            title="move into '@(target.Name is { Length: > 0 } ? target.Name : "the open set")'"
-                                            @onclick="() => State.AssignFrame(item, spareKey, target)"><IconAdd /></button>
-                                }
-                            </div>
-                        }
-                        @if (spare.Count == 0)
-                        {
-                            <span class="hint">drop a frame here to take it out of its set</span>
-                        }
-                    </div>
-                </div>
-            }
+                }
+            </div>
 
             <div class="set-row-add">
                 <button title="collect frames into a named set — an action, variants, or joined panels"

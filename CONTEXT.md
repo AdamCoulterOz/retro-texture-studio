@@ -544,6 +544,21 @@ files for a few minutes after that.
   The layout platter is "Layout · step 1 of 3", a pending result's bar is
   "Review & Revise · step 2 of 3", placement is "Adjust & Apply · step 3 of 3" —
   the steps only ever appear in that order under one open sheet.
+- **The item column's sets are cards on a grid, the library's grammar.** Each
+  set (and Unassigned) is one still card — its first frame at its footprint,
+  capped 2×2 — that opens the set on click and takes dropped frames from the
+  set column's grid. Reordering keeps the Edit-mode drag handle. The strips are
+  gone; frames are dragged FROM the set column's grid, never from cards.
+- **The redraw sheet lives in the set column, behind a segmented control.**
+  [Frames | Sheet] at the column's top: Sheet opens (or adopts) the owned
+  redraw sheet via the same OpenFrameSheet, rendered by `SheetPanel` — the
+  whole Layout step (platter, joins, refs, prompt, Generate) extracted from the
+  main window, which is now ONLY for jobs (empty-state hint when none is open).
+  Switching sets returns the segment to Frames.
+- **The − / + in columns 2 and 3 zoom only their grids.** Column 2's resizes
+  set-card cells (`SetCardPx`), column 3's the frame grid (`FrameGridPx`,
+  `--fgrid-cell`). The top-level previews never zoom: the item hero is pinned
+  at the old zoom's minimum (144px), the Action preview at its fixed 96px.
 - **Every frame list in the set column is one filing grid.** The spare frames
   and every named set render through the same `FrameGrid` fragment: a selectable
   grid — click, ⇧ range, ⌘ toggle — whose selection moves as one payload three

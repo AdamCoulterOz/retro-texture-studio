@@ -572,6 +572,10 @@
                         ? (State.SelectedItem.FrameSets.Count == 0 ? "Frames" : "Unassigned")
                         : StudioState.SetKindLabel(State.SelectedSet!.Kind))
                 <span class="size-controls" @onclick:stopPropagation>
+                    <div class="seg zoom-seg">
+                        <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(2, -1)"><IconSubtract /></button>
+                        <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(2, 1)"><IconAdd /></button>
+                    </div>
                     @* Only references still have an edit mode; set frames select, drag and
                        right-click directly in their grid now. *@
                     @if (State.ReferencesSelected)
@@ -940,15 +944,15 @@
     }
 
 
+    /// <summary>0 = library previews, 1 = the item column's set-card grid, 2 = the set
+    /// column's frame grid. The top-level previews never zoom — only the grids do.</summary>
     private async Task BumpSize(int which, int direction)
     {
-        if (which == 0)
+        switch (which)
         {
-            State.BumpItemTileSize(direction);
-        }
-        else
-        {
-            State.BumpFrameThumbSize(direction);
+            case 0: State.BumpItemTileSize(direction); break;
+            case 1: State.SetCardPx = Math.Clamp(State.SetCardPx + direction * 12, 56, 160); break;
+            default: State.FrameGridPx = Math.Clamp(State.FrameGridPx + direction * 12, 48, 160); break;
         }
         await PersistLayoutAsync();
         State.Notify();
