@@ -120,6 +120,9 @@ public sealed class ManualSliceSession
     public Dictionary<int, string> Mapping { get; set; } = [];
     /// <summary>Eyedropper armed: the next click on the sheet samples a key color.</summary>
     public bool Sampling { get; set; }
+    /// <summary>How far (per channel) from a keyed colour still counts as background —
+    /// raising it lets the flood eat frayed anti-aliased edges around the art.</summary>
+    public int Tolerance { get; set; } = 45;
 }
 
 public sealed class SlicePlacement

@@ -2033,3 +2033,13 @@ included, and an empty list is a valid session meaning "key nothing" — the
 cut frames keep their pixels untouched, which is exactly right for a sheet
 with no matte. The eyedropper re-adds any colour, magenta included, by
 sampling it.
+
+## 2026-08-15: Reach — the Fray Eater
+
+An accurately sampled key colour still left a frayed halo: the anti-aliased
+edge pixels sit NEAR the background colour, outside the flood's fixed ±45
+per-channel tolerance. The tolerance is now the session's own — a "reach"
+slider in the manual toolbar (0–120) — and the whole iterate loop closed
+with it: the manual session no longer clears at slice time, so the
+workbench's Back drops straight back into the editor with lines, colours,
+mapping and reach intact. See fray, Back, raise reach, Slice again.

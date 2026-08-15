@@ -3224,13 +3224,15 @@ public sealed class StudioState(
             var keyMode = "-";
             if (isSprite)
             {
-                keyMode = AlphaKeyer.KeyManual(tile, colors);
+                keyMode = AlphaKeyer.KeyManual(tile, colors, manual.Tolerance);
             }
             placements.Add(await BuildPlacementAsync(
                 tileKey, tile, isSprite, keyMode, usedFallback: false,
                 SheetSlicer.WrapError(tile)));
         }
-        job.Manual = null;
+        // The session stays on the job: the workbench's Back drops straight back into this
+        // editor with lines, colours, mapping and reach intact — that is the whole
+        // iterate-on-the-fray loop. It only clears on the editor's own Back.
         job.Sheet = null;
         job.Placements = placements;
         job.State = JobState.Placing;

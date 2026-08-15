@@ -121,6 +121,13 @@
                                   title="@swatch is keyed out — click to remove"
                                   @onclick="() => State.ManualRemoveColor(job, swatch)"></span>
                         }
+                        <label class="reach-label"
+                               title="how far from each keyed colour still counts as background — raise it so the flood eats frayed anti-aliased edges around the art">
+                            reach <input type="range" min="0" max="120" step="5"
+                                         value="@manual.Tolerance"
+                                         @oninput="e => { manual.Tolerance = int.TryParse((string?)e.Value, out var reach) ? reach : 45; State.Notify(); }" />
+                            <span class="reach-value">&#177;@manual.Tolerance</span>
+                        </label>
                         <span class="pending-title">Manual slice</span>
                         <span class="bar-spacer"></span>
                         <button class="cta-btn" title="cut along the lines, key the colours, and continue to Adjust &amp; Apply"
