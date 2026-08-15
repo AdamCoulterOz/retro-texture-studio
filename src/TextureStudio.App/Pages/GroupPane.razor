@@ -190,6 +190,12 @@
                                 disabled="@(!canRevise)" @onclick="() => State.ReviseJobAsync(job)">Revise</button>
                         <button class="@(_showPrompt ? "active" : "")"
                                 @onclick="() => _showPrompt = !_showPrompt">Prompt</button>
+                        @if (job.InputPng is not null || job.InputFile is not null)
+                        {
+                            <button class="@(_showInput ? "active" : "")"
+                                    title="@(_showInput ? "showing the INPUT sheet — click for the generated result" : "flip to the input sheet to judge alignment and layout")"
+                                    @onclick="() => ToggleInputAsync(job)">Input</button>
+                        }
                         <span class="pending-title">Review &amp; Revise <span class="sheet-step">step 2 of 3</span></span>
                         <span class="bar-spacer"></span>
                         <button title="cut the sheet by hand: place the slice lines, name the background colours to key, map cells to frames"
@@ -240,9 +246,10 @@
                          @onpointerdown="e => PointerDown(e)"
                          @onpointermove="e => PointerMove(e, job)"
                          @onpointerup="() => PointerUp(job)">
-                        @if (job.PreviewUrl is not null)
+                        @if (((_showInput ? job.InputPreviewUrl : null) ?? job.PreviewUrl) is { Length: > 0 } shownUrl)
                         {
-                            <img src="@job.PreviewUrl" alt="pending sheet" draggable="false" />
+                            <img src="@shownUrl"
+                                 alt="@(_showInput ? "input sheet" : "pending sheet")" draggable="false" />
                         }
                         @foreach (var block in job.Blocks)
                         {
@@ -857,6 +864,30 @@
 
 
 
+
+    private bool _showInput;
+
+    /// <summary>Flip the pending canvas between the generated result and the composed
+    /// input it was asked to upscale. The input preview builds on first flip — from the
+    /// session bytes, or the archived copy for a job restored from history.</summary>
+    private async Task ToggleInputAsync(GenerationJob job)
+    {
+        if (!_showInput && job.InputPreviewUrl is null)
+        {
+            var png = job.InputPng
+                ?? (job.InputFile is not null
+                    ? await State.ReadWorkspaceFileAsync(job.InputFile)
+                    : null);
+            if (png is null)
+            {
+                State.Fail("The input sheet for this job is not in the workspace.");
+                return;
+            }
+            job.InputPreviewUrl = await Codec.PreviewDataUrlAsync(png, 1600);
+        }
+        _showInput = !_showInput;
+        StateHasChanged();
+    }
 
     private async Task CopyPromptAsync(string prompt)
     {

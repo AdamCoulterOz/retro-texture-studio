@@ -821,6 +821,7 @@ public sealed class StudioState(
             Manifest = j.Manifest,
             Prompts = j.Prompts.ToList(),
             Number = j.Number,
+            InputFile = j.InputFile,
             Placements = j.Placements is not null
                 ? PlacementRecordsOf(j)
                 : (j.PendingPlacements ?? []),
@@ -884,6 +885,7 @@ public sealed class StudioState(
                 SheetFile = record.SheetFile,
                 NotificationDismissed = true, // history never re-toasts
                 Number = record.Number,
+                InputFile = record.InputFile,
             };
             if (state == JobState.Placing && record.Placements.Count > 0)
             {
@@ -3907,8 +3909,8 @@ public sealed class StudioState(
     private const string SheetMechanicsPrompt =
         "Keep the exact same aspect ratio, composition and framing, do not " +
         "crop, extend, or add borders. Each bright cell is a separate texture: keep every " +
-        "horizontal registration line at identical heights across cells, and keep each cell's " +
-        "left and right edges continuation-compatible. The dark gray background and separators " +
+        "horizontal and vertical registration line at the same relative height and width across " +
+        "cells, and keep each cell's edges continuation-compatible. The dark gray background and separators " +
         "are canvas, not art, leave them flat dark gray. Do not add any watermark, text, or " +
         "signature.";
 
@@ -3918,7 +3920,7 @@ public sealed class StudioState(
     public string BuildPrompt()
     {
         var group = ActiveGroup;
-        var prompt = "Redraw this sprite sheet to be upscaled.\n" +
+        var prompt = "Upscale this sprite sheet.\n" +
                      "Style Description: " + Project.Generation.StylePrompt + "\n" +
                      SheetMechanicsPrompt;
         var attachments = new List<string> { "the sprite sheet to redraw" };
@@ -3951,9 +3953,9 @@ public sealed class StudioState(
                 {
                     attachments.Add(
                         $"the primary frame of {itemName} — the definitive design for this " +
-                        "subject: match the face, hair, build, clothing and colors exactly " +
-                        "in every cell depicting it. APPEARANCE ONLY, never copy its " +
-                        "composition, framing or layout");
+                        "subject: match their general appearance every cell depicting them, " +
+                        "keep the composition, framing and layout from the sprites being " +
+                        "upscaled though");
                 }
                 foreach (var reference in item.References)
                 {
@@ -3968,9 +3970,9 @@ public sealed class StudioState(
         if (group is not null && ApprovedReferenceKeys(group).Count > 0)
         {
             attachments.Add(
-                "a grid of this subject's ALREADY-APPROVED redrawn frames from earlier " +
-                "sheets: new frames must match their design, colors, proportions and " +
-                "rendering exactly, as the same character in the same style");
+                "a grid of this subject's already upscaled/redrawn frames from earlier " +
+                "sheets: new frames must align to be consistent style, appearance, " +
+                "proportions and rendering (they are the same character)");
         }
         if (attachments.Count > 1)
         {
@@ -3992,16 +3994,14 @@ public sealed class StudioState(
             prompt += "\nCells with a solid magenta background are transparent-sprite cells: " +
                       "keep their backgrounds EXACTLY solid flat magenta (#FF00FF) in your " +
                       "output, no gradients, no shadows, no background detail, and never use " +
-                      "magenta inside the character art itself. For cells with a solid magenta " +
+                      "magenta inside the character art itself. The magenta background fill " +
+                      "should completely fill right to the edge of each cell's bounding box. " +
+                      "For cells with a solid magenta " +
                       "background, make sure the redrawn image is inset from the magenta " +
                       "background so there is visible magenta background around all four edges " +
                       "of each cell. The input sheet already shows every magenta-cell item " +
                       "inset exactly like this, keep the same framing in your output and " +
-                      "never let the art touch any edge of its cell. Also for all objects with a magenta background, re-position " +
-                      "them to a directly front facing perspective and from a slightly higher " +
-                      "angle, and their front facing surface bottom edge should be parallel " +
-                      "with the cell bottom, and only one side of the object is very narrowly " +
-                      "visible.";
+                      "never let the art touch any edge of its cell.";
         }
         var custom = group?.PromptTemplate;
         return string.IsNullOrWhiteSpace(custom) ? prompt : $"{prompt}\n\n{custom}";
@@ -4031,6 +4031,8 @@ public sealed class StudioState(
         // Compose once up front: versions run serially and the active group can change
         // while later versions wait their turn.
         var (inputPng, _) = await ComposeActiveGroupPngAsync();
+        // Archived once for the whole batch: Review & Revise flips result <-> input.
+        var inputFile = await ArchiveRawSheetAsync("input", inputPng, ActiveGroup.Name);
         var nextNumber = NextJobNumber(ActiveGroup);
         var versions = Math.Clamp(Project.Generation.VersionCount, 1, 4);
         var batchCts = new CancellationTokenSource();
@@ -4052,6 +4054,8 @@ public sealed class StudioState(
                 State = JobState.Queued,
                 Cts = batchCts, // one cancel stops the whole batch
                 Number = nextNumber + i,
+                InputPng = inputPng,
+                InputFile = inputFile,
             };
             job.Prompts.Add(fullPrompt);
             Jobs.Insert(0, job);
@@ -4217,6 +4221,10 @@ public sealed class StudioState(
         job.SheetHeight = height;
         job.PreviewUrl = await codec.PreviewDataUrlAsync(png, 1600);
     }
+
+    /// <summary>A workspace file's bytes, for callers outside this service — the input
+    /// flip reads the archived input sheet through this.</summary>
+    public Task<byte[]?> ReadWorkspaceFileAsync(string path) => workspace.ReadAsync(path);
 
     /// <summary>Materialize decoded pixels for slice/composite operations.</summary>
     public async Task<RgbaImage> EnsureJobSheetAsync(GenerationJob job)

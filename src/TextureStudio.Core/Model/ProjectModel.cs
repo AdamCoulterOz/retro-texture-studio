@@ -428,6 +428,8 @@ public sealed class JobRecord
     public string? Error { get; set; }
     public string? VariantLabel { get; set; }
     public string? SheetFile { get; set; }
+    /// <summary>Archived composed input sheet, for the Review &amp; Revise flip.</summary>
+    public string? InputFile { get; set; }
     public SheetManifest? Manifest { get; set; }
     public List<string> Prompts { get; set; } = [];
     /// <summary>Per-group ordinal so multiple jobs for one group are tellable apart.</summary>

@@ -91,6 +91,17 @@ public sealed class GenerationJob
     /// <summary>Manual slice mode's live state, when open on this Ready sheet. Null means
     /// the automatic slicer is in charge.</summary>
     public ManualSliceSession? Manual { get; set; }
+
+    /// <summary>The composed INPUT sheet this generation was asked to upscale — kept so
+    /// Review &amp; Revise can flip between result and input to judge the alignment.
+    /// Bytes live for the session; the archived copy survives restarts.</summary>
+    public byte[]? InputPng { get; set; }
+
+    /// <summary>Workspace path of the archived input sheet.</summary>
+    public string? InputFile { get; set; }
+
+    /// <summary>Preview data URL for the input, built on first flip.</summary>
+    public string? InputPreviewUrl { get; set; }
 }
 
 /// <summary>One sliced cell in the placement-tuning step: the keyed image plus a live

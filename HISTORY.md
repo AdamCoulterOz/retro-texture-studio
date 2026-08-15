@@ -1847,3 +1847,21 @@ The owner's refinement pass over the restructure, in one sweep:
   column's zoom, so − / + resizes both faces.
 
 154/154, including the vertical join's packing, stacking and regrouping.
+
+## 2026-08-15: Flip to the Input, and the Prompts Say Upscale
+
+Review & Revise gains an **Input** button: the pending canvas flips between
+the generated result and the composed sheet it was asked to upscale, for
+judging alignment against the original art and the expected layout. The
+input archives beside the result (generations/input-*), rides the job
+record, and its preview builds on first flip — jobs restored from history
+read the archived copy.
+
+Seven owner-directed prompt updates landed verbatim: the task is "Upscale
+this sprite sheet" now (not redraw-to-be-upscaled); registration lines hold
+in BOTH axes at relative size; cell edges are continuation-compatible on
+every side; the primary frame guides general appearance while composition,
+framing and layout come from the sprites being upscaled; approved frames
+ask for consistency rather than exact match; the magenta fill must reach
+each cell's bounding-box edge; and the front-facing re-positioning
+paragraph is gone entirely.
