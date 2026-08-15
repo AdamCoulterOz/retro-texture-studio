@@ -562,7 +562,7 @@ public class StardewTests
             ["b"] = TileUnits.Single,
         };
         var planned = SheetComposer.PlanLayoutRuns(
-            ["tall", "a", "b"], unitPx: 100, gutterPx: 10, seamlessRuns: null,
+            ["tall", "a", "b"], unitPx: 100, gutterPx: 10, joins: null,
             unitsOf: key => units[key]);
         var cells = planned.Manifest.Cells.ToDictionary(cell => cell.TileKey);
 
@@ -592,7 +592,7 @@ public class StardewTests
             ["s"] = TileUnits.Single,
         };
         var planned = SheetComposer.PlanLayoutRuns(
-            ["barn", "p", "t1", "t2", "s"], unitPx: 10, gutterPx: 2, seamlessRuns: null,
+            ["barn", "p", "t1", "t2", "s"], unitPx: 10, gutterPx: 2, joins: null,
             unitsOf: key => units[key]);
         var side = planned.Side;
 
@@ -951,6 +951,35 @@ public class StardewTests
         Assert.Equal(["a", "b"], groups[0].Select(c => c.TileKey));
         Assert.Equal(["c"], groups[1].Select(c => c.TileKey));
         Assert.Equal(["d"], groups[2].Select(c => c.TileKey));
+    }
+
+    /// <summary>A vertical join stacks its members: same column, butted top-to-bottom with
+    /// no gutter, marked SeamlessVertical for the slicer and the compose grouping.</summary>
+    [Fact]
+    public void PlanLayoutRuns_StacksAVerticalJoin()
+    {
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["a", "b"], unitPx: 64, gutterPx: 8,
+            joins: [new JoinRun(["a", "b"], Vertical: true)]);
+        var cells = planned.Manifest.Cells.ToDictionary(c => c.TileKey);
+        Assert.Equal(cells["a"].X, cells["b"].X);
+        Assert.Equal(cells["a"].Y + cells["a"].H, cells["b"].Y);   // butted, no gutter
+        Assert.True(cells["a"].SeamlessVertical);
+        // The compose regrouping sees the stack as one group.
+        Assert.Single(SheetComposer.ComposeGroups(planned.Manifest.Cells), g => g.Count == 2);
+    }
+
+    [Fact]
+    public void StitchRun_StacksVerticalMembers()
+    {
+        var top = new RgbaImage(16, 16);
+        top.Fill(200, 0, 0);
+        var bottom = new RgbaImage(16, 16);
+        bottom.Fill(0, 200, 0);
+        var stacked = SheetComposer.StitchRun([top, bottom], vertical: true);
+        Assert.Equal((16, 32), (stacked.Width, stacked.Height));
+        Assert.Equal(200, stacked.Pixels[stacked.Offset(8, 8)]);
+        Assert.Equal(200, stacked.Pixels[stacked.Offset(8, 24) + 1]);
     }
 
     [Fact]

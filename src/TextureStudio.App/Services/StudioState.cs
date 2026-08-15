@@ -465,7 +465,7 @@ public sealed class StudioState(
     public int GeneratedFactorFor(TileGroup group)
     {
         var probe = SheetComposer.PlanLayoutRuns(
-            group.TileKeys, 1, 0, group.SeamlessRuns, UnitsOf, Game.KindOf);
+            group.TileKeys, 1, 0, JoinRunsOf(group), UnitsOf, Game.KindOf);
         return Project.Generation.GeneratedFactorFor(probe.Side, Game.UnitPixels, group.GutterPx);
     }
 
@@ -710,6 +710,25 @@ public sealed class StudioState(
             }
         }
         return trimmed;
+    }
+
+    private bool _sheetSortAsc = true;
+
+    /// <summary>Sort the open sheet into the game's own tile order; alternate presses flip
+    /// the direction. The order writes through to the owning set.</summary>
+    public void SortSheetCells(TileGroup group)
+    {
+        var sorted = group.TileKeys.OrderBy(TileOrder).ToList();
+        if (!_sheetSortAsc)
+        {
+            sorted.Reverse();
+        }
+        _sheetSortAsc = !_sheetSortAsc;
+        group.TileKeys.Clear();
+        group.TileKeys.AddRange(sorted);
+        SyncSheetOrderToOwner(group);
+        ValidateRuns(group);
+        Notify();
     }
 
     /// <summary>The editor preview of a placement with its trim applied — what the stage
@@ -1783,9 +1802,45 @@ public sealed class StudioState(
         group.OwnerKey = ownerId;
         group.Name = displayName;
         group.TileKeys = frames;
+        // The sheet mirrors its set: joins are authored at the frames level and ride in
+        // here on every open, so both views always agree.
+        if (OwnerSetOf(group) is { } ownerSet)
+        {
+            group.Joins = ownerSet.Joins;
+        }
         ValidateRuns(group);
         ActiveGroup = group;
         Notify();
+    }
+
+    /// <summary>The frame set an owned sheet belongs to, resolved from its OwnerKey.</summary>
+    public FrameSet? OwnerSetOf(TileGroup group)
+    {
+        if (group.OwnerKey is not { } owner || !owner.StartsWith("set:", StringComparison.Ordinal))
+        {
+            return null;
+        }
+        var parts = owner.Split(':');
+        if (parts.Length != 3)
+        {
+            return null;
+        }
+        return Project.Items.FirstOrDefault(i => i.Id == parts[1])
+            ?.FrameSets.FirstOrDefault(set => set.Id == parts[2]);
+    }
+
+    /// <summary>Sheet-grid reorders write through to the owning set, so the set's frame
+    /// order IS the sheet order — the sheet refreshes from the set on every open, and a
+    /// reorder that lived only on the sheet would silently revert.</summary>
+    public void SyncSheetOrderToOwner(TileGroup group)
+    {
+        if (OwnerSetOf(group) is not { } ownerSet)
+        {
+            return;
+        }
+        var order = group.TileKeys.Where(ownerSet.TileKeys.Contains).ToList();
+        var rest = ownerSet.TileKeys.Where(k => !order.Contains(k));
+        ownerSet.TileKeys = [.. order, .. rest];
     }
 
     /// <summary>Whether the item's spare frames are open in the set column.</summary>
@@ -2316,12 +2371,13 @@ public sealed class StudioState(
         {
             var lead = run[0];
             var isSprite = Game.KindOf(lead.TileKey) == TileKind.Cutout;
+            var vertical = lead.SeamlessVertical;
             var art = run.Count == 1
                 ? Prepared(lead.TileKey)
                 // A joined run is ONE image: stitch the members and (for sprites) matte the
                 // whole thing once. Matting each half separately put a band of magenta
                 // through the middle of every joined bear.
-                : SheetComposer.StitchRun(run.Select(c => Prepared(c.TileKey)).ToList());
+                : SheetComposer.StitchRun(run.Select(c => Prepared(c.TileKey)).ToList(), vertical);
             if (isSprite)
             {
                 // Show the model what we want back: sprite art inset with matte clearly
@@ -2330,7 +2386,9 @@ public sealed class StudioState(
                 // original bounds anyway, so the inset costs nothing on the round-trip.
                 art = InsetIntoMatte(art);
             }
-            return (lead.X, lead.Y, run.Sum(c => c.W), lead.H,
+            return (lead.X, lead.Y,
+                    vertical ? lead.W : run.Sum(c => c.W),
+                    vertical ? run.Sum(c => c.H) : lead.H,
                     art.Width, art.Height, art.Pixels, isSprite);
         });
         var png = await codec.ComposeSheetAsync(
@@ -2381,7 +2439,11 @@ public sealed class StudioState(
     public PlannedLayout PlanGroup(TileGroup group) =>
         SheetComposer.PlanLayoutRuns(
             group.TileKeys, Game.UnitPixels * GeneratedFactorFor(group), group.GutterPx,
-            group.SeamlessRuns, UnitsOf, Game.KindOf);
+            JoinRunsOf(group), UnitsOf, Game.KindOf);
+
+    /// <summary>The group's joins in the composer's shape.</summary>
+    private static List<JoinRun> JoinRunsOf(TileGroup group) =>
+        group.Joins.Select(j => new JoinRun(j.Keys, j.Vertical)).ToList();
 
     /// <summary>Predicted square cell-grid side and API size preset for a group, without
     /// composing — shown on the Generate button.</summary>
@@ -2398,24 +2460,24 @@ public sealed class StudioState(
         ModelOutputSizes.Resolve(
             Project.Generation.ModelId, manifest.CanvasWidth, manifest.CanvasHeight);
 
-    /// <summary>Drop seamless runs that are no longer an ordered contiguous slice of the
-    /// group's tile keys — reorders and removals dissolve the runs they break.</summary>
+    /// <summary>Drop joins that are no longer an ordered contiguous slice of the group's
+    /// tile keys — reorders and removals dissolve the joins they break.</summary>
     public static void ValidateRuns(TileGroup group)
     {
-        group.SeamlessRuns.RemoveAll(run =>
+        group.Joins.RemoveAll(join =>
         {
-            if (run.Count < 2)
+            if (join.Keys.Count < 2)
             {
                 return true;
             }
-            var start = group.TileKeys.IndexOf(run[0]);
-            if (start < 0 || start + run.Count > group.TileKeys.Count)
+            var start = group.TileKeys.IndexOf(join.Keys[0]);
+            if (start < 0 || start + join.Keys.Count > group.TileKeys.Count)
             {
                 return true;
             }
-            for (var i = 0; i < run.Count; i++)
+            for (var i = 0; i < join.Keys.Count; i++)
             {
-                if (group.TileKeys[start + i] != run[i])
+                if (group.TileKeys[start + i] != join.Keys[i])
                 {
                     return true;
                 }
@@ -2424,9 +2486,13 @@ public sealed class StudioState(
         });
     }
 
+    /// <summary>The join whose members include <paramref name="key"/>, if any.</summary>
+    public static FrameJoin? JoinContaining(TileGroup group, string key) =>
+        group.Joins.FirstOrDefault(join => join.Keys.Contains(key));
+
     /// <summary>The run containing <paramref name="key"/>, if any.</summary>
     public static List<string>? RunContaining(TileGroup group, string key) =>
-        group.SeamlessRuns.FirstOrDefault(run => run.Contains(key));
+        JoinContaining(group, key)?.Keys;
 
     /// <summary>Smallest Gemini size preset that keeps the requested per-tile resolution.</summary>
 
@@ -2524,6 +2590,18 @@ public sealed class StudioState(
             var row = ordered[start].CellIndex / manifest.Columns + 1;
             var colA = ordered[start].CellIndex % manifest.Columns + 1;
             var colB = ordered[i].CellIndex % manifest.Columns + 1;
+            if (ordered[start].SeamlessVertical)
+            {
+                var vCol = colA;
+                var rowB = ordered[i].CellIndex / manifest.Columns + 1;
+                sb.Append($"CRITICAL, cells ({row},{vCol}) through ({rowB},{vCol}) are ONE " +
+                          "continuous vertical strip, butted edge-to-edge with NO gap between " +
+                          "them in the input. Reproduce them exactly the same way: one unbroken " +
+                          "image covering the strip's full height, no gutters or dividers " +
+                          "inserted, the artwork flowing across the shared edges with no " +
+                          "visible seam.\n");
+                continue;
+            }
             sb.Append($"CRITICAL, cells ({row},{colA}) through ({row},{colB}) are ONE " +
                       "continuous strip, butted edge-to-edge with NO gap between them in " +
                       "the input. Reproduce them exactly the same way: one unbroken " +
@@ -3550,7 +3628,37 @@ public sealed class StudioState(
         target?.TileKeys.InsertRange(
             index < 0 ? target.TileKeys.Count : Math.Clamp(index, 0, target.TileKeys.Count),
             keys);
+        // Refiling can break a join's contiguity in any touched set; broken joins dissolve.
+        foreach (var set in item.FrameSets)
+        {
+            ValidateJoins(set);
+        }
         Notify();
+    }
+
+    /// <summary>Drop joins no longer an ordered contiguous slice of the set's frames.</summary>
+    public static void ValidateJoins(FrameSet set)
+    {
+        set.Joins.RemoveAll(join =>
+        {
+            if (join.Keys.Count < 2)
+            {
+                return true;
+            }
+            var start = set.TileKeys.IndexOf(join.Keys[0]);
+            if (start < 0 || start + join.Keys.Count > set.TileKeys.Count)
+            {
+                return true;
+            }
+            for (var i = 0; i < join.Keys.Count; i++)
+            {
+                if (set.TileKeys[start + i] != join.Keys[i])
+                {
+                    return true;
+                }
+            }
+            return false;
+        });
     }
 
     /// <summary>File the given frames into a brand-new set on the item and open that set in

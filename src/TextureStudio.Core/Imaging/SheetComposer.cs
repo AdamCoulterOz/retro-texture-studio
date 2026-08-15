@@ -9,9 +9,13 @@ public enum ReservedCorner { None, BottomLeft, BottomRight, TopLeft, TopRight }
 /// treat cutouts differently without knowing which game minted the id, and
 /// <paramref name="Units"/> so a reader of the manifest alone can tell a 1x2 sprite from a
 /// square one.</summary>
+/// <summary>A joined block for layout: member keys in reading order, butted left-to-right
+/// or stacked top-to-bottom.</summary>
+public sealed record JoinRun(IReadOnlyList<string> Keys, bool Vertical = false);
+
 public sealed record SheetCell(
     int CellIndex, string TileKey, int X, int Y, int W, int H, bool Seamless = false,
-    TileKind Kind = TileKind.Full, TileUnits Units = default)
+    TileKind Kind = TileKind.Full, TileUnits Units = default, bool SeamlessVertical = false)
 {
     public TileUnits Units { get; init; } = Units == default ? TileUnits.Single : Units;
 }
@@ -108,8 +112,11 @@ public static class SheetComposer
         {
             var group = new List<SheetCell> { ordered[i] };
             while (ordered[i].Seamless && i + 1 < ordered.Count && ordered[i + 1].Seamless &&
-                   ordered[i + 1].Y == group[^1].Y &&
-                   ordered[i + 1].X == group[^1].X + group[^1].W)
+                   (group[^1].SeamlessVertical
+                       ? ordered[i + 1].X == group[^1].X &&
+                         ordered[i + 1].Y == group[^1].Y + group[^1].H
+                       : ordered[i + 1].Y == group[^1].Y &&
+                         ordered[i + 1].X == group[^1].X + group[^1].W))
             {
                 group.Add(ordered[++i]);
             }
@@ -118,11 +125,23 @@ public static class SheetComposer
         return groups;
     }
 
-    /// <summary>Butt a run's member images into one, left to right on a shared baseline.
-    /// Members are the same height in a well-formed run; a shorter one (mixed footprints)
-    /// sits on the bottom edge, matching how the layout bottoms cells on the row.</summary>
-    public static RgbaImage StitchRun(IReadOnlyList<RgbaImage> members)
+    /// <summary>Butt a run's member images into one — left to right on a shared baseline,
+    /// or top to bottom on a shared left edge for a vertical run. Mixed footprints sit on
+    /// the bottom/left edge, matching how the layout places cells.</summary>
+    public static RgbaImage StitchRun(IReadOnlyList<RgbaImage> members, bool vertical = false)
     {
+        if (vertical)
+        {
+            var width = members.Max(m => m.Width);
+            var stacked = new RgbaImage(width, members.Sum(m => m.Height));
+            var stackY = 0;
+            foreach (var member in members)
+            {
+                stacked.Paste(member, 0, stackY);
+                stackY += member.Height;
+            }
+            return stacked;
+        }
         var height = members.Max(m => m.Height);
         var stitched = new RgbaImage(members.Sum(m => m.Width), height);
         var x = 0;
@@ -144,22 +163,25 @@ public static class SheetComposer
         IReadOnlyList<string> keys,
         int unitPx,
         int gutterPx,
-        IReadOnlyList<IReadOnlyList<string>>? seamlessRuns = null,
+        IReadOnlyList<JoinRun>? joins = null,
         Func<string, TileUnits>? unitsOf = null,
         Func<string, TileKind>? kindOf = null)
     {
         var units = unitsOf ?? Uniform;
-        var runStart = new Dictionary<string, int>();
+        var runStart = new Dictionary<string, (int Count, bool Vertical)>();
         var maxRun = 1;
-        foreach (var run in seamlessRuns ?? [])
+        foreach (var join in joins ?? [])
         {
-            if (run.Count < 2)
+            if (join.Keys.Count < 2)
             {
                 continue;
             }
-            runStart[run[0]] = run.Count;
-            // A run's members sit side by side, so its width is the sum of theirs.
-            maxRun = Math.Max(maxRun, run.Sum(key => units(key).X));
+            runStart[join.Keys[0]] = (join.Keys.Count, join.Vertical);
+            // A horizontal run is as wide as its members together; a vertical one only as
+            // wide as its widest member (its length grows the sheet's rows instead).
+            maxRun = Math.Max(maxRun, join.Vertical
+                ? join.Keys.Max(key => units(key).X)
+                : join.Keys.Sum(key => units(key).X));
         }
 
         // The sheet must be at least as wide as the widest thing going on it, and roomy enough
@@ -192,8 +214,8 @@ public static class SheetComposer
     /// used, which a cursor cannot express.</summary>
     private static (List<SheetCell> Cells, List<(int X, int Y)> Ghosts, int RowsUsed) PackRuns(
         IReadOnlyList<string> keys, int side, int unitPx, int gutterPx,
-        IReadOnlyDictionary<string, int> runStart, Func<string, TileUnits> unitsOf,
-        Func<string, TileKind>? kindOf)
+        IReadOnlyDictionary<string, (int Count, bool Vertical)> runStart,
+        Func<string, TileUnits> unitsOf, Func<string, TileKind>? kindOf)
     {
         var occupied = new List<bool[]>();
         var cells = new List<SheetCell>();
@@ -259,17 +281,23 @@ public static class SheetComposer
         int cursorRow = 0, cursorCol = 0;
         while (i < keys.Count)
         {
-            var runLength = runStart.TryGetValue(keys[i], out var length) && i + length <= keys.Count
-                ? length
-                : 1;
+            var (runLength, runVertical) =
+                runStart.TryGetValue(keys[i], out var join) && i + join.Count <= keys.Count
+                    ? join
+                    : (1, false);
             var members = keys.Skip(i).Take(runLength).ToList();
-            var widthUnits = members.Sum(key => unitsOf(key).X);
-            var heightUnits = members.Max(key => unitsOf(key).Y);
+            var widthUnits = runVertical
+                ? members.Max(key => unitsOf(key).X)
+                : members.Sum(key => unitsOf(key).X);
+            var heightUnits = runVertical
+                ? members.Sum(key => unitsOf(key).Y)
+                : members.Max(key => unitsOf(key).Y);
             if (widthUnits > side)
             {
                 // A run wider than the sheet cannot butt; fall back to placing its members
                 // individually rather than dropping them.
                 runLength = 1;
+                runVertical = false;
                 members = [keys[i]];
                 widthUnits = unitsOf(keys[i]).X;
                 heightUnits = unitsOf(keys[i]).Y;
@@ -285,19 +313,28 @@ public static class SheetComposer
             {
                 var tileUnits = unitsOf(key);
                 // Run members butt: each starts a whole number of units along with no gutter
-                // between them, which is what makes a mural flow across the join.
-                var x = seamless
-                    ? GridPos(col, unitPx, gutterPx) + offsetUnits * unitPx
-                    : GridPos(col + offsetUnits, unitPx, gutterPx);
-                var w = seamless
+                // between them, which is what makes a mural flow across the join. A vertical
+                // run advances down instead of across.
+                var x = !seamless
+                    ? GridPos(col + offsetUnits, unitPx, gutterPx)
+                    : runVertical
+                        ? GridPos(col, unitPx, gutterPx)
+                        : GridPos(col, unitPx, gutterPx) + offsetUnits * unitPx;
+                var y = seamless && runVertical
+                    ? GridPos(row, unitPx, gutterPx) + offsetUnits * unitPx
+                    : GridPos(row, unitPx, gutterPx);
+                var w = seamless && !runVertical
                     ? tileUnits.X * unitPx
                     : Span(tileUnits.X, unitPx, gutterPx);
+                var h = seamless && runVertical
+                    ? tileUnits.Y * unitPx
+                    : Span(tileUnits.Y, unitPx, gutterPx);
                 cells.Add(new SheetCell(
-                    row * side + col + offsetUnits, key,
-                    x, GridPos(row, unitPx, gutterPx),
-                    w, Span(tileUnits.Y, unitPx, gutterPx),
-                    seamless, kindOf?.Invoke(key) ?? TileKind.Full, tileUnits));
-                offsetUnits += tileUnits.X;
+                    runVertical ? (row + offsetUnits) * side + col : row * side + col + offsetUnits,
+                    key, x, y, w, h,
+                    seamless, kindOf?.Invoke(key) ?? TileKind.Full, tileUnits,
+                    SeamlessVertical: seamless && runVertical));
+                offsetUnits += runVertical ? tileUnits.Y : tileUnits.X;
             }
             i += runLength;
         }

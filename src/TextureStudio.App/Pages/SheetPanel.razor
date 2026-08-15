@@ -8,117 +8,12 @@
 
 @if (State.ActiveGroup is { } group)
 {
-    <div class="sheet-panel-header">
-        <div class="group-select-wrap">
-            <span class="owned-sheet-chip" title="this sheet belongs to its frame set">
-                @group.Name (@group.TileKeys.Count)
-            </span>
-            <span class="sheet-step" title="arrange the cells, then Generate">Layout &#183; step 1 of 3</span>
-        </div>
-        @{
-            var hdrRun = SelectedRun(group);
-            var hdrMerge = hdrRun is null && MergeableSelection(group);
-        }
-        <div class="header-actions sheet-panel-actions">
-            @if (hdrRun is not null || hdrMerge)
-            {
-                <button class="join-btn @(hdrRun is not null ? "ticked" : "")"
-                        title="@(hdrRun is not null
-                            ? "un-join this seamless run back into independent cells"
-                            : "join the selected cells into one seamless run, butted edge-to-edge, art flows across their shared edges")"
-                        @onclick="() => ToggleSeamless(group)">
-                    @if (hdrRun is not null)
-                    {
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M4.5 2C3.11929 2 2 3.11929 2 4.5V11.5C2 12.8807 3.11929 14 4.5 14H11.5C12.8807 14 14 12.8807 14 11.5V4.5C14 3.11929 12.8807 2 11.5 2H4.5ZM3 4.5C3 3.67157 3.67157 3 4.5 3H11.5C12.3284 3 13 3.67157 13 4.5V11.5C13 12.3284 12.3284 13 11.5 13H4.5C3.67157 13 3 12.3284 3 11.5V4.5ZM10.8536 6.85355C11.0488 6.65829 11.0488 6.34171 10.8536 6.14645C10.6583 5.95118 10.3417 5.95118 10.1464 6.14645L7 9.29289L5.85355 8.14645C5.65829 7.95118 5.34171 7.95118 5.14645 8.14645C4.95118 8.34171 4.95118 8.65829 5.14645 8.85355L6.64645 10.3536C6.84171 10.5488 7.15829 10.5488 7.35355 10.3536L10.8536 6.85355Z" fill="currentColor"/></svg>
-                    }
-                    else
-                    {
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2 4.5C2 3.11929 3.11929 2 4.5 2H11.5C12.8807 2 14 3.11929 14 4.5V11.5C14 12.8807 12.8807 14 11.5 14H4.5C3.11929 14 2 12.8807 2 11.5V4.5ZM4.5 3C3.67157 3 3 3.67157 3 4.5V11.5C3 12.3284 3.67157 13 4.5 13H11.5C12.3284 13 13 12.3284 13 11.5V4.5C13 3.67157 12.3284 3 11.5 3H4.5Z" fill="currentColor"/></svg>
-                    }
-                    <text>Join</text>
-                </button>
-            }
-            <div class="sheet-actions">
-                <label class="icon-btn charref-btn @(group.CharacterRefFile is not null ? "active" : "")"
-                       title="@(group.CharacterRefFile is not null
-                           ? "character reference attached. Click to replace"
-                           : "attach a character reference, any image showing what this sheet's subject looks like; sent with a match-this-identity clause")">
-                    @if (group.CharacterRefFile is not null &&
-                         State.CharacterRefUrl(group) is { Length: > 0 } charUrl)
-                    {
-                        <img class="charref-thumb" src="@charUrl" alt="character reference" />
-                        <span class="close-btn charref-remove" title="detach the character reference"
-                              @onclick:stopPropagation @onclick:preventDefault
-                              @onclick="() => State.RemoveCharacterRef(group)"><IconDismiss /></span>
-                    }
-                    else
-                    {
-                        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M2.2832 7.975C2.2832 8.251 2.5072 8.475 2.7832 8.475C2.9112 8.475 3.0392 8.426 3.1372 8.329L7.7322 3.732C8.2202 3.244 8.8602 3 9.5002 3C10.8812 3 12.0002 4.119 12.0002 5.5C12.0002 6.14 11.7562 6.78 11.2682 7.268L5.9652 12.571C5.7702 12.766 5.5142 12.864 5.2582 12.864C4.7062 12.864 4.2582 12.416 4.2582 11.864C4.2582 11.608 4.3562 11.352 4.5512 11.157L9.8542 5.854C9.9522 5.756 10.0002 5.628 10.0002 5.5C10.0002 5.224 9.7762 5 9.5002 5C9.3722 5 9.2442 5.049 9.1462 5.146L3.8432 10.45C3.4522 10.841 3.2572 11.352 3.2572 11.864C3.2572 12.969 4.1522 13.864 5.2572 13.864C5.7692 13.864 6.2812 13.669 6.6712 13.278L11.9742 7.975C12.6572 7.292 12.9992 6.396 12.9992 5.5C12.9992 3.567 11.4322 2 9.4992 2C8.6032 2 7.7082 2.342 7.0242 3.025L2.4292 7.621C2.3312 7.719 2.2832 7.847 2.2832 7.975Z" fill="currentColor"/></svg>
-                    }
-                    <InputFile OnChange="OnCharacterRefSelected" />
-                </label>
-                <button class="icon-btn" title="Copy sheet to clipboard" disabled="@State.Busy"
-                        @onclick="() => State.ExportActiveGroupAsync(toClipboard: true, download: false)">
-                    <IconCopy />
-                </button>
-                <button class="icon-btn" title="sort cells by frame id, press again to reverse"
-                        disabled="@(group.TileKeys.Count < 2)"
-                        @onclick="() => SortCells(group)"><IconArrowSort /></button>
-                <button class="icon-btn" title="Download sheet" disabled="@State.Busy"
-                        @onclick="() => State.ExportActiveGroupAsync(toClipboard: false, download: true)">
-                    <IconArrowDownload />
-                </button>
-            </div>
-            <div class="cta-actions">
-                @if (StudioState.ThinkingLevelsFor(State.Project.Generation.ModelId) is { Length: > 0 } qualityLevels)
-                {
-                    var resolvedQuality = State.ResolvedThinkingLevel;
-                    var qualityIndex = Math.Max(0, Array.IndexOf(qualityLevels, resolvedQuality));
-                    <label class="effort-slider" title="generation quality (thinking level) for the next runs, currently @resolvedQuality">
-                        Effort
-                        <input type="range" min="0" max="@(qualityLevels.Length - 1)" step="1"
-                               value="@qualityIndex" list="effort-detents"
-                               @oninput="e => SetQuality(qualityLevels[Math.Clamp(int.Parse((string)e.Value!), 0, qualityLevels.Length - 1)])" />
-                        <datalist id="effort-detents">
-                            @for (var d = 0; d < qualityLevels.Length; d++)
-                            {
-                                <option value="@d"></option>
-                            }
-                        </datalist>
-                        <span class="effort-name">@resolvedQuality</span>
-                    </label>
-                }
-                <div class="cta-split">
-                <button class="cta-btn cta-main" title="Generate a redraw sheet for this group"
-                        disabled="@(group.TileKeys.Count == 0)" @onclick="Generate">
-                    <IconGlanceSparkles />
-                    Generate
-                </button>
-                <button class="cta-btn cta-arrow" title="more actions"
-                        @onclick="() => _ctaMenuOpen = !_ctaMenuOpen"><IconChevron Dir="down" /></button>
-                @if (_ctaMenuOpen)
-                {
-                    <div class="menu-backdrop" @onclick="() => _ctaMenuOpen = false"></div>
-                    <div class="cta-menu">
-                        <label class="cta-menu-item @(State.Busy ? "disabled" : "")"
-                               title="Import a result sheet for this group">
-                    <IconArrowImport />
-                            Import
-                            <InputFile OnChange="OnImportCtaSelected" />
-                        </label>
-                    </div>
-                }
-                </div>
-            </div>
-        </div>
-    </div>
-
     var planned = State.PlanGroup(group);
     var manifest = planned.Manifest;
     var canvas = (double)manifest.CanvasWidth;
     <div class="platter-row">
     <div class="platter-abs" tabindex="0" @ref="_platterRef"
-         style="width: min(100%, @(planned.Side * 104)px);"
+         style="width: min(100%, @(planned.Side * (State.FrameGridPx + 20))px);"
          @onkeydown="e => PlatterKey(group, e)">
         @foreach (var segment in RenderSegments(manifest))
         {
@@ -192,10 +87,6 @@
             </div>
         }
     </div>
-    <textarea class="prompt-box" rows="3" placeholder="group prompt (appended to style prompt)"
-              @ref="_promptRef"
-              @bind="group.PromptTemplate" @bind:event="oninput"
-              @bind:after="OnPromptInput"></textarea>
     </div>
 
     @if (State.ApprovedReferenceCandidates(group) is { Count: > 0 } refCandidates)
@@ -245,7 +136,6 @@
 }
 
 @code {
-    private bool _ctaMenuOpen;
     private ElementReference _platterRef;
 
     protected override void OnInitialized() => State.OnChange += StateHasChanged;
@@ -282,6 +172,7 @@
             }
         }
         group.TileKeys.InsertRange(Math.Clamp(index, 0, group.TileKeys.Count), keys);
+        State.SyncSheetOrderToOwner(group);
         ClearPlatterSelection(group);
         State.Notify();
     }
@@ -405,130 +296,11 @@
         }
     }
 
-    /// <summary>The run whose index block exactly equals the current selection, if any —
-    /// that's when the Seamless button shows ticked.</summary>
-    private List<string>? SelectedRun(TileGroup group)
-    {
-        if (_platterSel.Count < 2 || _platterSel.Any(i => i >= group.TileKeys.Count))
-        {
-            return null;
-        }
-        var run = StudioState.RunContaining(group, group.TileKeys[_platterSel.Min()]);
-        if (run is null)
-        {
-            return null;
-        }
-        var start = group.TileKeys.IndexOf(run[0]);
-        return start >= 0 && _platterSel.SetEquals(Enumerable.Range(start, run.Count))
-            ? run
-            : null;
-    }
 
-    /// <summary>2+ cells selected, contiguous in platter order — eligible to merge. A
-    /// selection that swallows existing runs is fine; merging absorbs them.</summary>
-    private bool MergeableSelection(TileGroup group)
-    {
-        if (_platterSel.Count < 2 || _platterSel.Any(i => i >= group.TileKeys.Count))
-        {
-            return false;
-        }
-        return _platterSel.Max() - _platterSel.Min() + 1 == _platterSel.Count;
-    }
 
-    private void ToggleSeamless(TileGroup group)
-    {
-        if (SelectedRun(group) is { } run)
-        {
-            group.SeamlessRuns.Remove(run);
-        }
-        else if (MergeableSelection(group))
-        {
-            var keys = _platterSel.OrderBy(i => i).Select(i => group.TileKeys[i]).ToList();
-            group.SeamlessRuns.RemoveAll(r => r.Any(keys.Contains));
-            group.SeamlessRuns.Add(keys);
-        }
-        StudioState.ValidateRuns(group);
-        State.Notify();
-    }
-
-    /// <summary>Menu-item import: the InputFile must stay nested in the visible label (the
-    /// hidden-input + label-for trick doesn't survive the menu's lifecycle), so the menu
-    /// closes here once a file is actually chosen.</summary>
-    private async Task OnImportCtaSelected(InputFileChangeEventArgs e)
-    {
-        _ctaMenuOpen = false;
-        await OnImportSelected(e);
-    }
-
-    private async Task OnImportSelected(InputFileChangeEventArgs e)
-    {
-        try
-        {
-            using var stream = e.File.OpenReadStream(maxAllowedSize: 256 * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            await State.CreateImportJobAsync(buffer.ToArray());
-        }
-        catch (Exception ex)
-        {
-            State.Fail($"Import failed: {ex.Message}");
-        }
-    }
-
-    private Task Generate() => State.StartGenerationJobAsync(State.BuildPrompt());
-
-    private void SetQuality(string level)
-    {
-        // Picking the drawer's own level re-follows the setting (so drawer changes
-        // propagate); any other pick pins an explicit per-run override.
-        State.ThinkingOverride =
-            level.Length > 0 && level == State.Project.Generation.ThinkingLevel
-                ? null
-                : level;
-        State.Notify();
-    }
-
-    // ---- Group prompt auto-sizing (3–10 lines, manual resize respected) ----
-
-    private ElementReference _promptRef;
-    private TileGroup? _promptSizedFor;
-
-    private void OnPromptInput()
-    {
-        State.Notify();
-        _ = JS.InvokeVoidAsync("studioInterop.autoSizePrompt", _promptRef, false).AsTask();
-    }
-
-    protected override async Task OnAfterRenderAsync(bool firstRender)
-    {
-        if (State.ActiveGroup is { } promptGroup && !ReferenceEquals(promptGroup, _promptSizedFor))
-        {
-            _promptSizedFor = promptGroup;
-            await JS.InvokeVoidAsync("studioInterop.autoSizePrompt", _promptRef, true);
-        }
-    }
 
     // ---- Platter sorting & drag/drop ----
 
-    private bool _sortAsc = true;
-
-    /// <summary>Sort the platter into the game's own tile order; alternate presses flip the
-    /// direction. Runs that stay contiguous survive.</summary>
-    private void SortCells(TileGroup group)
-    {
-        var sorted = group.TileKeys
-            .OrderBy(State.TileOrder)
-            .ToList();
-        if (!_sortAsc)
-        {
-            sorted.Reverse();
-        }
-        _sortAsc = !_sortAsc;
-        group.TileKeys.Clear();
-        group.TileKeys.AddRange(sorted);
-        ClearPlatterSelection(group);
-        State.Notify();
-    }
 
     private int? _dropTarget;
 
@@ -578,22 +350,4 @@
         State.Notify();
     }
 
-    private async Task OnCharacterRefSelected(InputFileChangeEventArgs e)
-    {
-        if (State.ActiveGroup is null)
-        {
-            return;
-        }
-        try
-        {
-            using var stream = e.File.OpenReadStream(maxAllowedSize: 64 * 1024 * 1024);
-            using var buffer = new MemoryStream();
-            await stream.CopyToAsync(buffer);
-            await State.SetCharacterRefAsync(State.ActiveGroup, buffer.ToArray());
-        }
-        catch (Exception ex)
-        {
-            State.Fail($"Character reference failed: {ex.Message}");
-        }
-    }
 }

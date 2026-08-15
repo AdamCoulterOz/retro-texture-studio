@@ -421,7 +421,7 @@ public class CoreTests
     public void PlanLayoutRuns_ButtsRunsWithoutWrappingAndGhostFillsTheRest()
     {
         var keys = new[] { "a", "b", "c", "d", "e" };
-        var runs = new List<List<string>> { new() { "b", "c", "d" } };
+        var runs = new List<JoinRun> { new(["b", "c", "d"]) };
         var planned = SheetComposer.PlanLayoutRuns(keys, 256, 16, runs);
         var m = planned.Manifest;
 
@@ -452,7 +452,7 @@ public class CoreTests
     public void PlanLayoutRuns_GridGrowsToFitTheWidestRun()
     {
         var keys = new[] { "a", "b", "c", "d" };
-        var runs = new List<List<string>> { new() { "a", "b", "c", "d" } };
+        var runs = new List<JoinRun> { new(["a", "b", "c", "d"]) };
         var planned = SheetComposer.PlanLayoutRuns(keys, 256, 16, runs);
         Assert.Equal(4, planned.Side); // ceil-sqrt would say 2; the run forces 4
         var xs = planned.Manifest.Cells.Select(c => c.X).ToList();

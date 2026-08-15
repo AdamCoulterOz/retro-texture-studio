@@ -49,11 +49,11 @@ public static class SheetSlicer
             // means the detection is wrong, not the sheet.
             var loose = cell.Kind == TileKind.Cutout && !cell.Seamless;
             var sizeTol = loose ? 0.45 : 0.08;
-            var reachX = cell.Seamless ? cell.W * 0.02
+            var reachX = cell.Seamless && !cell.SeamlessVertical ? cell.W * 0.02
                 : loose ? Math.Max(manifest.GutterPx / 2.0, cell.W * 0.5)
                 : manifest.GutterPx / 2.0;
-            var reachY = loose
-                ? Math.Max(manifest.GutterPx / 2.0, cell.H * 0.5)
+            var reachY = cell.SeamlessVertical ? cell.H * 0.02
+                : loose ? Math.Max(manifest.GutterPx / 2.0, cell.H * 0.5)
                 : manifest.GutterPx / 2.0;
             var padX = Math.Max(2, reachX * sx);
             var padY = Math.Max(2, reachY * sy);
@@ -74,12 +74,21 @@ public static class SheetSlicer
                 bx1 = (int)Math.Round(cx0 + cw);
                 by1 = (int)Math.Round(cy0 + ch);
             }
-            // Seamless runs: trust detection vertically but slice horizontally by exact
-            // proportion inside the run, because butted neighbors have no gutter to detect.
+            // Seamless runs: butted neighbours have no gutter to detect, so the butted
+            // axis slices by exact proportion — horizontal for a left/right run, vertical
+            // for a stacked one — while the free axis keeps its detection.
             if (cell.Seamless && !usedFallback)
             {
-                bx0 = (int)Math.Round(cx0);
-                bx1 = (int)Math.Round(cx0 + cw);
+                if (cell.SeamlessVertical)
+                {
+                    by0 = (int)Math.Round(cy0);
+                    by1 = (int)Math.Round(cy0 + ch);
+                }
+                else
+                {
+                    bx0 = (int)Math.Round(cx0);
+                    bx1 = (int)Math.Round(cx0 + cw);
+                }
             }
             // Trim the antialiased blend between the cell and the sheet's boundary off
             // detected sprite boxes — those mixed pixels survive keying as a dark

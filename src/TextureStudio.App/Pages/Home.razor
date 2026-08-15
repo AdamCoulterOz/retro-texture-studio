@@ -520,33 +520,17 @@
     {
         <div class="side-section props-column" style="width:@(_propsWidth)px">
             <h5>
-                Item
+                <span class="pane-title-text">Item: @(State.SelectedItem is { } titleItem
+                    ? (titleItem.Name.Length > 0 ? titleItem.Name : State.ItemNamePlaceholder(titleItem))
+                    : "\u2014")</span>
                 <span class="size-controls" @onclick:stopPropagation>
                     <div class="seg zoom-seg">
                         <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(1, -1)"><IconSubtract /></button>
                         <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(1, 1)"><IconAdd /></button>
                     </div>
-                    @* Cycling the frames is a property of the item, so it lives in the item's
-                       title bar beside the other view control rather than in the field column —
-                       it changes what the grid shows, not what is written down about the item.
-                       Offered only above one frame, on the same rule the field row used: there
-                       is nothing to cycle through otherwise. *@
-                    @if (State.SelectedItem is { TileKeys.Count: > 1 } animated)
-                    {
-                        <button class="icon-btn @(animated.IsAnimation ? "active" : "")"
-                                title="@(animated.IsAnimation ? "stop cycling this item's frames in the grid" : "cycle this item's frames in the grid")"
-                                @onclick="() => { animated.IsAnimation = !animated.IsAnimation; State.Notify(); }"><IconPlayCircleHint /></button>
-                    }
-                    @* Edits the *sets*, not the frames — the set column's Edit does frames.
-                       Only offered with a single item selected, since sets belong to one. *@
-                    @if (State.SelectedItem is { FrameSets.Count: > 0 })
-                    {
-                        <button class="@(State.SetEditMode ? "active" : "")"
-                                title="@(State.SetEditMode ? "finish editing sets" : "reorder or delete sets")"
-                                @onclick="() => { State.SetEditMode = !State.SetEditMode; State.Notify(); }">
-                            @(State.SetEditMode ? "Done" : "Edit")
-                        </button>
-                    }
+                    @* No Edit or Animate here any more: set cards drag to reorder directly,
+                       deletion lives in the set's own footer, and nothing in the library
+                       cycles — the Action preview in the set column is the animation. *@
                     @* Closes the column WITHOUT touching the selection — the item stays lit in
                        the category grid. Reopening is the next selection change, which is why
                        this needs no toggle button to undo it. *@
@@ -566,11 +550,12 @@
     {
         <div class="side-section set-column" style="width:@(_setWidth)px">
             <h5>
-                @(State.ReferencesSelected
+                <span class="pane-title-text">@(State.ReferencesSelected
                     ? "References"
                     : State.SpareSelected
                         ? (State.SelectedItem.FrameSets.Count == 0 ? "Frames" : "Unassigned")
-                        : StudioState.SetKindLabel(State.SelectedSet!.Kind))
+                        : $"{StudioState.SetKindLabel(State.SelectedSet!.Kind)}: " +
+                          (State.SelectedSet!.Name.Length > 0 ? State.SelectedSet!.Name : "Untitled"))</span>
                 <span class="size-controls" @onclick:stopPropagation>
                     @* The column's two faces, from its own title bar: the frames grid, or
                        the set's redraw sheet. Not offered for references. *@
@@ -583,6 +568,26 @@
                                     title="this set's redraw sheet — arrange the layout, join runs, Generate"
                                     @onclick="State.OpenSheetViewForSelection">Sheet</button>
                         </div>
+                    }
+                    @* In Sheet view the sheet's own actions live here, in the title bar. *@
+                    @if (State.SheetViewOpen && State.ActiveGroup is { } sheetGroup)
+                    {
+                        <button class="icon-btn" title="sort cells by frame id, press again to reverse"
+                                disabled="@(sheetGroup.TileKeys.Count < 2)"
+                                @onclick="() => State.SortSheetCells(sheetGroup)"><IconArrowSort /></button>
+                        <button class="icon-btn" title="Copy sheet to clipboard" disabled="@State.Busy"
+                                @onclick="() => State.ExportActiveGroupAsync(toClipboard: true, download: false)"><IconCopy /></button>
+                        <button class="icon-btn" title="Download sheet" disabled="@State.Busy"
+                                @onclick="() => State.ExportActiveGroupAsync(toClipboard: false, download: true)"><IconArrowDownload /></button>
+                        <label class="icon-btn" title="Import a result sheet for this group">
+                            <IconArrowImport />
+                            <InputFile OnChange="OnSheetImportSelected" />
+                        </label>
+                        <button class="cta-btn" title="Generate a redraw sheet for this set"
+                                disabled="@(sheetGroup.TileKeys.Count == 0 || State.Busy)"
+                                @onclick="() => State.StartGenerationJobAsync(State.BuildPrompt())">
+                            <IconGlanceSparkles /> Generate
+                        </button>
                     }
                     <div class="seg zoom-seg">
                         <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(2, -1)"><IconSubtract /></button>
@@ -968,6 +973,23 @@
         }
         await PersistLayoutAsync();
         State.Notify();
+    }
+
+    /// <summary>Import a finished sheet against the open sheet's manifest — the title-bar
+    /// twin of the Generate button's old menu item.</summary>
+    private async Task OnSheetImportSelected(InputFileChangeEventArgs e)
+    {
+        try
+        {
+            using var stream = e.File.OpenReadStream(maxAllowedSize: 256 * 1024 * 1024);
+            using var buffer = new MemoryStream();
+            await stream.CopyToAsync(buffer);
+            await State.CreateImportJobAsync(buffer.ToArray());
+        }
+        catch (Exception ex)
+        {
+            State.Fail($"Import failed: {ex.Message}");
+        }
     }
 
     private void SetShowRedraw(bool value)

@@ -208,6 +208,12 @@
                         <span class="primary-star"
                               title="primary frame — fronts the item and travels with generations as the subject's definitive look">★</span>
                     }
+                    @if (owner is not null &&
+                         owner.Joins.FirstOrDefault(j => j.Keys.Contains(cellKey)) is { } cellJoin)
+                    {
+                        <span class="join-mark"
+                              title="joined @(cellJoin.Vertical ? "above/below" : "left/right") with @(cellJoin.Keys.Count - 1) other frame(s) — they form one image">@(cellJoin.Vertical ? "\u2195" : "\u2194")</span>
+                    }
                     <img src="@State.GetUrl(cellKey)" alt="@cellKey"
                          loading="lazy" decoding="async"
                          style="@State.AspectStyle(cellKey)"
@@ -243,6 +249,19 @@
                 <button @onclick="() => TogglePrimary(item, menuKey)">
                     @(item.PrimaryKey == menuKey ? "Clear primary frame" : "Make primary frame")
                 </button>
+            }
+            @* Joins are authored HERE, at the frames level: frames that form one image
+               together, butted left/right or stacked above/below everywhere downstream. *@
+            @if (owner is not null && SelectionJoined(owner) is { } joinedRun)
+            {
+                <button @onclick="() => Unjoin(owner, joinedRun)">Un-join</button>
+            }
+            else if (owner is not null && _gridSel.Count >= 2 && SelectionContiguous(owner))
+            {
+                <button @onclick="() => JoinSelection(owner, vertical: false)">
+                    Join left/right (@_gridSel.Count)</button>
+                <button @onclick="() => JoinSelection(owner, vertical: true)">
+                    Join above/below (@_gridSel.Count)</button>
             }
             <button @onclick="() => CreateSetFromSelection(item, frames)">
                 Create set from @_gridSel.Count frame@(_gridSel.Count == 1 ? "" : "s")
@@ -373,6 +392,41 @@
     }
 
     private void CloseGridMenu() => _gridMenuOpen = false;
+
+    // ---- Joins, authored at the frames level ----
+
+    /// <summary>The selection maps to a contiguous slice of the set's own frame order —
+    /// the layout places a join as one block, so its members must be neighbours.</summary>
+    private bool SelectionContiguous(FrameSet owner)
+    {
+        var indexes = _gridSel.Select(key => owner.TileKeys.IndexOf(key))
+            .Where(i => i >= 0).OrderBy(i => i).ToList();
+        return indexes.Count == _gridSel.Count && indexes.Count >= 2 &&
+               indexes[^1] - indexes[0] + 1 == indexes.Count;
+    }
+
+    /// <summary>The single join every selected frame belongs to, if the selection sits
+    /// inside one — that is when Un-join is offered.</summary>
+    private FrameJoin? SelectionJoined(FrameSet owner) =>
+        _gridSel.Count > 0
+            ? owner.Joins.FirstOrDefault(j => _gridSel.All(j.Keys.Contains))
+            : null;
+
+    private void JoinSelection(FrameSet owner, bool vertical)
+    {
+        _gridMenuOpen = false;
+        var keys = owner.TileKeys.Where(_gridSel.Contains).ToList();
+        owner.Joins.RemoveAll(j => j.Keys.Any(keys.Contains));
+        owner.Joins.Add(new FrameJoin { Keys = keys, Vertical = vertical });
+        State.Notify();
+    }
+
+    private void Unjoin(FrameSet owner, FrameJoin join)
+    {
+        _gridMenuOpen = false;
+        owner.Joins.Remove(join);
+        State.Notify();
+    }
 
     private void CreateSetFromSelection(TileItem item, List<string> frames)
     {

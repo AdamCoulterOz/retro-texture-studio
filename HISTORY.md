@@ -1820,3 +1820,30 @@ The owner's restructure, in one move:
 
 152/152 tests; the app boots clean. The extraction left Pct behind for the
 job side's region maths and took everything platter with it.
+
+## 2026-08-15: Joins Move to the Frames, and Grow a Second Axis
+
+The owner's refinement pass over the restructure, in one sweep:
+
+- **Joins are authored at the frames level, in both directions.** FrameJoin
+  lives on the FrameSet (right-click a contiguous selection in the frames
+  grid: "Join left/right" or "Join above/below"; un-join from inside one) and
+  mirrors onto the owned sheet on every open. The whole pipeline learned the
+  vertical case: the packer stacks a vertical run (butted, no gutter,
+  SeamlessVertical on the cells), StitchRun stacks members for composing, the
+  slicer cuts the butted axis proportionally and detects the free one, and
+  the prompt writes a vertical-strip CRITICAL clause. Joined cells wear an
+  ↔ / ↕ mark. Old persisted SeamlessRuns migrate on load.
+- **The sheet view slimmed to its platter.** The chip, step label, character
+  ref, Effort slider, Join button and group prompt are gone (prompt context
+  is the item/frameset metadata now); Sort, Copy, Download, Import and
+  Generate live in the set column's title bar while Sheet is showing.
+- **Sheet order writes through to the set.** Reordering platter cells (or
+  sorting) reorders the owning set's frames — the sheet refreshes from the
+  set on open, so an order that lived only on the sheet would have reverted.
+- **Titles name their subject.** "Item: {name}" and "{Kind}: {Name}"; the
+  Item panel lost Edit and Animate (cards drag to reorder directly, nothing
+  in the library cycles), and the platter's cell size follows the set
+  column's zoom, so − / + resizes both faces.
+
+154/154, including the vertical join's packing, stacking and regrouping.

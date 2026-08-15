@@ -134,6 +134,19 @@ public enum FrameSetKind
 /// survives however — or whether — its frames are ever batched for generation. In particular
 /// <see cref="FrameSetKind.Join"/> is independent of
 /// <see cref="TileGroup.SeamlessRuns"/>.</summary>
+/// <summary>Frames that form ONE image together — the bear's left and right halves, a tall
+/// sprite's stacked cells, a banner's panels. Authored on the frame set (joins are a fact
+/// about the frames, not about any one sheet) and butted edge-to-edge everywhere: the
+/// platter, the composed sheet, the slice.</summary>
+public sealed class FrameJoin
+{
+    /// <summary>Member tile keys in reading order. Must be contiguous in the set's own
+    /// frame order — the layout places them as one block.</summary>
+    public List<string> Keys { get; set; } = [];
+    /// <summary>False: members sit left→right. True: stacked top→bottom.</summary>
+    public bool Vertical { get; set; }
+}
+
 public sealed class FrameSet
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N")[..8];
@@ -142,6 +155,8 @@ public sealed class FrameSet
     /// <summary>Author's description of what the set depicts — the motion it performs, what
     /// distinguishes its variants, or what the joined panels show. For prompt assembly.</summary>
     public string Description { get; set; } = "";
+    /// <summary>Joined blocks within this set's frames — see <see cref="FrameJoin"/>.</summary>
+    public List<FrameJoin> Joins { get; set; } = [];
     /// <summary>The set's frames, in author order — tile keys, like every other frame list
     /// in the model. A tile belongs to at most one set, so membership needs no object of its
     /// own: the key IS the placement, and everything else about the tile lives in
@@ -228,9 +243,25 @@ public sealed class TileGroup
     public int Columns { get; set; } = 4;
     public int TilePx { get; set; } = 256;
     public int GutterPx { get; set; } = 16;
-    /// <summary>Seamless runs: each entry is an ordered, contiguous slice of
-    /// <see cref="TileKeys"/> whose cells are butted edge-to-edge on the sheet.</summary>
-    public List<List<string>> SeamlessRuns { get; set; } = [];
+    /// <summary>Joined blocks: each an ordered, contiguous slice of <see cref="TileKeys"/>
+    /// whose cells butt edge-to-edge on the sheet, left→right or stacked top→bottom. An
+    /// owned sheet mirrors its set's <see cref="FrameSet.Joins"/> on open.</summary>
+    public List<FrameJoin> Joins { get; set; } = [];
+
+    /// <summary>Legacy horizontal-only runs from before joins had an orientation. Set-only:
+    /// one load migrates them into <see cref="Joins"/> and the next save drops the field.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonPropertyName("SeamlessRuns")]
+    public List<List<string>> LegacySeamlessRuns
+    {
+        set
+        {
+            if (Joins.Count == 0 && value is { Count: > 0 })
+            {
+                Joins = value.Select(run => new FrameJoin { Keys = run }).ToList();
+            }
+        }
+    }
     // API-generated images carry no visible watermark, so no corner is reserved by default;
     // set one on a group when using the copy-paste app workflow instead.
     public ReservedCorner Reserved { get; set; } = ReservedCorner.None;
