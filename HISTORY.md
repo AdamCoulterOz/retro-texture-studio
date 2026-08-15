@@ -1923,3 +1923,12 @@ own geometry — with per-member redraws, versions and baselines. The Baby's
 Two flips joined the family: **Original** in the step-3 editor header swaps
 the focused frame between its redraw and the original art, and step 2's
 input flip was renamed Original to match.
+
+## 2026-08-15: The Editor Takes the Join's Shape
+
+The joined placements arrived whole but the editor stage and the picker
+thumbs still sized themselves from the LEAD member's aspect — a 22x16 half
+— squeezing the stitched 22x32 baby into the wrong box. The placement's
+true shape is its own KEYED art: stage, wall stage, thumbs and the drag
+maths (StageHeightPx) all read the keyed dimensions now, so a joined
+placement gets the joined aspect, and singles are unchanged by identity.

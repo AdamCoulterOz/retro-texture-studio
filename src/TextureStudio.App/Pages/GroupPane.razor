@@ -342,7 +342,7 @@
                                     @* The stage is the tile's own shape — the aspect comes from the
                                        native art, so nothing is stretched into a square and what is
                                        dragged here is what packing will do. *@
-                                    <div class="placement-stage" tabindex="0" style="@State.AspectStyle(focus.TileKey)"
+                                    <div class="placement-stage" tabindex="0" style="@PlacementAspect(focus)"
                                          @onpointerdown="e => PlacementDown(job, e)"
                                          @onpointerdown:preventDefault
                                          @onpointermove="PlacementMove"
@@ -366,7 +366,7 @@
                                 }
                                 else
                                 {
-                                    <div class="placement-stage wall" style="@State.AspectStyle(focus.TileKey)">
+                                    <div class="placement-stage wall" style="@PlacementAspect(focus)">
                                         @if (focus.PreviewUrl is not null)
                                         {
                                             <img class="placement-art wall" src="@focus.PreviewUrl"
@@ -449,7 +449,7 @@
                                              title="@PlacementLabel(p)"
                                              @onclick="e => ThumbClick(job, p, e)">
                                             <img src="@(p.PreviewUrl ?? State.GetOriginalUrl(p.TileKey))" loading="lazy" decoding="async"
-                                                 alt="@p.TileKey" draggable="false" style="@State.AspectStyle(p.TileKey)" />
+                                                 alt="@p.TileKey" draggable="false" style="@PlacementAspect(p)" />
                                             <input type="checkbox" class="pthumb-inc" title="include this tile"
                                                    checked="@p.Included" @onclick:stopPropagation
                                                    @onchange="e => { p.Included = (bool)e.Value!; State.SchedulePlacementSave(); }" />
@@ -660,11 +660,13 @@
 
     /// <summary>The stage is the tile's own shape, so vertical pointer math uses its height
     /// — a fraction of the cell per axis, not of one shared square.</summary>
-    private double StageHeightPx(SlicePlacement p)
-    {
-        var (width, height) = State.ArtSizeOf(p.TileKey);
-        return _placementPx * height / Math.Max(1, width);
-    }
+    /// <summary>The placement's true shape comes from its KEYED art — for a joined
+    /// placement that is the whole stitched sprite, not the lead member's half.</summary>
+    private static string PlacementAspect(SlicePlacement p) =>
+        FormattableString.Invariant($"aspect-ratio: {p.Keyed.Width} / {p.Keyed.Height}");
+
+    private double StageHeightPx(SlicePlacement p) =>
+        _placementPx * p.Keyed.Height / Math.Max(1, p.Keyed.Width);
 
     private void PlacementDown(GenerationJob job, PointerEventArgs e)
     {
