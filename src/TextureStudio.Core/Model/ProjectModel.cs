@@ -244,8 +244,10 @@ public sealed class TileGroup
     /// <summary>Attach the approved-frames identity reference on this group's generations
     /// (AND-ed with the global setting).</summary>
     public bool UseApprovedRef { get; set; } = true;
-    /// <summary>Frames excluded from this group's approved-frames reference grid.</summary>
-    public List<string> ApprovedRefExcluded { get; set; } = [];
+    /// <summary>Frames INCLUDED in this group's approved-frames reference grid. Opt-in and
+    /// empty by default — attaching every approved frame unless each was clicked off meant
+    /// a big library dragged twenty-five stale references into every generation.</summary>
+    public List<string> ApprovedRefIncluded { get; set; } = [];
 }
 
 /// <summary>One style reference image: a workspace-relative file plus the author's
@@ -418,6 +420,8 @@ public sealed class PlacementRecord
     public double OffsetX { get; set; }
     public double OffsetY { get; set; }
     public double Rotation { get; set; }
+    /// <summary>Pixels erased from each edge of the keyed art at apply time.</summary>
+    public int TrimPx { get; set; }
     public double AnchorX { get; set; } = 0.5;
     public double AnchorY { get; set; } = 0.5;
     public double BoundsX { get; set; }

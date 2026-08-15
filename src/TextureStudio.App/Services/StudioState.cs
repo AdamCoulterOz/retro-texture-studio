@@ -617,6 +617,14 @@ public sealed class StudioState(
                 SetStatus($"⚠ Archived sheet not found: {job.SheetFile}");
             }
         }
+        // An applied job reopens straight back into Adjust & Apply: its keyed frames and
+        // transforms were kept for exactly this, so small corrections stay possible at any
+        // later time. Applying again mints a fresh revision, same as any apply.
+        if (job.State == JobState.Done && job.Placements is null &&
+            job.PendingPlacements is { Count: > 0 })
+        {
+            job.State = JobState.Placing;
+        }
         if (job.State == JobState.Placing && job.Placements is null &&
             job.PendingPlacements is { Count: > 0 })
         {
@@ -662,8 +670,9 @@ public sealed class StudioState(
                 OffsetX = record.OffsetX,
                 OffsetY = record.OffsetY,
                 Rotation = record.Rotation,
+                TrimPx = record.TrimPx,
             };
-            placement.PreviewUrl = await codec.ToDataUrlAsync(keyed);
+            placement.PreviewUrl = await TrimmedPreviewAsync(placement);
             restored.Add(placement);
             await Task.Delay(1);
         }
@@ -676,6 +685,67 @@ public sealed class StudioState(
     /// <summary>Placement edits only need a debounced save (transforms snapshot into job
     /// history) — no global re-render.</summary>
     public void SchedulePlacementSave() => ScheduleAutoSave();
+
+    /// <summary>Erase an N-pixel ring around the keyed art — for ghosted box edges the
+    /// keyer left behind. Erased, never cropped: cropping would move the image's frame of
+    /// reference and silently shift every transform built on it. Returns the input
+    /// untouched for zero, so the common case allocates nothing.</summary>
+    public static RgbaImage TrimEdges(RgbaImage keyed, int trimPx)
+    {
+        if (trimPx <= 0)
+        {
+            return keyed;
+        }
+        var trimmed = new RgbaImage(keyed.Width, keyed.Height, (byte[])keyed.Pixels.Clone());
+        var t = Math.Min(trimPx, Math.Min(keyed.Width, keyed.Height) / 2);
+        for (var y = 0; y < trimmed.Height; y++)
+        {
+            var edgeRow = y < t || y >= trimmed.Height - t;
+            for (var x = 0; x < trimmed.Width; x++)
+            {
+                if (edgeRow || x < t || x >= trimmed.Width - t)
+                {
+                    trimmed.Pixels[trimmed.Offset(x, y) + 3] = 0;
+                }
+            }
+        }
+        return trimmed;
+    }
+
+    /// <summary>The editor preview of a placement with its trim applied — what the stage
+    /// shows, so the trim's effect is visible before apply.</summary>
+    public Task<string> TrimmedPreviewAsync(SlicePlacement placement) =>
+        codec.ToDataUrlAsync(TrimEdges(placement.Keyed, placement.TrimPx));
+
+    /// <summary>The serializable snapshot of a job's live placements — transforms plus the
+    /// path each keyed PNG is archived at. One shape shared by the history sync and the
+    /// apply path, so a job reopened years later rebuilds the same session.</summary>
+    private List<PlacementRecord> PlacementRecordsOf(GenerationJob job) =>
+        (job.Placements ?? []).Select(p => new PlacementRecord
+        {
+            TileKey = p.TileKey,
+            File = PlacementFile(job, p.TileKey),
+            IsSprite = p.IsSprite,
+            KeyMode = p.KeyMode,
+            UsedFallback = p.UsedFallback,
+            WrapError = p.WrapError,
+            Included = p.Included,
+            Scale = p.Scale,
+            OffsetX = p.OffsetX,
+            OffsetY = p.OffsetY,
+            Rotation = p.Rotation,
+            TrimPx = p.TrimPx,
+            AnchorX = p.AnchorX,
+            AnchorY = p.AnchorY,
+            BoundsX = p.BoundsX,
+            BoundsY = p.BoundsY,
+            BoundsW = p.BoundsW,
+            BoundsH = p.BoundsH,
+            AutoScale = p.Auto.Scale,
+            AutoOffsetX = p.Auto.OffsetX,
+            AutoOffsetY = p.Auto.OffsetY,
+            AutoRotation = p.Auto.Rotation,
+        }).ToList();
 
     /// <summary>Write each keyed tile PNG under jobs/&lt;id&gt;/ so the Adjust &amp; Apply
     /// session can be rebuilt after a refresh without re-slicing.</summary>
@@ -732,31 +802,8 @@ public sealed class StudioState(
             Manifest = j.Manifest,
             Prompts = j.Prompts.ToList(),
             Number = j.Number,
-            Placements = j.State == JobState.Placing && j.Placements is not null
-                ? j.Placements.Select(p => new PlacementRecord
-                {
-                    TileKey = p.TileKey,
-                    File = PlacementFile(j, p.TileKey),
-                    IsSprite = p.IsSprite,
-                    KeyMode = p.KeyMode,
-                    UsedFallback = p.UsedFallback,
-                    WrapError = p.WrapError,
-                    Included = p.Included,
-                    Scale = p.Scale,
-                    OffsetX = p.OffsetX,
-                    OffsetY = p.OffsetY,
-                    Rotation = p.Rotation,
-                    AnchorX = p.AnchorX,
-                    AnchorY = p.AnchorY,
-                    BoundsX = p.BoundsX,
-                    BoundsY = p.BoundsY,
-                    BoundsW = p.BoundsW,
-                    BoundsH = p.BoundsH,
-                    AutoScale = p.Auto.Scale,
-                    AutoOffsetX = p.Auto.OffsetX,
-                    AutoOffsetY = p.Auto.OffsetY,
-                    AutoRotation = p.Auto.Rotation,
-                }).ToList()
+            Placements = j.Placements is not null
+                ? PlacementRecordsOf(j)
                 : (j.PendingPlacements ?? []),
         }).ToList();
         // What's open right now, so a reload lands back here. User preferences that live
@@ -2673,7 +2720,8 @@ public sealed class StudioState(
             Notify();
             await Task.Delay(1);
             var image = placement.IsSprite
-                ? SpriteFootprint.ApplyPlacement(placement.Keyed, placement.Current)
+                ? SpriteFootprint.ApplyPlacement(
+                    TrimEdges(placement.Keyed, placement.TrimPx), placement.Current)
                 : placement.Keyed;
             if (placement.IsSprite &&
                 AlphaKeyer.BaselineFraction(image) is { } fraction)
@@ -2732,6 +2780,11 @@ public sealed class StudioState(
         job.Sheet = null;
         job.RawPng = null;
         job.PreviewUrl = null;
+        // The SESSION is over but the sliced frames are not: the keyed PNGs stay under
+        // jobs/<id>/ and the transforms snapshot here, so re-opening this job from the
+        // rail rebuilds Adjust & Apply for small corrections at any later time. Only the
+        // decoded pixels leave memory.
+        job.PendingPlacements = PlacementRecordsOf(job);
         job.Placements = null;
         OpenTabs.Remove(job); // finished — its tab closes itself
         if (ActiveJob == job)
@@ -3017,8 +3070,9 @@ public sealed class StudioState(
             .ToList();
     }
 
-    /// <summary>Approved redraws actually attached as the identity anchor: candidates
-    /// minus the group's exclusions, gated by both toggles. Capped at 25.</summary>
+    /// <summary>Approved redraws actually attached as the identity anchor: only the ones
+    /// the user picked, gated by the toggle. Opt-in — nothing attaches by default. Capped
+    /// at 25.</summary>
     public List<string> ApprovedReferenceKeys(TileGroup group)
     {
         if (!group.UseApprovedRef)
@@ -3026,7 +3080,7 @@ public sealed class StudioState(
             return [];
         }
         return ApprovedReferenceCandidates(group)
-            .Where(k => !group.ApprovedRefExcluded.Contains(k))
+            .Where(group.ApprovedRefIncluded.Contains)
             .Take(25)
             .ToList();
     }

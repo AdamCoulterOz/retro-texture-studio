@@ -115,6 +115,10 @@ public sealed class SlicePlacement
     public double OffsetY { get; set; }
     /// <summary>Clockwise degrees about the placed rect's center (sprites only).</summary>
     public double Rotation { get; set; }
+    /// <summary>Pixels ERASED (alpha zeroed, never cropped — cropping would shift every
+    /// transform's frame of reference) from each edge of the keyed art, for ghosted box
+    /// edges the keyer left behind. Sprites only.</summary>
+    public int TrimPx { get; set; }
 
     /// <summary>Content center (cell fraction) — scaling pivots here so the slider doesn't
     /// walk the art away from where the user put it.</summary>

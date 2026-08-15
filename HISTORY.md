@@ -1707,3 +1707,21 @@ found a landmine in the restore fast path: the originals-completeness check
 was COUNT equality, so the old half-tiles' leftover PNGs would have read as
 "incomplete" and forced a full 15k-file rewrite on every boot forever. It is
 containment now — every needed file present, extras ignored. 144/144.
+
+## 2026-08-15: Adjustments That Never Expire
+
+Three quality-of-life asks:
+
+- **Applying no longer ends the session.** The keyed frames were already
+  archived under jobs/<id>/ — apply now snapshots the transforms too
+  (PendingPlacements survives on the Done job), and clicking an applied job in
+  the rail reopens it straight into Adjust & Apply. Tweak, apply again, get a
+  fresh revision — small per-frame corrections stay possible at any later
+  time. The history sync and apply share one PlacementRecordsOf.
+- **A trim slider joins the workbench.** 0-24px erased (never cropped —
+  cropping would shift every transform's frame of reference) from each edge
+  of the keyed art, for ghosted box edges the keyer leaves behind. Batch like
+  every other control; preview updates on release; persists per frame.
+- **The approved-frames ref is opt-in per frame now.** It attached every
+  approved frame unless each was clicked off — with a big library that meant
+  25 stale references on every generation. ApprovedRefIncluded starts empty.
