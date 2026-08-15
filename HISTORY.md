@@ -1958,3 +1958,26 @@ grid, the unit sizes and the coordinates are all internal bookkeeping the
 model never needed; each rule now appears exactly once; the strip clauses
 are deleted outright because there is nothing left to warn about. Roughly
 2,900 characters became ~1,300 on the sheet that prompted it.
+
+## 2026-08-15: The Lightbox Becomes a Column
+
+The frame lightbox — a modal over everything, with its own label, role and
+version fields — is gone. In its place: a FOURTH column that appears when a
+frame is selected in the frames grid, showing just the sprite, large. No
+title, no fields; columns two and three are still open and already say what
+it is. Joins show whole, as ever. Clicking frames in column three switches
+the preview; the arrow keys walk the grid like a d-pad (left/right wrap
+line to line and around the ends; up/down go by real cell geometry, since
+merged join cells break any columns-count arithmetic); Esc or the × closes.
+
+The column's one button is Edit: it reopens the job that baked the frame
+straight into Adjust & Apply, landed on that very frame — the newest
+placement session holding the key, joins matching through their members.
+
+The shell also learned who owns the width: the library tree's columns never
+squash. The jobs workspace takes whatever is left, and below a usable
+width it hides outright (a container query on the main pane) — the tree
+covers it, and past the viewport the tree itself scrolls. The lightbox
+survives only for style references. Casualties, noted: the per-frame Role
+select and version chips lived only in the dead lightbox; single-frame
+items keep theirs in column two.

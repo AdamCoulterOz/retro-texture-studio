@@ -510,6 +510,19 @@
     private void EnsurePlacementState(GenerationJob job)
     {
         var placements = job.Placements!;
+        // A frame-column Edit lands here with a specific frame in hand: seed the focus on
+        // it (joins match through their members) instead of the first placement.
+        if (State.TakePlacementFocusRequest() is { } wantedKey &&
+            placements.FirstOrDefault(p => p.TileKey == wantedKey ||
+                p.JoinKeys?.Contains(wantedKey) == true) is { } wanted)
+        {
+            _placementSeen = placements;
+            _placementSelection.Clear();
+            _placementFocus = wanted;
+            _placementAnchor = wanted;
+            _placementSelection.Add(wanted);
+            return;
+        }
         if (ReferenceEquals(_placementSeen, placements) &&
             _placementFocus is not null && placements.Contains(_placementFocus))
         {

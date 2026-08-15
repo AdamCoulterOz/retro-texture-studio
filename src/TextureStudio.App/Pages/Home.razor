@@ -611,7 +611,29 @@
         </div>
         <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Set, e)"></div>
     }
-    <div class="main-pane">
+    @* Fourth column: the focused frame, large. No name and no fields — columns two and
+       three already say what it is; this one just shows it. Arrow keys step the focus
+       around the frames grid (←/→ wrap line to line), Esc or × closes. *@
+    @if (PropsVisible && State.VisibleFocusedFrame is { } focusedKey)
+    {
+        <div class="side-section frame-column" style="width:@(_frameWidth)px">
+            <h5>
+                <span class="pane-title-text"></span>
+                <span class="size-controls" @onclick:stopPropagation>
+                    <button title="@(State.PlacementJobFor(focusedKey) is null
+                                       ? "no redraw session holds this frame yet — generate and apply a sheet first"
+                                       : "adjust this frame's baked position and size in its sheet's Adjust & Apply")"
+                            disabled="@(State.PlacementJobFor(focusedKey) is null)"
+                            @onclick="() => State.EditFramePlacementAsync(focusedKey)">Edit</button>
+                    <button class="close-btn" title="close the large preview (esc)"
+                            @onclick="() => State.FocusFrame(null)"><IconDismiss /></button>
+                </span>
+            </h5>
+            <FramePane />
+        </div>
+        <div class="v-splitter" @onpointerdown="e => BeginSplitterDrag(SplitterKind.Frame, e)"></div>
+    }
+    <div class="main-pane"><div class="main-clip">
         @* No empty state here. A workspace with no game data is a setup that did not finish, and
            the wizard is what finishes one — it opens over this opaquely, so anything written here
            would only ever be read through a backdrop that is not see-through. *@
@@ -619,7 +641,7 @@
         {
             <GroupPane />
         }
-    </div>
+    </div></div>
 </div>
 
 
@@ -1160,11 +1182,12 @@
 
     // ---- Resizable layout (persisted in localStorage) ----
 
-    private enum SplitterKind { None, Sidebar, Props, Set }
+    private enum SplitterKind { None, Sidebar, Props, Set, Frame }
 
     private int _sidebarWidth = 360;
     private int _propsWidth = 340;
     private int _setWidth = 300;
+    private int _frameWidth = 380;
     private bool _libraryOpen = true;
 
     /// <summary>The Item column, closed by its own x. Deliberately NOT persisted and not a
@@ -1188,6 +1211,7 @@
         {
             SplitterKind.Sidebar => _sidebarWidth,
             SplitterKind.Set => _setWidth,
+            SplitterKind.Frame => _frameWidth,
             _ => _propsWidth,
         };
     }
@@ -1204,6 +1228,9 @@
                 break;
             case SplitterKind.Set:
                 _setWidth = Math.Clamp(_dragStartValue + (int)(e.ClientX - _dragOrigin.X), 220, 600);
+                break;
+            case SplitterKind.Frame:
+                _frameWidth = Math.Clamp(_dragStartValue + (int)(e.ClientX - _dragOrigin.X), 260, 900);
                 break;
         }
     }
@@ -1229,8 +1256,8 @@
 
     private async Task PersistLayoutAsync() =>
         await JS.InvokeVoidAsync("localStorage.setItem", "studio-layout",
-            $"v4,{_sidebarWidth},{_propsWidth},{(_libraryOpen ? 1 : 0)}," +
-            $"{State.ItemColumns},{State.FrameThumbSize}");
+            $"v5,{_sidebarWidth},{_propsWidth},{(_libraryOpen ? 1 : 0)}," +
+            $"{State.ItemColumns},{State.FrameThumbSize},{_frameWidth}");
 
     private async Task RestoreLayoutAsync()
     {
@@ -1238,7 +1265,7 @@
         {
             var stored = await JS.InvokeAsync<string?>("localStorage.getItem", "studio-layout");
             var parts = stored?.Split(',');
-            if (parts is { Length: >= 6 } && parts[0] is "v2" or "v3" or "v4")
+            if (parts is { Length: >= 6 } && parts[0] is "v2" or "v3" or "v4" or "v5")
             {
                 if (int.TryParse(parts[1], out var w))
                 {
@@ -1253,13 +1280,17 @@
                 // the two size fields shift left by one. Reading all three means a stored layout
                 // survives both changes rather than silently resetting.
                 _libraryOpen = parts[0] == "v2" ? parts[3] != "1" : parts[3] == "1";
-                var sizeAt = parts[0] == "v4" ? 4 : 5;
+                var sizeAt = parts[0] is "v4" or "v5" ? 4 : 5;
                 if (parts.Length > sizeAt + 1 &&
                     int.TryParse(parts[sizeAt], out var itemSize) &&
                     int.TryParse(parts[sizeAt + 1], out var thumbSize))
                 {
                     State.ItemColumns = itemSize is >= 2 and <= 12 ? itemSize : 5;
                     State.FrameThumbSize = Math.Clamp(thumbSize, 24, 96);
+                }
+                if (parts[0] == "v5" && parts.Length > 6 && int.TryParse(parts[6], out var fw))
+                {
+                    _frameWidth = Math.Clamp(fw, 260, 900);
                 }
             }
         }

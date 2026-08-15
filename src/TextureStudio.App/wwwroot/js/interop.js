@@ -1023,3 +1023,53 @@ window.studioInterop.autoSizePrompt = function (el, force) {
     }
   }, { capture: true });
 })();
+
+// ---- Fourth-column d-pad: arrow keys walk the frames grid while a frame is focused ----
+// Geometry-based: left/right step DOM order (wrapping line to line and around the ends);
+// up/down go to the nearest cell of the adjacent row by centre distance — merged join
+// cells make any columns-count arithmetic wrong, so the rects are the truth. Esc clears.
+window.studioInterop.dpadInit = function (dotnetRef) {
+  window.studioInterop._dpadRef = dotnetRef;
+  if (window.studioInterop._dpadBound) return;
+  window.studioInterop._dpadBound = true;
+  window.addEventListener("keydown", (e) => {
+    const ref = window.studioInterop._dpadRef;
+    if (!ref) return;
+    if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Escape"].includes(e.key)) return;
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+    if (document.querySelector(".lightbox-backdrop, .ctx-backdrop")) return;
+    const grid = document.querySelector(".fgrid[data-focus]");
+    if (!grid) return;
+    const focus = grid.getAttribute("data-focus");
+    if (!focus) return;
+    if (e.key === "Escape") { ref.invokeMethodAsync("DpadEscape"); return; }
+    const cells = [...grid.querySelectorAll(".fgrid-cell[data-key]")];
+    const i = cells.findIndex((c) => c.getAttribute("data-key") === focus);
+    if (i < 0) return;
+    let target = null;
+    if (e.key === "ArrowRight") target = cells[(i + 1) % cells.length];
+    else if (e.key === "ArrowLeft") target = cells[(i - 1 + cells.length) % cells.length];
+    else {
+      const r0 = cells[i].getBoundingClientRect();
+      const cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2;
+      let best = Infinity;
+      for (const c of cells) {
+        if (c === cells[i]) continue;
+        const r = c.getBoundingClientRect();
+        const dy = r.top + r.height / 2 - cy;
+        if (e.key === "ArrowDown" ? dy <= 1 : dy >= -1) continue;
+        const score = Math.abs(dy) * 1000 + Math.abs(r.left + r.width / 2 - cx);
+        if (score < best) { best = score; target = c; }
+      }
+    }
+    if (!target) return;
+    e.preventDefault();
+    target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    ref.invokeMethodAsync("DpadFocus", target.getAttribute("data-key"));
+  });
+};
+
+window.studioInterop.dpadClear = function () {
+  window.studioInterop._dpadRef = null;
+};

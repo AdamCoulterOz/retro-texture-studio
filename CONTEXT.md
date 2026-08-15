@@ -92,7 +92,8 @@ different engine system, out of scope for external textures).
 | `src/TextureStudio.App/Services/StudioState.cs` | ~3k lines: the single app state object. Game/edition resolution, prompt building, job lifecycle, slicing orchestration, URL caches, workspace I/O, persistence. |
 | `src/TextureStudio.App/Pages/GroupPane.razor` | The main area: tabs, group grid (platter), results views, placement tuning. The busiest UI file. |
 | `src/TextureStudio.App/Pages/Home.razor` | Shell: topbar, settings drawers, sidebar/props columns, statusbar. |
-| `src/TextureStudio.App/Pages/{TileGridPane,InspectorPane,JobsPanel,JobToasts,StudioLightbox}.razor` | Items grid, properties, jobs list, toasts, shared lightbox. |
+| `src/TextureStudio.App/Pages/{TileGridPane,InspectorPane,JobsPanel,JobToasts,StudioLightbox}.razor` | Items grid, properties, jobs list, toasts, shared lightbox (style refs only — frames use the fourth column). |
+| `src/TextureStudio.App/Pages/FramePane.razor` | Fourth column: the focused frame large, join-aware, nothing else. |
 | `src/TextureStudio.App/Pages/Icon{Add,Dismiss,Chevron}.razor` | Shared Fluent icon components. |
 | `src/TextureStudio.App/wwwroot/js/interop.js` | All pixel work that must not run in C# (`composeSheet`, `composePngGrid`, `pngPreviewDataUrl`, `annotatePng`, `imageSize`, `copyText`, `autoSizePrompt`), plus two File System Access blocks: the read-write workspace (`ws*`) and the read-only content search root (`content*`). |
 | `src/TextureStudio.Pack/` | CLI: workspace → mod dir, from the game's `PlanPack`. `pack <workspace> [out-dir] [--edition <id>]`. |

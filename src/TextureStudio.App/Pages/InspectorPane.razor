@@ -35,8 +35,7 @@
         // only, and the hero stays a constant, comparable size.
         const int heroPx = 144;
         <div class="item-head">
-        <div class="item-hero" title="click to open large view"
-             @onclick="() => OpenLightbox(item, previewKey)">
+        <div class="item-hero">
             <img src="@State.FrameDisplayUrl(item, previewKey)" alt="preview"
                  style="width:@(heroPx)px;height:auto" />
             @if (item.TileKeys.Count > 1)
@@ -296,70 +295,6 @@
     }
 </div>
 
-@if (_lightboxItem is { } lightboxItem && _lightboxIndex < lightboxItem.TileKeys.Count)
-{
-    var lightboxKey = lightboxItem.TileKeys[_lightboxIndex];
-    var lightboxMeta = State.GetMeta(lightboxKey);
-    <StudioLightbox Title="@(lightboxItem.Name.Length > 0 ? lightboxItem.Name : State.ItemNamePlaceholder(lightboxItem))"
-                    ImageUrl="@State.GetUrl(lightboxKey)"
-                    FrameCount="lightboxItem.TileKeys.Count"
-                    FrameIndex="_lightboxIndex"
-                    OnClose="CloseLightbox"
-                    OnPrev="() => StepLightbox(-1)"
-                    OnNext="() => StepLightbox(+1)"
-                    OnFrameSelect="frame => _lightboxIndex = frame">
-        <LeftContent>
-            <label>Label
-                <span class="alias-row">
-                    <input value="@lightboxMeta.Label"
-                           placeholder="@State.FrameLabelPlaceholder(lightboxKey)"
-                           @onchange="e => { lightboxMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
-                    <button class="icon-btn @(AliasVisible(lightboxMeta) ? "active" : "")"
-                            title="prompt alias: safer alternate terms for AI prompts only"
-                            @onclick:preventDefault @onclick="() => ToggleAlias(lightboxMeta)"><IconIncognito /></button>
-                </span>
-            </label>
-            @if (State.CanonicalHint(lightboxKey) is { } lightboxCanonical)
-            {
-                <span class="hint canonical-hint" title="the engine's own facts about this frame">@lightboxCanonical</span>
-            }
-            @if (AliasVisible(lightboxMeta))
-            {
-                <input class="alias-input" value="@(lightboxMeta.GenerationAlias ?? string.Empty)"
-                       placeholder="Prompt alias to provide safer alternate terms which might get blocked"
-                       @onchange="e => { lightboxMeta.GenerationAlias = string.IsNullOrWhiteSpace((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }" />
-            }
-            <label>Role
-                <select value="@lightboxMeta.Role.ToString()"
-                        @onchange="e => SetRole(lightboxKey, lightboxMeta, (string?)e.Value)">
-                    <option value="@nameof(PairRole.Unclassified)">unclassified</option>
-                    <option value="@nameof(PairRole.Light)">light (pair source)</option>
-                    <option value="@nameof(PairRole.DerivedDark)">derived dark</option>
-                    <option value="@nameof(PairRole.AlternateDark)">alternate dark</option>
-                    <option value="@nameof(PairRole.Unique)">unique</option>
-                </select>
-            </label>
-            @if (State.VersionsFor(lightboxKey) is { Count: > 1 } lightboxVersions)
-            {
-                @* Numbered chips, same design as a group's revisions. Forward order so they read
-                   1 -> N left to right, VersionsFor returns oldest-first, so no reversing. *@
-                <div class="revisions">
-                    @for (var v = 0; v < lightboxVersions.Count; v++)
-                    {
-                        var version = lightboxVersions[v];
-                        var number = v + 1;
-                        <button class="revision-chip @(State.GetMeta(lightboxKey).ActiveVersionId == version.Id ? "active" : "")"
-                                title="@version.Kind · @version.Created.ToString("d MMM HH:mm") · @version.GroupName"
-                                @onclick="() => State.SwitchTileVersionAsync(lightboxKey, version)">
-                            @number
-                        </button>
-                    }
-                </div>
-            }
-        </LeftContent>
-    </StudioLightbox>
-}
-
 @code {
     /// <summary>Which item each collapsed field was opened for. Held per item id rather than
     /// as a bare bool so selecting a different item re-collapses rather than inheriting the
@@ -403,9 +338,6 @@
     private bool AliasVisible(TileMeta meta) =>
         _aliasOpen.Contains(meta) || meta.GenerationAlias is { Length: > 0 };
 
-    private TileItem? _lightboxItem;
-    private int _lightboxIndex;
-
     protected override void OnInitialized()
     {
         // No cycling timer: it re-rendered this whole pane every 150ms whenever a
@@ -424,24 +356,6 @@
         item.PrimaryKey is { Length: > 0 } primary && item.TileKeys.Contains(primary)
             ? primary
             : item.TileKeys[0];
-
-    private void OpenLightbox(TileItem item, string currentKey)
-    {
-        _lightboxItem = item;
-        _lightboxIndex = Math.Max(0, item.TileKeys.IndexOf(currentKey));
-    }
-
-    private void CloseLightbox() => _lightboxItem = null;
-
-    private void StepLightbox(int direction)
-    {
-        if (_lightboxItem is null)
-        {
-            return;
-        }
-        var count = _lightboxItem.TileKeys.Count;
-        _lightboxIndex = (_lightboxIndex + direction + count) % count;
-    }
 
     /// <summary>Light-marked sibling frames of the same item — the candidates a derived dark
     /// can source from.</summary>

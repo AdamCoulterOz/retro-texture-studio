@@ -592,6 +592,42 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>The newest job holding a placement session for this frame — the door back
+    /// into Adjust &amp; Apply for its baked position and size. Joined frames match through
+    /// their run's member list.</summary>
+    public GenerationJob? PlacementJobFor(string key) =>
+        Jobs.Where(j =>
+                (j.Placements?.Any(p => p.TileKey == key || p.JoinKeys?.Contains(key) == true) ?? false) ||
+                (j.PendingPlacements?.Any(r => r.TileKey == key || r.JoinKeys?.Contains(key) == true) ?? false))
+            .OrderByDescending(j => j.Created)
+            .FirstOrDefault();
+
+    // One-shot handoff to the placement workbench: the next time it seeds its focus it
+    // lands on this frame instead of the first placement.
+    private string? _placementFocusRequest;
+
+    public void RequestPlacementFocus(string key) => _placementFocusRequest = key;
+
+    public string? TakePlacementFocusRequest()
+    {
+        var key = _placementFocusRequest;
+        _placementFocusRequest = null;
+        return key;
+    }
+
+    /// <summary>The fourth column's Edit: reopen the job that baked this frame straight
+    /// into Adjust &amp; Apply, landed on this frame.</summary>
+    public async Task EditFramePlacementAsync(string key)
+    {
+        if (PlacementJobFor(key) is not { } job)
+        {
+            SetStatus("No redraw session holds this frame yet — generate and apply a sheet first.");
+            return;
+        }
+        RequestPlacementFocus(key);
+        await SelectJobAsync(job);
+    }
+
     public void SelectJob(GenerationJob job) => _ = SelectJobAsync(job);
 
     public async Task SelectJobAsync(GenerationJob job)
@@ -1894,6 +1930,39 @@ public sealed class StudioState(
     /// and switching sets returns to Frames, so the segment always describes what's
     /// visible.</summary>
     public bool SheetViewOpen { get; set; }
+
+    /// <summary>The frame the fourth column shows large — the last one clicked (or d-pad
+    /// stepped to) in the frames grid. Esc or the column's × clears it.</summary>
+    public string? FocusedFrameKey { get; private set; }
+
+    public void FocusFrame(string? key)
+    {
+        if (FocusedFrameKey != key)
+        {
+            FocusedFrameKey = key;
+            Notify();
+        }
+    }
+
+    /// <summary>The focused frame only while the grid showing it is actually open — the
+    /// fourth column keys off this, so a stale focus (different set opened, frame moved,
+    /// Sheet view up) hides the preview instead of showing an orphan, and coming back
+    /// restores it.</summary>
+    public string? VisibleFocusedFrame
+    {
+        get
+        {
+            if (FocusedFrameKey is not { } key || SelectedItem is not { } item ||
+                ReferencesSelected || SheetViewOpen)
+            {
+                return null;
+            }
+            var frames = SpareSelected
+                ? UnassignedFrames(item)
+                : SelectedSet is { } set && item.FrameSets.Contains(set) ? set.TileKeys : null;
+            return frames is not null && frames.Contains(key) ? key : null;
+        }
+    }
 
     public void CloseSheetView()
     {

@@ -1,5 +1,7 @@
 @implements IDisposable
+@using Microsoft.JSInterop
 @inject StudioState State
+@inject IJSRuntime JS
 
 @* Third column: one frame set of the selected item in detail — what it is called, what kind
    of set it is, what it depicts, and what each frame is called within it. The kind is
@@ -177,7 +179,39 @@
     {
         State.OnChange -= StateHasChanged;
         _animationTimer?.Dispose();
+        _ = JS.InvokeVoidAsync("studioInterop.dpadClear");
+        _dpadRef?.Dispose();
     }
+
+    // ---- D-pad: arrow keys walk the frames grid, driving the fourth-column preview ----
+    // The geometry lives in JS (merged join cells break any columns-count arithmetic); it
+    // calls back with the landing frame's key. Registered once for the pane's lifetime —
+    // the handler no-ops whenever no frame is focused or no grid is showing.
+
+    private DotNetObjectReference<SetPane>? _dpadRef;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _dpadRef = DotNetObjectReference.Create(this);
+            await JS.InvokeVoidAsync("studioInterop.dpadInit", _dpadRef);
+        }
+    }
+
+    [JSInvokable]
+    public void DpadFocus(string key)
+    {
+        _gridSel.Clear();
+        _gridSel.Add(key);
+        _gridAnchor = key;
+        ExpandSelectionToJoins();
+        State.FocusFrame(key);
+        StateHasChanged();
+    }
+
+    [JSInvokable]
+    public void DpadEscape() => State.FocusFrame(null);
 
     private ItemReference? _dragRef;
 
@@ -196,7 +230,8 @@
     private RenderFragment FrameGrid(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
     {
         PruneGridSelection(frames);
-        <div class="fgrid" style="--fgrid-cell:@(State.FrameGridPx)px">
+        <div class="fgrid" style="--fgrid-cell:@(State.FrameGridPx)px"
+             data-focus="@State.FocusedFrameKey">
             @foreach (var (key, index) in frames.Select((k, i) => (k, i)))
             {
                 var cellKey = key;
@@ -214,7 +249,7 @@
                 {
                     var join = joinHere;
                     var joined = join.Keys.All(_gridSel.Contains);
-                    <div class="fgrid-cell joined @(joined ? "sel" : "")"
+                    <div class="fgrid-cell joined @(joined ? "sel" : "")" data-key="@cellKey"
                          style="@(join.Vertical ? "" : "grid-column: span 2")"
                          @oncontextmenu:preventDefault
                          @oncontextmenu="e => OpenGridMenu(e, cellKey)"
@@ -235,7 +270,7 @@
                     </div>
                     continue;
                 }
-                <div class="fgrid-cell @(_gridSel.Contains(cellKey) ? "sel" : "")"
+                <div class="fgrid-cell @(_gridSel.Contains(cellKey) ? "sel" : "")" data-key="@cellKey"
                      @oncontextmenu:preventDefault
                      @oncontextmenu="e => OpenGridMenu(e, cellKey)"
                      @ondrop:stopPropagation
@@ -337,6 +372,8 @@
 
     private void GridClick(MouseEventArgs e, string key, List<string> frames)
     {
+        // Every click also focuses: the fourth-column preview tracks the last frame touched.
+        State.FocusFrame(key);
         if (e.ShiftKey && _gridAnchor is not null)
         {
             var a = frames.IndexOf(_gridAnchor);
@@ -435,6 +472,7 @@
             _gridAnchor = key;
         }
         ExpandSelectionToJoins();
+        State.FocusFrame(key);
         _gridMenuKey = key;
         _gridMenuX = e.ClientX;
         _gridMenuY = e.ClientY;

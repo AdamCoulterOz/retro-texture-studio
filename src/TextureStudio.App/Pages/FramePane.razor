@@ -1,0 +1,28 @@
+@implements IDisposable
+@inject StudioState State
+
+@* The fourth column's body: the focused frame, as large as the column allows — a join
+   shows whole, as the one virtual sprite it is everywhere else. Deliberately nothing
+   else: the name, label and set already live in the columns to the left. *@
+<div class="pane frame-pane">
+    @if (State.SelectedItem is { } item && State.VisibleFocusedFrame is { } key)
+    {
+        <div class="frame-stage-wrap">
+            @if (State.JoinFor(item, key) is { } join)
+            {
+                <img class="frame-stage-img" src="@State.GetJoinUrl(join)" alt="@key"
+                     title="@string.Join(" + ", join.Keys)" />
+            }
+            else
+            {
+                <img class="frame-stage-img" src="@State.GetUrl(key)" alt="@key" title="@key" />
+            }
+        </div>
+    }
+</div>
+
+@code {
+    protected override void OnInitialized() => State.OnChange += StateHasChanged;
+
+    public void Dispose() => State.OnChange -= StateHasChanged;
+}
