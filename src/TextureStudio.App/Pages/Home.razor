@@ -572,6 +572,18 @@
                         ? (State.SelectedItem.FrameSets.Count == 0 ? "Frames" : "Unassigned")
                         : StudioState.SetKindLabel(State.SelectedSet!.Kind))
                 <span class="size-controls" @onclick:stopPropagation>
+                    @* The column's two faces, from its own title bar: the frames grid, or
+                       the set's redraw sheet. Not offered for references. *@
+                    @if (!State.ReferencesSelected)
+                    {
+                        <div class="seg view-seg">
+                            <button class="seg-btn seg-text @(!State.SheetViewOpen ? "active" : "")"
+                                    @onclick="State.CloseSheetView">Frames</button>
+                            <button class="seg-btn seg-text @(State.SheetViewOpen ? "active" : "")"
+                                    title="this set's redraw sheet — arrange the layout, join runs, Generate"
+                                    @onclick="State.OpenSheetViewForSelection">Sheet</button>
+                        </div>
+                    }
                     <div class="seg zoom-seg">
                         <button class="seg-btn" title="smaller frames" @onclick="() => BumpSize(2, -1)"><IconSubtract /></button>
                         <button class="seg-btn" title="larger frames" @onclick="() => BumpSize(2, 1)"><IconAdd /></button>

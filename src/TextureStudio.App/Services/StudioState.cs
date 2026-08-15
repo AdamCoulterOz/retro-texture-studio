@@ -1815,6 +1815,31 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>Open (or adopt) the redraw sheet for whatever the set column is showing —
+    /// the selected set, or the spare frames. The title-bar segment's Sheet half.</summary>
+    public void OpenSheetViewForSelection()
+    {
+        if (SelectedItem is not { } item)
+        {
+            return;
+        }
+        if (SelectedSet is { } set && item.FrameSets.Contains(set))
+        {
+            OpenFrameSheet(item, set.Name, set.TileKeys, $"set:{item.Id}:{set.Id}");
+        }
+        else if (SpareSelected)
+        {
+            OpenFrameSheet(item, item.FrameSets.Count == 0 ? "" : "unassigned",
+                UnassignedFrames(item), $"item:{item.Id}");
+        }
+        else
+        {
+            return;
+        }
+        SheetViewOpen = true;
+        Notify();
+    }
+
     /// <summary>Set-card cell size in the item column — the − / + there resize only this.</summary>
     public int SetCardPx { get; set; } = 84;
 

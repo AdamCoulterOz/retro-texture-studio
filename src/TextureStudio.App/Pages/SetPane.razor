@@ -57,7 +57,6 @@
            One grid serves the spare frames and every named set (below); the spare view
            just has no name/kind/description, because it is not a set. *@
         var spareFrames = State.UnassignedFrames(spareItem);
-        @ViewSegment(spareItem, null, spareFrames)
         @if (State.SheetViewOpen)
         {
             <SheetPanel />
@@ -82,7 +81,6 @@
     }
     else
     {
-        @ViewSegment(item, frameSet, frameSet.TileKeys)
         @if (State.SheetViewOpen)
         {
             <SheetPanel />
@@ -172,37 +170,6 @@
     }
 
     private ItemReference? _dragRef;
-
-    // ---- The two faces of the column: frames, or the set's redraw sheet ----
-
-    /// <summary>The segmented control at the column's top. Sheet opens (or adopts) the
-    /// owned redraw sheet for what is being looked at — the same OpenFrameSheet the item
-    /// column's buttons used when the sheet lived in the main window.</summary>
-    private RenderFragment ViewSegment(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
-    {
-        <div class="seg view-seg">
-            <button class="seg-btn @(!State.SheetViewOpen ? "active" : "")"
-                    @onclick="State.CloseSheetView">Frames</button>
-            <button class="seg-btn @(State.SheetViewOpen ? "active" : "")"
-                    title="this set's redraw sheet — arrange the layout, join runs, Generate"
-                    @onclick="() => OpenSheetView(item, owner, frames)">Sheet</button>
-        </div>
-    };
-
-    private void OpenSheetView(TileItem item, FrameSet? owner, List<string> frames)
-    {
-        if (owner is not null)
-        {
-            State.OpenFrameSheet(item, owner.Name, owner.TileKeys, $"set:{item.Id}:{owner.Id}");
-        }
-        else
-        {
-            State.OpenFrameSheet(item, item.FrameSets.Count == 0 ? "" : "unassigned",
-                frames, $"item:{item.Id}");
-        }
-        State.SheetViewOpen = true;
-        State.Notify();
-    }
 
     // ---- The frame grid: one selectable, fileable view for the spare frames and every set ----
     // Selection is the grid's own; the moves go through StudioState so a drag to the item
