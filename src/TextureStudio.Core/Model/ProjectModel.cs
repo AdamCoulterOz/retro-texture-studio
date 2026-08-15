@@ -140,11 +140,23 @@ public enum FrameSetKind
 /// platter, the composed sheet, the slice.</summary>
 public sealed class FrameJoin
 {
-    /// <summary>Member tile keys in reading order. Must be contiguous in the set's own
-    /// frame order — the layout places them as one block.</summary>
+    /// <summary>Member tile keys in reading order (row-major for a grid). Must be
+    /// contiguous in the set's own frame order — the layout places them as one block.</summary>
     public List<string> Keys { get; set; } = [];
     /// <summary>False: members sit left→right. True: stacked top→bottom.</summary>
     public bool Vertical { get; set; }
+    /// <summary>Column count for a GRID join — the double join: horizontal runs stacked
+    /// vertically. 0 (the default, and every join saved before grids existed) derives the
+    /// shape from <see cref="Vertical"/> instead.</summary>
+    public int Columns { get; set; }
+
+    /// <summary>Effective column count: every join is a grid — one row, one column, or
+    /// many of each.</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Cols => Columns > 1 ? Columns : Vertical ? 1 : Math.Max(1, Keys.Count);
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int Rows => (Keys.Count + Cols - 1) / Cols;
 }
 
 public sealed class FrameSet
@@ -459,6 +471,8 @@ public sealed class PlacementRecord
     /// sprite; null for an ordinary single tile.</summary>
     public List<string>? JoinKeys { get; set; }
     public bool JoinVertical { get; set; }
+    /// <summary>Column count when the join is a grid; 0 for flat runs.</summary>
+    public int JoinColumns { get; set; }
     public double AnchorX { get; set; } = 0.5;
     public double AnchorY { get; set; } = 0.5;
     public double BoundsX { get; set; }

@@ -2001,3 +2001,25 @@ Preview is off. Invalidation now sweeps composite join keys by membership,
 so an apply reaches joined frames too. The approved strip gets its own
 "joinr|" raw-redraw stitch — approved art should never follow a display
 toggle.
+
+## 2026-08-15: The Double Join
+
+Horizontally joined pieces needed to join vertically — a banner is rows of
+runs, and a flat member list with one orientation cannot say that. So every
+join became a grid: FrameJoin.Columns makes Keys row-major (0 keeps the old
+flat meaning), and a horizontal run is just one row, a vertical run one
+column.
+
+The packer places grid members at prefix sums of column widths and row
+heights, butted on both axes — and stamps each run member with its lead key,
+because grouping by geometry cannot survive a grid: the second row starts
+below-left of the first row's end, exactly where an unrelated flush
+neighbour might sit. ComposeGroups follows the stamp on new manifests and
+keeps the old walk for stored ones. StitchGrid assembles rows then stacks
+them; the bake split inverts it, row bands off the top then columns out of
+each band; join URL keys carry their column count.
+
+Authoring is the same two menu items: selecting equal-width horizontal runs
+and joining above/below stacks them into a grid (equal-height vertical runs
+butt side by side the same way); the merged cell wears ⊞. Un-join dissolves
+the whole grid back to singles.

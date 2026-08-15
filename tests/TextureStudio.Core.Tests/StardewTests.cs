@@ -984,6 +984,60 @@ public class StardewTests
         Assert.Equal(["a", "b"], stack.Select(c => c.TileKey));
     }
 
+    /// <summary>The double join: a grid run butts on BOTH axes — members at prefix sums
+    /// of column widths and row heights, no gutters inside the block — and the compose
+    /// regrouping keeps all four together through the RunLead the packer stamps.</summary>
+    [Fact]
+    public void PlanLayoutRuns_PacksAGridJoin()
+    {
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["a", "b", "c", "d"], unitPx: 64, gutterPx: 8,
+            joins: [new JoinRun(["a", "b", "c", "d"], Columns: 2)]);
+        var cells = planned.Manifest.Cells.ToDictionary(c => c.TileKey);
+        Assert.Equal(cells["a"].X + cells["a"].W, cells["b"].X);   // butted rightward
+        Assert.Equal(cells["a"].Y, cells["b"].Y);
+        Assert.Equal(cells["a"].X, cells["c"].X);                  // butted downward
+        Assert.Equal(cells["a"].Y + cells["a"].H, cells["c"].Y);
+        Assert.Equal(cells["b"].X, cells["d"].X);
+        Assert.Equal(cells["c"].Y, cells["d"].Y);
+        var group = Assert.Single(SheetComposer.ComposeGroups(planned.Manifest.Cells));
+        Assert.Equal(["a", "b", "c", "d"], group.Select(c => c.TileKey));
+    }
+
+    /// <summary>A grid's second row starts below-left of the first row's END — geometry no
+    /// pairwise walk can follow — and neighbouring loose tiles pack flush against the
+    /// block. Only the RunLead stamp keeps the grid whole without swallowing the
+    /// neighbours.</summary>
+    [Fact]
+    public void ComposeGroups_KeepsAGridWholeAmongNeighbours()
+    {
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["a", "b", "c", "d", "e", "f"], unitPx: 64, gutterPx: 8,
+            joins: [new JoinRun(["a", "b", "c", "d"], Columns: 2)]);
+        var groups = SheetComposer.ComposeGroups(planned.Manifest.Cells);
+        var grid = Assert.Single(groups, g => g.Count > 1);
+        Assert.Equal(["a", "b", "c", "d"], grid.Select(c => c.TileKey));
+        Assert.Equal(3, groups.Count);   // the grid, e, f
+    }
+
+    [Fact]
+    public void StitchGrid_AssemblesRowMajor()
+    {
+        RgbaImage Tile(byte r, byte g)
+        {
+            var tile = new RgbaImage(16, 16);
+            tile.Fill(r, g, 0);
+            return tile;
+        }
+        var stitched = SheetComposer.StitchGrid(
+            [Tile(200, 0), Tile(0, 200), Tile(50, 0), Tile(0, 50)], columns: 2);
+        Assert.Equal((32, 32), (stitched.Width, stitched.Height));
+        Assert.Equal(200, stitched.Pixels[stitched.Offset(8, 8)]);        // a top-left
+        Assert.Equal(200, stitched.Pixels[stitched.Offset(24, 8) + 1]);   // b top-right
+        Assert.Equal(50, stitched.Pixels[stitched.Offset(8, 24)]);        // c bottom-left
+        Assert.Equal(50, stitched.Pixels[stitched.Offset(24, 24) + 1]);   // d bottom-right
+    }
+
     [Fact]
     public void StitchRun_StacksVerticalMembers()
     {

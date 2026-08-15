@@ -142,6 +142,8 @@ public sealed class SlicePlacement
     /// virtual sprite is aligned as one and only split back into members at apply time.</summary>
     public List<string>? JoinKeys { get; init; }
     public bool JoinVertical { get; init; }
+    /// <summary>Column count when the join is a grid; 0 for flat runs.</summary>
+    public int JoinColumns { get; init; }
 
     /// <summary>What auto-normalize would do — the initial value and the reset target.</summary>
     public SpritePlacement Auto { get; init; } = SpritePlacement.Identity;

@@ -354,7 +354,7 @@
                                          @onkeyup="PlacementKeyUp">
                                         <img class="placement-ghost @(_showOriginal ? "solo" : "")"
                                              src="@(focus.JoinKeys is { Count: > 1 } ghostJoin
-                                                 ? State.GetJoinOriginalUrl(ghostJoin, focus.JoinVertical)
+                                                 ? State.GetJoinOriginalUrl(ghostJoin, focus.JoinVertical, focus.JoinColumns)
                                                  : State.GetOriginalUrl(focus.TileKey))"
                                              alt="original" draggable="false" />
                                         @if (focus.PreviewUrl is not null && !_showOriginal)

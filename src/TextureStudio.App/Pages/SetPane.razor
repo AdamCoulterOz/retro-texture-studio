@@ -250,13 +250,15 @@
                     var join = joinHere;
                     var joined = join.Keys.All(_gridSel.Contains);
                     <div class="fgrid-cell joined @(joined ? "sel" : "")" data-key="@cellKey"
-                         style="@(join.Vertical ? "" : "grid-column: span 2")"
+                         style="@(join.Cols > 1 ? "grid-column: span 2" : "")"
                          @oncontextmenu:preventDefault
                          @oncontextmenu="e => OpenGridMenu(e, cellKey)"
                          @ondrop:stopPropagation
                          @ondrop="() => DropOnGridCell(item, owner, cellIndex)">
                         <span class="join-mark"
-                              title="joined @(join.Vertical ? "above/below" : "left/right") — these frames form one image">@(join.Vertical ? "\u2195" : "\u2194")</span>
+                              title="@(join.Rows > 1 && join.Cols > 1
+                                         ? $"joined as a {join.Cols}\u00d7{join.Rows} grid — these frames form one image"
+                                         : $"joined {(join.Vertical ? "above/below" : "left/right")} — these frames form one image")">@(join.Rows > 1 && join.Cols > 1 ? "\u229e" : join.Vertical ? "\u2195" : "\u2194")</span>
                         <img src="@State.GetJoinUrl(join)" alt="@join.Keys[0]"
                              loading="lazy" decoding="async"
                              title="@string.Join(" + ", join.Keys)"
@@ -532,14 +534,60 @@
         {
             return;
         }
-        // A join demands adjacency, so joining IS an ordering statement: the members pull
-        // together at the first member's slot, in their current relative order. Any two
-        // frames anywhere in the set can join.
-        var anchor = owner.TileKeys.IndexOf(keys[0]);
-        owner.TileKeys.RemoveAll(keys.Contains);
-        owner.TileKeys.InsertRange(Math.Min(anchor, owner.TileKeys.Count), keys);
-        owner.Joins.RemoveAll(j => j.Keys.Any(keys.Contains));
-        owner.Joins.Add(new FrameJoin { Keys = keys, Vertical = vertical });
+        // The selection as UNITS: an existing join is one unit (whole, in set order), a
+        // lone frame its own. Stacking equal-width horizontal runs the other way — or
+        // butting equal-height vertical runs side by side — makes a GRID join, the double
+        // join, instead of dissolving the runs into one flat strip.
+        var units = new List<FrameJoin>();
+        var seen = new HashSet<string>();
+        foreach (var key in keys)
+        {
+            if (!seen.Add(key))
+            {
+                continue;
+            }
+            if (owner.Joins.FirstOrDefault(j => j.Keys.Contains(key)) is { } existing)
+            {
+                seen.UnionWith(existing.Keys);
+                units.Add(existing);
+            }
+            else
+            {
+                units.Add(new FrameJoin { Keys = [key] });
+            }
+        }
+        int columns;
+        List<string> ordered;
+        if (vertical && units.Count >= 2 && units[0].Keys.Count > 1 &&
+            units.All(u => u.Rows == 1 && u.Keys.Count == units[0].Keys.Count))
+        {
+            // Horizontal runs of equal width, stacked: the rows of a grid, row-major.
+            columns = units[0].Keys.Count;
+            ordered = units.SelectMany(u => u.Keys).ToList();
+        }
+        else if (!vertical && units.Count >= 2 && units[0].Keys.Count > 1 &&
+                 units.All(u => u.Cols == 1 && u.Keys.Count == units[0].Keys.Count))
+        {
+            // Vertical runs of equal height, side by side: the columns of a grid — the
+            // keys reorder row-major so every consumer downstream reads one shape.
+            columns = units.Count;
+            ordered = Enumerable.Range(0, units[0].Keys.Count)
+                .SelectMany(r => units.Select(u => u.Keys[r]))
+                .ToList();
+        }
+        else
+        {
+            // A join demands adjacency, so joining IS an ordering statement: the members
+            // pull together at the first member's slot, in their current relative order.
+            // Any frames anywhere in the set can join.
+            columns = 0;
+            ordered = keys;
+        }
+        var anchor = owner.TileKeys.IndexOf(ordered[0]);
+        owner.TileKeys.RemoveAll(ordered.Contains);
+        owner.TileKeys.InsertRange(Math.Min(anchor, owner.TileKeys.Count), ordered);
+        owner.Joins.RemoveAll(j => j.Keys.Any(ordered.Contains));
+        owner.Joins.Add(new FrameJoin { Keys = ordered, Vertical = vertical, Columns = columns });
         StudioState.ValidateJoins(owner);
         State.Notify();
     }

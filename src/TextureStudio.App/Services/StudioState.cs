@@ -709,6 +709,7 @@ public sealed class StudioState(
                 TrimPx = record.TrimPx,
                 JoinKeys = record.JoinKeys,
                 JoinVertical = record.JoinVertical,
+                JoinColumns = record.JoinColumns,
             };
             placement.PreviewUrl = await TrimmedPreviewAsync(placement);
             restored.Add(placement);
@@ -771,8 +772,9 @@ public sealed class StudioState(
 
     /// <summary>A joined bake cut back into its member tiles: sequential crops along the
     /// stitch axis at each member's native footprint x factor, matching StitchRun's own
-    /// geometry (horizontal members bottom-aligned, vertical members left-aligned). A
-    /// plain placement passes through untouched.</summary>
+    /// geometry (horizontal members bottom-aligned, vertical members left-aligned). A grid
+    /// bake splits twice, exactly inverting StitchGrid: row bands off the top, then columns
+    /// out of each band. A plain placement passes through untouched.</summary>
     private List<(string Key, RgbaImage Image)> SplitJoinedBake(SlicePlacement placement, RgbaImage baked)
     {
         if (placement.JoinKeys is not { Count: > 1 } members)
@@ -780,6 +782,28 @@ public sealed class StudioState(
             return [(placement.TileKey, baked)];
         }
         var parts = new List<(string, RgbaImage)>(members.Count);
+        if (placement.JoinColumns > 1 && placement.JoinColumns < members.Count)
+        {
+            var bandY = 0;
+            foreach (var band in members.Chunk(placement.JoinColumns))
+            {
+                var bandH = Math.Min(
+                    band.Max(k => GetOriginal(k).Height) * UpscaleFactor, baked.Height);
+                var y0 = Math.Min(bandY, baked.Height - bandH);
+                var bandX = 0;
+                foreach (var member in band)
+                {
+                    var native = GetOriginal(member);
+                    var w = Math.Min(native.Width * UpscaleFactor, baked.Width);
+                    var h = Math.Min(native.Height * UpscaleFactor, bandH);
+                    parts.Add((member,
+                        baked.Crop(Math.Min(bandX, baked.Width - w), y0 + bandH - h, w, h)));
+                    bandX += w;
+                }
+                bandY += bandH;
+            }
+            return parts;
+        }
         var offset = 0;
         foreach (var member in members)
         {
@@ -819,6 +843,7 @@ public sealed class StudioState(
             TrimPx = p.TrimPx,
             JoinKeys = p.JoinKeys,
             JoinVertical = p.JoinVertical,
+            JoinColumns = p.JoinColumns,
             AnchorX = p.AnchorX,
             AnchorY = p.AnchorY,
             BoundsX = p.BoundsX,
@@ -2324,21 +2349,26 @@ public sealed class StudioState(
     {
         var parts = cacheKey.Split('|');
         var memberKeys = parts[2].Split(',');
-        return SheetComposer.StitchRun(
+        return SheetComposer.StitchGrid(
             memberKeys.Select(k => parts[0] switch
             {
                 "joino" => GetOriginal(k),
                 "joinr" => GetRedraw(k) ?? GetOriginal(k),
                 _ => RedrawnDisplay(k),
             }).ToList(),
-            vertical: parts[1] == "v");
+            columns: int.Parse(parts[1][1..]));
     }
+
+    /// <summary>Column count a join's cache key carries: every join is a grid — one row,
+    /// one column, or many of each — so the key needs exactly one number.</summary>
+    private static int JoinCols(IReadOnlyList<string> keys, bool vertical, int columns) =>
+        columns > 1 ? columns : vertical ? 1 : Math.Max(1, keys.Count);
 
     /// <summary>The stitched ORIGINALS of a join — the alignment ghost for a joined
     /// placement, so the parts are positioned together against the true combined art.</summary>
-    public string? GetJoinOriginalUrl(IReadOnlyList<string> keys, bool vertical)
+    public string? GetJoinOriginalUrl(IReadOnlyList<string> keys, bool vertical, int columns = 0)
     {
-        var cacheKey = $"joino|{(vertical ? "v" : "h")}|{string.Join(',', keys)}";
+        var cacheKey = $"joino|g{JoinCols(keys, vertical, columns)}|{string.Join(',', keys)}";
         if (_urlCache.TryGetValue(cacheKey, out var url))
         {
             return url;
@@ -2357,9 +2387,9 @@ public sealed class StudioState(
     {
         if (!(ShowRedraw && join.Keys.Any(HasRedrawnArt)))
         {
-            return GetJoinOriginalUrl(join.Keys, join.Vertical);
+            return GetJoinOriginalUrl(join.Keys, join.Vertical, join.Columns);
         }
-        var cacheKey = $"join|{(join.Vertical ? "v" : "h")}|{string.Join(',', join.Keys)}";
+        var cacheKey = $"join|g{join.Cols}|{string.Join(',', join.Keys)}";
         if (_urlCache.TryGetValue(cacheKey, out var url))
         {
             return url;
@@ -2371,9 +2401,9 @@ public sealed class StudioState(
     /// <summary>RAW-redraw join URL — the stitched approved art, ignoring the Preview
     /// toggle and display darkening; the join twin of <see cref="GetRedrawUrl"/> for the
     /// approved-frames strip.</summary>
-    public string? GetJoinRedrawUrl(IReadOnlyList<string> keys, bool vertical)
+    public string? GetJoinRedrawUrl(IReadOnlyList<string> keys, bool vertical, int columns = 0)
     {
-        var cacheKey = $"joinr|{(vertical ? "v" : "h")}|{string.Join(',', keys)}";
+        var cacheKey = $"joinr|g{JoinCols(keys, vertical, columns)}|{string.Join(',', keys)}";
         if (_urlCache.TryGetValue(cacheKey, out var url))
         {
             return url;
@@ -2568,13 +2598,16 @@ public sealed class StudioState(
         {
             var lead = run[0];
             var isSprite = Game.KindOf(lead.TileKey) == TileKind.Cutout;
-            var vertical = lead.SeamlessVertical;
+            // Geometry, not flags: the lead band's cell count IS the run's column count (a
+            // horizontal run is all one band, a vertical run a single column, a grid its
+            // first row), and the union rect below covers every shape the same way.
+            var cols = run.Count(c => c.Y == lead.Y);
             var art = run.Count == 1
                 ? Prepared(lead.TileKey)
                 // A joined run is ONE image: stitch the members and (for sprites) matte the
                 // whole thing once. Matting each half separately put a band of magenta
                 // through the middle of every joined bear.
-                : SheetComposer.StitchRun(run.Select(c => Prepared(c.TileKey)).ToList(), vertical);
+                : SheetComposer.StitchGrid(run.Select(c => Prepared(c.TileKey)).ToList(), cols);
             if (isSprite)
             {
                 // Show the model what we want back: sprite art inset with matte clearly
@@ -2584,8 +2617,8 @@ public sealed class StudioState(
                 art = InsetIntoMatte(art);
             }
             return (lead.X, lead.Y,
-                    vertical ? lead.W : run.Sum(c => c.W),
-                    vertical ? run.Sum(c => c.H) : lead.H,
+                    run.Max(c => c.X + c.W) - lead.X,
+                    run.Max(c => c.Y + c.H) - lead.Y,
                     art.Width, art.Height, art.Pixels, isSprite);
         });
         var png = await codec.ComposeSheetAsync(
@@ -2640,7 +2673,7 @@ public sealed class StudioState(
 
     /// <summary>The group's joins in the composer's shape.</summary>
     private static List<JoinRun> JoinRunsOf(TileGroup group) =>
-        group.Joins.Select(j => new JoinRun(j.Keys, j.Vertical)).ToList();
+        group.Joins.Select(j => new JoinRun(j.Keys, j.Vertical, j.Columns)).ToList();
 
     /// <summary>Predicted square cell-grid side and API size preset for a group, without
     /// composing — shown on the Generate button.</summary>
@@ -2876,12 +2909,13 @@ public sealed class StudioState(
             // positioned together — and only splits back into members at apply time. It is
             // sliced as one box spanning the run, against the stitched originals.
             var joined = run.Count > 1;
-            var vertical = lead.SeamlessVertical;
+            // Same geometry read as the compose: lead-band count = columns, union = box.
+            var runCols = run.Count(c => c.Y == lead.Y);
             var cell = joined
                 ? lead with
                 {
-                    W = vertical ? lead.W : run.Sum(c => c.W),
-                    H = vertical ? run.Sum(c => c.H) : lead.H,
+                    W = run.Max(c => c.X + c.W) - lead.X,
+                    H = run.Max(c => c.Y + c.H) - lead.Y,
                     Seamless = false,
                     SeamlessVertical = false,
                 }
@@ -2891,8 +2925,8 @@ public sealed class StudioState(
             // ceiling composes lower — so this is where the slicer's resampling earns its keep,
             // and where the two agree it is a straight 1:1 round trip.
             var original = joined
-                ? SheetComposer.StitchRun(
-                    run.Select(c => GetOriginal(c.TileKey)).ToList(), vertical)
+                ? SheetComposer.StitchGrid(
+                    run.Select(c => GetOriginal(c.TileKey)).ToList(), runCols)
                 : GetOriginal(lead.TileKey);
             var result = SheetSlicer.SliceCell(
                 sheet, background, job.Manifest, cell,
@@ -2911,7 +2945,8 @@ public sealed class StudioState(
                 result.UsedFallback, result.WrapError,
                 originalOverride: joined ? original : null,
                 joinKeys: joined ? run.Select(c => c.TileKey).ToList() : null,
-                joinVertical: joined && vertical));
+                joinVertical: joined && runCols == 1,
+                joinColumns: joined ? runCols : 0));
         }
         job.Sheet = null;
         job.Placements = placements;
@@ -2932,7 +2967,7 @@ public sealed class StudioState(
         string tileKey, RgbaImage keyed, bool isSprite, string keyMode,
         bool usedFallback, double wrapError,
         RgbaImage? originalOverride = null, List<string>? joinKeys = null,
-        bool joinVertical = false)
+        bool joinVertical = false, int joinColumns = 0)
     {
         var auto = SpritePlacement.Identity;
         double anchorX = 0.5, anchorY = 0.5;
@@ -2971,6 +3006,7 @@ public sealed class StudioState(
             WrapError = wrapError,
             JoinKeys = joinKeys,
             JoinVertical = joinVertical,
+            JoinColumns = joinColumns,
             Auto = auto,
             Scale = auto.Scale,
             OffsetX = auto.OffsetX,
@@ -3588,8 +3624,8 @@ public sealed class StudioState(
 
     /// <summary>The approved-frames candidates as VIRTUAL units: a join whose members all
     /// have redraws is one unit (shown and attached stitched); everything else is itself.
-    /// Vertical rides along for the stitch.</summary>
-    public List<(List<string> Keys, bool Vertical)> ApprovedReferenceUnits(TileGroup group)
+    /// The join's shape rides along for the stitch.</summary>
+    public List<(List<string> Keys, bool Vertical, int Columns)> ApprovedReferenceUnits(TileGroup group)
     {
         var candidates = ApprovedReferenceCandidates(group);
         var candidateSet = candidates.ToHashSet();
@@ -3601,7 +3637,7 @@ public sealed class StudioState(
                 itemByKey[key] = item;
             }
         }
-        var units = new List<(List<string>, bool)>();
+        var units = new List<(List<string>, bool, int)>();
         var seen = new HashSet<string>();
         foreach (var key in candidates)
         {
@@ -3613,11 +3649,11 @@ public sealed class StudioState(
             if (join is not null && join.Keys.All(candidateSet.Contains))
             {
                 seen.UnionWith(join.Keys);
-                units.Add((join.Keys.ToList(), join.Vertical));
+                units.Add((join.Keys.ToList(), join.Vertical, join.Columns));
             }
             else
             {
-                units.Add(([key], false));
+                units.Add(([key], false, 0));
             }
         }
         return units;
@@ -4075,7 +4111,7 @@ public sealed class StudioState(
             var pngs = new List<byte[]>();
             // Units, not raw keys: a join contributes ONE stitched frame — the halves are
             // an implementation detail the reference grid should never show the model.
-            foreach (var (unitKeys, vertical) in ApprovedReferenceUnits(group))
+            foreach (var (unitKeys, vertical, unitColumns) in ApprovedReferenceUnits(group))
             {
                 if (!unitKeys.All(approvedKeys.Contains))
                 {
@@ -4086,8 +4122,9 @@ public sealed class StudioState(
                     var members = unitKeys.Select(GetRedraw).ToList();
                     if (members.All(m => m is not null))
                     {
-                        pngs.Add(await codec.EncodePngAsync(
-                            SheetComposer.StitchRun(members!.Select(m => m!).ToList(), vertical)));
+                        pngs.Add(await codec.EncodePngAsync(SheetComposer.StitchGrid(
+                            members!.Select(m => m!).ToList(),
+                            unitColumns > 1 ? unitColumns : vertical ? 1 : unitKeys.Count)));
                     }
                 }
                 else if (await workspace.ReadAsync($"redraws/{FileNameFor(unitKeys[0])}") is { } png)

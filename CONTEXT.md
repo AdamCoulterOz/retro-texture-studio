@@ -530,6 +530,17 @@ files for a few minutes after that.
   singular even over a multi-selection). A ★ marks it in the grid, it fronts the
   item's card in place of frame zero (animations keep cycling), and it travels
   with every generation as the subject's definitive appearance.
+- **A join can be a GRID — the double join.** `FrameJoin.Columns` (0 = flat
+  legacy) makes Keys row-major rows×cols; `Cols`/`Rows` derive the shape, so a
+  horizontal run is one row and a vertical run one column of the same model. The
+  packer butts grid members on BOTH axes and stamps every run member with its
+  lead key (`SheetCell.RunLead`) — ComposeGroups follows the stamp, because
+  geometry cannot tell a grid's second row from a flush neighbour (pre-RunLead
+  manifests keep the geometric walk). `StitchGrid` = rows stitched then stacked;
+  bakes split row-bands-then-columns; join URL cache keys carry `g{cols}`.
+  Authoring: select equal-width horizontal runs and join above/below (or
+  equal-height vertical runs left/right) — the merged cell wears ⊞; un-join
+  dissolves the grid to singles.
 - **The prompt is five labelled sections, and joins never leak into it.**
   Upscale line, STYLE, SUBJECT (item + description + each set on the sheet with
   its kind as intent), IMAGES (numbered, mirroring the attachment order
