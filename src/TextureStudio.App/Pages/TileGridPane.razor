@@ -17,15 +17,17 @@
         @foreach (var item in VisibleItems())
         {
             var frameKey = FrameFor(item);
-            var url = State.GetItemArtUrl(frameKey);
+            @* The FULL frame, not the art-box crop: the crop zooms past the sprite's own
+               transparent padding, and a library of differently-zoomed sprites reads as
+               noise. Alpha padding is part of the frame. *@
+            var url = State.GetUrl(frameKey);
             var displayName = item.Name.Length > 0 ? item.Name : State.ItemNamePlaceholder(item);
-            @* The card consumes its sprite's grid footprint — a 4x4 portrait spans 4x4
-               library cells instead of squishing into one. Width caps at the column count
-               (it cannot span tracks that do not exist), height at 6 to keep the grid
-               scrollable past the truly huge buildings. *@
+            @* The card consumes its sprite's grid footprint, capped at 2x2 — enough to make
+               a portrait or a building read larger than a walk frame without any single card
+               swallowing the pane. *@
             var units = State.UnitsOf(frameKey);
-            var spanX = Math.Clamp(units.X, 1, State.ItemColumns);
-            var spanY = Math.Clamp(units.Y, 1, 6);
+            var spanX = Math.Clamp(units.X, 1, Math.Min(2, State.ItemColumns));
+            var spanY = Math.Clamp(units.Y, 1, 2);
             <div class="item-cell @(State.SelectedItems.Contains(item) ? "selected" : "")"
                  style="grid-column: span @spanX; grid-row: span @spanY"
                  title="@displayName (@item.TileKeys.Count frames)"

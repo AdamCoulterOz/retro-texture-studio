@@ -616,8 +616,10 @@ files for a few minutes after that.
   animation timers re-rendered whole panes and demanded fresh frame URLs on
   every tick, which is what "really laggy" was. The one cycling preview sits at
   the top of the set column and ticks only while an Action set is open. Library
-  cards span their sprite's grid footprint (`grid-column/row: span`, dense flow)
-  instead of squishing into one cell.
+  cards span their sprite's grid footprint (`grid-column/row: span`, dense flow,
+  capped at 2×2) instead of squishing into one cell, and they show the FULL
+  frame — never the art-box crop, whose per-sprite zoom made the grid read as
+  noise.
 - **URL building is a single sequential pump, and it batches: one interop call
   builds a 24-tile stride** (8-wide concurrent encodes browser-side). The
   per-call marshal-and-hop was most of the pump's time, not the encoding.
