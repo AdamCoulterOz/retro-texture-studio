@@ -2204,12 +2204,47 @@ public sealed class StudioState(
     }
 
     private RgbaImage ImageForUrl(string key, string cacheKey) =>
-        cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
+        cacheKey.StartsWith("join|", StringComparison.Ordinal) ? JoinImageFor(cacheKey)
+        : cacheKey.EndsWith("|rr") ? GetRedraw(key) ?? GetOriginal(key)
         : cacheKey.EndsWith("|ra") ? RedrawArtCrop(key)
         : cacheKey.EndsWith("|da") ? ArtCrop(GetDisplay(key))
         : cacheKey.EndsWith("|oa") ? ArtCrop(GetOriginal(key))
         : cacheKey.EndsWith("|r") ? GetDisplay(key)
         : GetOriginal(key);
+
+    /// <summary>Rebuild a joined display image from its cache key ("join|v|k1,k2" /
+    /// "join|h|k1,k2"): the members' display art stitched exactly as the compose would.</summary>
+    private RgbaImage JoinImageFor(string cacheKey)
+    {
+        var parts = cacheKey.Split('|');
+        var memberKeys = parts[2].Split(',');
+        return SheetComposer.StitchRun(
+            memberKeys.Select(GetDisplay).ToList(), vertical: parts[1] == "v");
+    }
+
+    /// <summary>Display URL for a whole join — the members stitched into the one virtual
+    /// sprite they form. Built by the same pump as every other tile URL.</summary>
+    public string? GetJoinUrl(FrameJoin join)
+    {
+        var cacheKey = $"join|{(join.Vertical ? "v" : "h")}|{string.Join(',', join.Keys)}";
+        if (_urlCache.TryGetValue(cacheKey, out var url))
+        {
+            return url;
+        }
+        QueueUrl(join.Keys[0], cacheKey);
+        return null;
+    }
+
+    /// <summary>The join containing <paramref name="key"/> in the set (or any set of the
+    /// item) whose frames include it — for showing a joined frame as its whole virtual
+    /// sprite wherever one frame stands for the art.</summary>
+    public FrameJoin? JoinFor(TileItem item, string key) =>
+        item.FrameSets.SelectMany(set => set.Joins).FirstOrDefault(j => j.Keys.Contains(key));
+
+    /// <summary>A frame's display URL, joined-aware: a member of a join shows the whole
+    /// stitched sprite.</summary>
+    public string? FrameDisplayUrl(TileItem item, string key) =>
+        JoinFor(item, key) is { } join ? GetJoinUrl(join) : GetUrl(key);
 
     /// <summary>Evict the oldest half when the cache fills, revoking their blobs.
     ///
@@ -2574,8 +2609,10 @@ public sealed class StudioState(
             }
         }
         // Call out each seamless strip so the model knows exactly which cells must flow
-        // together — a sheet can mix butted strips with ordinary independent cells.
-        var ordered = manifest.Cells.OrderBy(c => c.CellIndex).ToList();
+        // together — a sheet can mix butted strips with ordinary independent cells. LIST
+        // order: a vertical run's cell indexes are a row apart, and index-sorting would
+        // interleave other cells between its members.
+        var ordered = manifest.Cells.ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
             if (!ordered[i].Seamless)
@@ -3618,6 +3655,11 @@ public sealed class StudioState(
             return;
         }
         var moving = keys.ToHashSet();
+        // A join whose members all travel moves WITH them to the target set — joining is a
+        // fact about the frames, and refiling them should not quietly dissolve it.
+        var travelling = item.FrameSets
+            .SelectMany(set => set.Joins.Where(j => j.Keys.All(moving.Contains)))
+            .ToList();
         foreach (var existing in item.FrameSets)
         {
             if (ReferenceEquals(existing, target) && index >= 0)
@@ -3626,6 +3668,11 @@ public sealed class StudioState(
                 index -= existing.TileKeys.Take(index).Count(moving.Contains);
             }
             existing.TileKeys.RemoveAll(moving.Contains);
+            existing.Joins.RemoveAll(travelling.Contains);
+        }
+        if (target is not null)
+        {
+            target.Joins.AddRange(travelling);
         }
         target?.TileKeys.InsertRange(
             index < 0 ? target.TileKeys.Count : Math.Clamp(index, 0, target.TileKeys.Count),

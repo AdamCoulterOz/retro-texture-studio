@@ -37,8 +37,8 @@
         <div class="item-head">
         <div class="item-hero" title="click to open large view"
              @onclick="() => OpenLightbox(item, previewKey)">
-            <img src="@State.GetUrl(previewKey)" alt="preview"
-                 style="width:@(heroPx)px;height:auto;@State.AspectStyle(previewKey)" />
+            <img src="@State.FrameDisplayUrl(item, previewKey)" alt="preview"
+                 style="width:@(heroPx)px;height:auto" />
             @if (item.TileKeys.Count > 1)
             {
                 <span class="hero-count">@(item.TileKeys.IndexOf(previewKey) + 1)/@item.TileKeys.Count</span>
@@ -245,10 +245,9 @@
                          @onclick="() => State.SelectSet(cardSet)"
                          @ondrop:stopPropagation
                          @ondrop="() => DropOnRow(item, cardSet, cardIndex)">
-                        @if (cardKey is not null && State.GetUrl(cardKey) is { Length: > 0 } cardUrl)
+                        @if (cardKey is not null && State.FrameDisplayUrl(item, cardKey) is { Length: > 0 } cardUrl)
                         {
-                            <img src="@cardUrl" alt="@cardKey" loading="lazy" decoding="async"
-                                 style="@State.AspectStyle(cardKey)" />
+                            <img src="@cardUrl" alt="@cardKey" loading="lazy" decoding="async" />
                         }
                         else
                         {

@@ -969,6 +969,21 @@ public class StardewTests
         Assert.Single(SheetComposer.ComposeGroups(planned.Manifest.Cells), g => g.Count == 2);
     }
 
+    /// <summary>The regrouping must follow LIST order, not CellIndex order: a vertical
+    /// run's indexes are a whole row apart, and sorting by index interleaves other cells
+    /// between the members — which silently composed joined halves as separate cells.</summary>
+    [Fact]
+    public void ComposeGroups_SurviveInterleavedCellIndexes()
+    {
+        var planned = SheetComposer.PlanLayoutRuns(
+            ["a", "b", "c", "d"], unitPx: 64, gutterPx: 8,
+            joins: [new JoinRun(["a", "b"], Vertical: true)]);
+        // c and d pack beside the stack, with CellIndexes between a's and b's.
+        var groups = SheetComposer.ComposeGroups(planned.Manifest.Cells);
+        var stack = Assert.Single(groups, g => g.Count == 2);
+        Assert.Equal(["a", "b"], stack.Select(c => c.TileKey));
+    }
+
     [Fact]
     public void StitchRun_StacksVerticalMembers()
     {

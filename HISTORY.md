@@ -1884,3 +1884,26 @@ did not show joins at all.
 - **Vertical runs on the platter are one strip now** — a flex column like
   the horizontal strips have always been, so no per-cell percentage
   rounding can open a hairline between stacked members.
+
+## 2026-08-15: A Join Is One Virtual Sprite
+
+The Baby's throw sheet caught the deepest bug of the join work: the composed
+input LOOKED right (no gutters) but each member was inset and aspect-fit
+into its own half — the hat sat at the bottom of the top half instead of the
+pair being one stitched image. Root cause: ComposeGroups sorted cells by
+CellIndex, and a VERTICAL run's indexes are a whole row apart — other cells
+sorted in between and silently broke the group. The platter iterates list
+order, which is why it looked correct. ComposeGroups and the prompt's strip
+clause now follow list order (the packer emits members consecutively), with
+a test that interleaves indexes on purpose.
+
+And joins became the virtual single sprite the owner asked for:
+- One stitched image (built by the URL pump, redraw-aware) stands for a join
+  everywhere: the frames grid's merged cell, the Action animation preview
+  (which now steps by units — a join is one step), the item hero, the set
+  cards and the library cards.
+- Joins survive refiling: a join whose members all travel moves WITH them to
+  the target set, and every selection gesture — click, drag, right-click —
+  expands to whole joins first.
+- The "click selects · ⇧ range · ⌘ toggle" help line is gone; the gestures
+  are idiomatic.

@@ -91,10 +91,20 @@
            being looked at, instead of every library card churning at once. *@
         @if (frameSet.Kind == FrameSetKind.Action && frameSet.TileKeys.Count > 1)
         {
-            var animationKey = frameSet.TileKeys[_animationTick % frameSet.TileKeys.Count];
-            <div class="action-preview" title="@State.FrameLabel(frameSet, animationKey)">
-                <img src="@State.GetUrl(animationKey)" alt="animation preview"
-                     style="@State.AspectStyle(animationKey)" />
+            @* Joins are one virtual sprite: the cycle steps by UNITS (a join is one step)
+               and a joined step shows the whole stitched image. *@
+            var animationUnits = AnimationUnits(frameSet);
+            var unit = animationUnits[_animationTick % animationUnits.Count];
+            <div class="action-preview" title="@State.FrameLabel(frameSet, unit.Key)">
+                @if (unit.Join is { } previewJoin)
+                {
+                    <img src="@State.GetJoinUrl(previewJoin)" alt="animation preview" />
+                }
+                else
+                {
+                    <img src="@State.GetUrl(unit.Key)" alt="animation preview"
+                         style="@State.AspectStyle(unit.Key)" />
+                }
             </div>
         }
         <div class="item-props">
@@ -186,12 +196,6 @@
     private RenderFragment FrameGrid(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
     {
         PruneGridSelection(frames);
-        if (frames.Count > 0)
-        {
-            <p class="hint fgrid-help">click selects &#183; &#8679; range &#183; &#8984; toggle
-                &#183; drag the selection@(owner is null ? " onto a set" : " to reorder or refile"),
-                or right-click to file it</p>
-        }
         <div class="fgrid" style="--fgrid-cell:@(State.FrameGridPx)px">
             @foreach (var (key, index) in frames.Select((k, i) => (k, i)))
             {
@@ -218,20 +222,13 @@
                          @ondrop="() => DropOnGridCell(item, owner, cellIndex)">
                         <span class="join-mark"
                               title="joined @(join.Vertical ? "above/below" : "left/right") — these frames form one image">@(join.Vertical ? "\u2195" : "\u2194")</span>
-                        <div class="join-frame @(join.Vertical ? "col" : "row")">
-                            @foreach (var memberKey in join.Keys)
-                            {
-                                var member = memberKey;
-                                <img src="@State.GetUrl(member)" alt="@member"
-                                     loading="lazy" decoding="async"
-                                     style="@State.AspectStyle(member)"
-                                     title="@member"
-                                     draggable="true" data-dnd
-                                     @onclick="e => GridClick(e, member, frames)"
-                                     @ondragstart="() => BeginGridDrag(member, frames)"
-                                     @ondragend="EndGridDrag" />
-                            }
-                        </div>
+                        <img src="@State.GetJoinUrl(join)" alt="@join.Keys[0]"
+                             loading="lazy" decoding="async"
+                             title="@string.Join(" + ", join.Keys)"
+                             draggable="true" data-dnd
+                             @onclick="e => GridClick(e, cellKey, frames)"
+                             @ondragstart="() => BeginGridDrag(cellKey, frames)"
+                             @ondragend="EndGridDrag" />
                         <input class="frame-label" value="@State.GetMeta(join.Keys[0]).Label"
                                placeholder="@State.FrameLabelPlaceholder(join.Keys[0])"
                                @onchange="e => { State.GetMeta(join.Keys[0]).Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
@@ -437,6 +434,7 @@
             _gridSel.Add(key);
             _gridAnchor = key;
         }
+        ExpandSelectionToJoins();
         _gridMenuKey = key;
         _gridMenuX = e.ClientX;
         _gridMenuY = e.ClientY;
@@ -452,6 +450,32 @@
     }
 
     private void CloseGridMenu() => _gridMenuOpen = false;
+
+    /// <summary>The set's frames as animation steps: a join is ONE step (its first key
+    /// stands for it), everything else is itself.</summary>
+    private static List<(string Key, FrameJoin? Join)> AnimationUnits(FrameSet set)
+    {
+        var units = new List<(string, FrameJoin?)>();
+        var seen = new HashSet<string>();
+        foreach (var key in set.TileKeys)
+        {
+            if (!seen.Add(key))
+            {
+                continue;
+            }
+            var join = set.Joins.FirstOrDefault(j => j.Keys.Contains(key));
+            if (join is not null)
+            {
+                seen.UnionWith(join.Keys);
+                units.Add((join.Keys[0], join));
+            }
+            else
+            {
+                units.Add((key, null));
+            }
+        }
+        return units;
+    }
 
     // ---- Joins, authored at the frames level ----
 

@@ -106,7 +106,11 @@ public static class SheetComposer
     /// join promised was a single continuous sprite.</summary>
     public static List<List<SheetCell>> ComposeGroups(IReadOnlyList<SheetCell> cells)
     {
-        var ordered = cells.OrderBy(c => c.CellIndex).ToList();
+        // LIST order, never CellIndex order: the packer emits a run's members consecutively,
+        // but a VERTICAL run's indexes are a whole row apart — sorting by index interleaves
+        // other cells between the members and silently breaks the group, which is exactly
+        // how joined halves ended up composed as separate cells.
+        var ordered = cells.ToList();
         var groups = new List<List<SheetCell>>();
         for (var i = 0; i < ordered.Count; i++)
         {

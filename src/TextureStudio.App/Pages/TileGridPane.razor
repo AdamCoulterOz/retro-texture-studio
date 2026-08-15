@@ -17,10 +17,9 @@
         @foreach (var item in VisibleItems())
         {
             var frameKey = FrameFor(item);
-            @* The FULL frame, not the art-box crop: the crop zooms past the sprite's own
-               transparent padding, and a library of differently-zoomed sprites reads as
-               noise. Alpha padding is part of the frame. *@
-            var url = State.GetUrl(frameKey);
+            @* The FULL frame, not the art-box crop — and joined-aware: a member of a join
+               fronts the card as the whole virtual sprite. *@
+            var url = State.FrameDisplayUrl(item, frameKey);
             var displayName = item.Name.Length > 0 ? item.Name : State.ItemNamePlaceholder(item);
             @* The card consumes its sprite's grid footprint, capped at 2x2 — enough to make
                a portrait or a building read larger than a walk frame without any single card
