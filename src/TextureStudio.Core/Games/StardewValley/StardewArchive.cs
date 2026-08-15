@@ -78,7 +78,15 @@ public sealed class StardewArchive : IGameArchive
             var declared = StardewSheets.CellFor(asset, family);
             var cellWidth = declared.Width == 0 ? width : declared.Width;
             var cellHeight = declared.Height == 0 ? height : declared.Height;
-            if (width % cellWidth != 0 || height % cellHeight != 0)
+            // A banded sheet's rows each have their own height — no uniform grid exists for
+            // it, and slicing one uniformly puts pieces of two sprites into a single tile.
+            var bands = StardewSheets.BandsFor(asset);
+            if (bands is not null && bands.Sum() != height)
+            {
+                skipped.Add($"{asset}: row bands sum to {bands.Sum()}, sheet is {height} tall");
+                continue;
+            }
+            if (width % cellWidth != 0 || (bands is null && height % cellHeight != 0))
             {
                 skipped.Add(
                     $"{asset}: {width}x{height} does not divide into {cellWidth}x{cellHeight} cells");
@@ -93,20 +101,20 @@ public sealed class StardewArchive : IGameArchive
             }
 
             var columns = width / cellWidth;
-            var rows = height / cellHeight;
-            _sheets[key] = new Sheet(asset, file.Bytes, width, height, cellWidth, cellHeight, columns);
-            // Every cell of a sheet is the same size, so the footprint is computed once.
-            var units = TileUnits.For(cellWidth, cellHeight, StardewGame.WorldTilePixels);
-            for (var cell = 0; cell < columns * rows; cell++)
+            var sheet = new Sheet(asset, file.Bytes, width, height, cellWidth, cellHeight,
+                                  columns, bands);
+            _sheets[key] = sheet;
+            for (var cell = 0; cell < columns * sheet.Rows; cell++)
             {
-                var x = cell % columns * cellWidth;
-                var y = cell / columns * cellHeight;
-                if (IsBlank(sheetImage, x, y, cellWidth, cellHeight, family.Kind))
+                var (x, y, w, h) = sheet.RectOf(cell);
+                if (IsBlank(sheetImage, x, y, w, h, family.Kind))
                 {
                     blankCells++;
                     continue;
                 }
-                _tiles.Add(new GameTile(StardewSheets.TileId(key, cell), family.Kind, units));
+                _tiles.Add(new GameTile(
+                    StardewSheets.TileId(key, cell), family.Kind,
+                    TileUnits.For(w, h, StardewGame.WorldTilePixels)));
             }
         }
 
@@ -165,16 +173,16 @@ public sealed class StardewArchive : IGameArchive
                 _decodedSheets.RemoveAt(0);
             }
         }
-        var x = cell % sheet.Columns * sheet.CellWidth;
-        var y = cell / sheet.Columns * sheet.CellHeight;
-        return image.Crop(x, y, sheet.CellWidth, sheet.CellHeight);
+        var (x, y, w, h) = sheet.RectOf(cell);
+        return image.Crop(x, y, w, h);
     }
 
     public IReadOnlyDictionary<string, SheetLayout> SheetLayouts =>
         _sheets.ToDictionary(
             pair => pair.Key,
             pair => new SheetLayout(pair.Value.Asset, pair.Value.Width, pair.Value.Height,
-                                    pair.Value.CellWidth, pair.Value.CellHeight, pair.Value.Columns),
+                                    pair.Value.CellWidth, pair.Value.CellHeight, pair.Value.Columns,
+                                    pair.Value.Bands),
             StringComparer.Ordinal);
 
     /// <summary>Whether a cell holds no art, and so should never have become a tile.
@@ -249,6 +257,20 @@ public sealed class StardewArchive : IGameArchive
         int Height,
         int CellWidth,
         int CellHeight,
-        int Columns);
+        int Columns,
+        int[]? Bands = null)
+    {
+        /// <summary>A cell's pixel rectangle — rows are uniform unless the sheet declares
+        /// bands, in which case each row has its own height.</summary>
+        public (int X, int Y, int W, int H) RectOf(int cell)
+        {
+            var row = cell / Columns;
+            var y = Bands is null ? row * CellHeight : Bands.Take(row).Sum();
+            var height = Bands is null ? CellHeight : Bands[row];
+            return (cell % Columns * CellWidth, y, CellWidth, height);
+        }
+
+        public int Rows => Bands?.Length ?? Height / CellHeight;
+    }
 }
 

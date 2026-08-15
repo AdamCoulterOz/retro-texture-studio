@@ -160,6 +160,26 @@ public static class StardewSheets
             ["Characters/TrashBear"] = (32, 32),
         };
 
+    /// <summary>Sheets whose rows have DIFFERENT heights — no uniform grid exists for them,
+    /// and any uniform slice puts pieces of two sprites into one tile. Cell width stays the
+    /// family's; each entry lists the row heights top to bottom (they must sum to the sheet
+    /// height). Measured from the art's own empty gaps:
+    /// the shadow-figure sheet holds a walk band (art rows 6-47) over a large-forms band
+    /// (53-95) with a clean gap at 48-52; KrobusRaven stacks ravens (32), watermelon-hat
+    /// Krobus (32), witches with shadows (art to 102) and the banner row (from 105), with
+    /// its one clean gap at 103-104.</summary>
+    private static readonly Dictionary<string, int[]> RowBandOverrides =
+        new(StringComparer.OrdinalIgnoreCase)
+        {
+            ["Characters/asldkfjsquaskutanfsldk"] = [48, 80],
+            ["Characters/KrobusRaven"] = [32, 32, 40, 56],
+        };
+
+    /// <summary>The per-row cell heights for a sheet with non-uniform rows, or null for the
+    /// ordinary uniform grid.</summary>
+    public static int[]? BandsFor(string assetPath) =>
+        RowBandOverrides.GetValueOrDefault(assetPath);
+
     /// <summary>Cell size meaning "this sheet is one sprite".</summary>
     private static readonly (int Width, int Height) WholeSheet = (0, 0);
 

@@ -829,6 +829,56 @@ public class StardewTests
         }
     }
 
+    // ---- row bands: sheets whose rows have different heights ----
+
+    /// <summary>The shadow-figure sheet stacks a 48px walk band over an 80px band — no
+    /// uniform grid exists for it, and the family's 16x32 rows put a walker's feet and a
+    /// big form's head into the SAME tile, which no join can ever reassemble. Banded rows
+    /// cut between the sprites, so each figure is two side-by-side halves in one row:
+    /// exactly the shape the platter's horizontal joins put back together.</summary>
+    [Fact]
+    public void Archive_SlicesBandedSheetsRowByRow()
+    {
+        // 32x128 with [48, 80] bands: 2 columns x 2 bands = 4 tiles. Distinct art per band.
+        var pixels = new byte[32 * 128 * 4];
+        for (var y = 0; y < 128; y++)
+        {
+            for (var x = 0; x < 32; x++)
+            {
+                var o = (y * 32 + x) * 4;
+                pixels[o] = (byte)(y < 48 ? 200 : 40);
+                pixels[o + 1] = (byte)(y < 48 ? 40 : 200);
+                pixels[o + 2] = (byte)(x * 5);   // varied, or the flat-cutout rule eats it
+                pixels[o + 3] = 255;
+            }
+        }
+        var xnb = BuildUncompressedTextureXnb(32, 128, pixels);
+        var archive = new StardewArchive(
+            [new GameAssetFile("Content/Characters/asldkfjsquaskutanfsldk.xnb", xnb)], "test");
+
+        Assert.Equal(4, archive.Tiles.Count);
+        var top = archive.Decode(archive.Tiles[0].Id);
+        var bottom = archive.Decode(archive.Tiles[2].Id);
+        Assert.Equal((16, 48), (top.Width, top.Height));
+        Assert.Equal((16, 80), (bottom.Width, bottom.Height));
+        Assert.Equal(200, top.Pixels[0]);        // band 1 art
+        Assert.Equal(200, bottom.Pixels[1]);     // band 2 art
+        Assert.Equal(new TileUnits(1, 3), archive.Tiles[0].Units);
+        Assert.Equal(new TileUnits(1, 5), archive.Tiles[2].Units);
+        // The recorded layout carries the bands, so the pack rebuilds the same rows.
+        Assert.Equal([48, 80], archive.SheetLayouts.Values.Single().RowBands!);
+    }
+
+    [Fact]
+    public void SheetLayout_TargetOfHonoursRowBands()
+    {
+        var layout = new SheetLayout("Characters/x", 32, 128, 16, 32, 2, RowBands: [48, 80]);
+        Assert.Equal(4, layout.CellCount);
+        Assert.Equal(new PackRect(16, 0, 16, 48), layout.TargetOf(1, 1));
+        Assert.Equal(new PackRect(0, 48, 16, 80), layout.TargetOf(2, 1));
+        Assert.Equal(new PackRect(0, 96, 32, 160), layout.TargetOf(2, 2));
+    }
+
     // ---- manual keying: the user names the background colors ----
 
     /// <summary>The manual slicer's keyer: magenta runs the full matte key, and every other

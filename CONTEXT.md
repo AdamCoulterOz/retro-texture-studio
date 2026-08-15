@@ -459,6 +459,16 @@ files for a few minutes after that.
   case, so it bounds the problem rather than closing it. Reading
   `Data/Characters.Size` would close it for villagers; nothing in Content covers
   Junimo, Crow or Bear at all.
+- **Row bands hold the sheets no uniform grid can.** The shadow-figure sheet
+  (`asldkfjsquaskutanfsldk`) stacks a 48px walk band over an 80px band; on the
+  family's 16×32 rows, a walker's FEET and a big form's HEAD land in the same
+  tile — and horizontal joins can never reassemble a vertical split.
+  `RowBandOverrides` gives such a sheet per-row heights ([48, 80] there;
+  [32, 32, 40, 56] for KrobusRaven — ravens, hat-Krobus, witches, banner), each
+  measured from the art's own empty row gaps and verified by rendering the
+  lines onto the sheet. The archive slices each row at its own height (units
+  from the band), `SheetLayout.RowBands` rides through `TargetOf`, and every
+  wide sprite becomes side-by-side halves in ONE row — the shape joins rebuild.
 - **Naming and grouping come from the id, not a table.** `StardewMetadata`
   implements `IGameMetadata` with an empty `AssetPath` — a provider that computes
   its answers has nothing to fetch, and the app skips the round trip. Its

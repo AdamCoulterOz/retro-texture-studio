@@ -1774,3 +1774,27 @@ A batch from live use:
   concurrent encodes browser-side) where each URL used to pay its own
   marshal-and-hop — several hundred per screenful, and that overhead, not the
   encoding, was most of the pump's time.
+
+## 2026-08-15: Row Bands — the Un-griddable Sheets Get Honest Rows
+
+"Did you at least adjust the cutouts of the shadow figure so I can join them
+in app?" No — and the question exposed that the earlier "joins still work
+there" claim was wrong. On the family's 16x32 grid, the shadow sheet's
+walkers' feet and the big forms' heads land in the SAME grid row: single
+tiles hold pieces of two different sprites, and horizontal joins can never
+reassemble parts stacked vertically.
+
+The fix is rows with their own heights. Measured from the art's own empty
+gaps (row alpha profiles): the shadow sheet is a 48px walk band over an 80px
+band with a clean gap at 48-52; KrobusRaven is [32, 32, 40, 56] — ravens,
+watermelon-hat Krobus, witches with shadows, then the banner row — verified
+by rendering both sheets with the proposed lines drawn on. RowBandOverrides
+in the catalogue, band-aware slicing in the archive (each row's own height,
+units from its own band), and SheetLayout.RowBands carried through TargetOf
+so the pack rebuilds the same rows. Every figure now slices into side-by-side
+halves within ONE row — exactly the shape the platter's joins put back
+together, and the banner is an eight-half run.
+
+152/152, including a banded fixture round trip. The fixture's first draft
+died to the flat-cutout blank rule — uniform bands read as padding — which
+is the rule working.

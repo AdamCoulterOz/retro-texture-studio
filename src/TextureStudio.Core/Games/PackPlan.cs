@@ -81,24 +81,35 @@ public sealed record PackSize(int Width, int Height);
 /// may be nowhere in reach.</summary>
 /// <param name="Asset">The engine's name for the sheet, without extension, and the path the
 /// packed file takes inside the pack — e.g. "Characters/Abigail".</param>
+/// <param name="RowBands">Per-row cell heights for a sheet whose rows are NOT uniform —
+/// the shadow-figure sheet stacks a 48px walk band over an 80px band, and slicing it on any
+/// uniform grid puts two different sprites into one tile. Null means every row is
+/// <paramref name="CellHeight"/> tall, which is every ordinary sheet.</param>
 public sealed record SheetLayout(
     string Asset,
     int Width,
     int Height,
     int CellWidth,
     int CellHeight,
-    int Columns)
+    int Columns,
+    IReadOnlyList<int>? RowBands = null)
 {
-    public int Rows => Height / CellHeight;
+    public int Rows => RowBands?.Count ?? Height / CellHeight;
 
     public int CellCount => Columns * Rows;
 
     /// <summary>Where a cell lands in a packed sheet drawn at <paramref name="scale"/>.</summary>
-    public PackRect TargetOf(int cell, int scale) => new(
-        cell % Columns * CellWidth * scale,
-        cell / Columns * CellHeight * scale,
-        CellWidth * scale,
-        CellHeight * scale);
+    public PackRect TargetOf(int cell, int scale)
+    {
+        var row = cell / Columns;
+        var y = RowBands is null ? row * CellHeight : RowBands.Take(row).Sum();
+        var height = RowBands is null ? CellHeight : RowBands[row];
+        return new(
+            cell % Columns * CellWidth * scale,
+            y * scale,
+            CellWidth * scale,
+            height * scale);
+    }
 }
 
 /// <summary>A rectangle in pack pixels.</summary>
