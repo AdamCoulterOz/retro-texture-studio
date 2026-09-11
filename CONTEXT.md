@@ -104,11 +104,15 @@ different engine system, out of scope for external textures).
   pack/                 # Pack output (rebuildable)
 ```
 
-The author's workspace is `~/Code/bstone-textures`; an isolated copy for tooling
-tests lives at `~/Code/bstone-textures-test` (refresh with
-`rsync -a --exclude 'pack/' ~/Code/bstone-textures/ ~/Code/bstone-textures-test/`).
-**Both contain API keys** — never add them to a repo, and never fire real
-generations from automated tests.
+The author's local data root is `../../../../RetroTextureStudio`. The primary Blake
+Stone workspace is
+`../../../../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures`; its isolated
+tooling-test copy is
+`../../../../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures-test`. Refresh
+the test copy from the local data root using the command documented in its
+`CONTEXT.md`. **Both contain API keys** — never add them to a repo, and never fire
+real generations from automated tests. The distinct Stardew Valley workspaces
+live under `../../../../RetroTextureStudio/Workspaces/StardewValley`.
 
 ## Build + Deploy Pipeline
 
@@ -333,12 +337,14 @@ files for a few minutes after that.
 
 ### Legacy and migrations
 
-- **Migrations are one-shot, not permanent.** There are exactly two workspaces,
-  so a format change is applied to both and the migration then deleted. Carrying
-  compatibility code for data nobody has is cost without benefit.
-- Deleting one has a checklist: convert **both** workspaces (the CLIs migrate in
-  memory only — packing converts nothing), confirm on disk, and deal with any
-  `.bak` files, which otherwise restore into ids matching no art.
+- **Migrations are one-shot, not permanent.** All known workspaces are local and
+  enumerable, so a format change is applied to every retained workspace with
+  affected data and the migration is then deleted. Carrying compatibility code
+  for data nobody has is cost without benefit.
+- Deleting one has a checklist: convert **every affected retained workspace**
+  (the CLIs migrate in memory only — packing converts nothing), confirm on disk,
+  and deal with any `.bak` files, which otherwise restore into ids matching no
+  art.
 - **Archived snapshots are data too.** Groups had long since moved to
   `SeamlessRuns`, but one group's `LastExport` manifest still carried the old
   sheet-level seamless flag — migrations only ever rewrote live fields, never the
@@ -355,9 +361,9 @@ files for a few minutes after that.
   `bstone-textures` that converts 73 of 1016 tiles and drops 665 `Unique` marks
   that no code ever read. The conversion lives in `StudioState.MigrateVariants`
   rather than the model, because resolving a missing partner needs the game.
-- Two more set-only shims read older keys and are due for deletion once both
-  workspaces are converted: `TileItem.LegacyReferenceFiles` (bare paths →
-  `References`) and `TileMeta.LegacyPurpose` (`"Purpose"` → `Label`). Set-only
+- Two more set-only shims read older keys and are due for deletion once every
+  retained workspace with legacy data is converted: `TileItem.LegacyReferenceFiles`
+  (bare paths → `References`) and `TileMeta.LegacyPurpose` (`"Purpose"` → `Label`). Set-only
   properties deserialise without ever being written back, so the old key
   disappears on the next save.
 - `NormaliseItems` runs on load and repairs nulls in every new field. This is not
