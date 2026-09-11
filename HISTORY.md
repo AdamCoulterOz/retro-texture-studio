@@ -1042,6 +1042,40 @@ Three changes that each pick one job for one mark.
   below) and translates back by the same amount, so the cards do not move and the
   only thing that changed is where the clip falls.
 
+## 2026-08-12: Frames Pair, and an Item's Own Frames Are a Grouping
+
+Two model changes that came out of looking at real items: a wall called "Blue
+Metal" hand-modelled as two seven-frame sets called Light and Dark, and a crate
+whose three finishes had nowhere to go that was not either three sets of one
+frame or one set duplicating the item's name.
+
+- **`PairRole` is gone, replaced by variants.** Its five values were Wolf3D's
+  taxonomy sitting in the shared model: that engine draws north/south wall faces
+  from one texture and east/west from a darker one, so the format ships wall art
+  in pairs. Doom fakes the same effect with sector light levels and has no pairs
+  at all. The evidence it was in the wrong layer was already in the code — Core's
+  pipelines never read `PairRole` once, only the model that defined it, `IGame`,
+  the Blake Stone plugin and the UI.
+- **Five values reduced to two facts.** Everything `PlanPack` did with roles was
+  decide where a frame's pixels come from and what runs on them on the way out.
+  That is now `VariantValue.DerivesFromBase` and `.Transform`, declared by the
+  game. `Unique` was read by nothing while sitting on 665 tiles; `Unclassified`
+  was a sentinel; `Light` only meant "something may point at me", which is now
+  simply being pointed at.
+- **A variant holds no position of its own.** It is in no ordered list, cannot be
+  dragged or assigned, and renders stacked inside its base's cell. That is what
+  makes "travels together" structural rather than a rule to remember — the two
+  forms are one cell, one drag, one set membership. `LightSourceKey` is gone with
+  it: the pairing *is* the link.
+- **An item's own frames carry a kind and labels.** They needed a `FrameSet`
+  around them purely to get those, which meant a name and description that
+  repeated the item's. Naming is now what promotes a grouping to a set, and the
+  crate is one item with three labelled frames.
+- **The legacy role was an int, not a string.** No string enum converter was ever
+  configured, so the migration reads numbers. Worth stating because a shim
+  written against the enum's *name* would have bound nothing and silently dropped
+  every pairing in the workspace — there is a test for exactly that.
+
 ## 2026-08-12: Add Stardew Valley, and Teach the Game Layer About Sheets
 
 Blake Stone is one texture per file at both ends, so the plugin interface had
@@ -2054,3 +2088,30 @@ accidentally. Ready-with-no-SheetFile now restores as Interrupted, whose
 card has always had a Dismiss button. The owner's stuck workspace was
 cleaned by hand (ghost record out of JobHistory, the stranded group
 renamed from the placeholder), with a timestamped backup beside it.
+
+## 2026-09-11: Variants Replace PairRole, on the Grid
+
+Two branches had grown two models of the same fact. `frame-pairing` (August 12)
+deleted `PairRole` and `LightSourceKey` in favour of game-declared variants —
+a frame is a form of another frame, holds no position of its own, and renders
+stacked in its base's cell. The month of work after it (fifty-one commits:
+joins, the grid, the fourth column, the prompt rewrite) was built on the model
+it deleted. Git saw five files in conflict; the truth was a port.
+
+The decision was the August argument's: `PairRole` was Wolf3D's taxonomy in the
+shared model, and variants are the game's to name. So the merge keeps the
+variant model whole — Core, the state API, the one-shot migration — and
+re-expresses the pairing gestures in the grid the later work built: a paired
+form stacks under its base in the frames grid cell; a lone frame in flight
+shows a ⇵ badge on every cell it could pair with, and a drop there opens the
+form chooser inline above the grid (or pairs at once when the axis has one
+form); the right-click menu pairs the other selected frame to the base and
+unpairs what hangs off it. The fourth column stacks base and forms at one size.
+Sheets treat the two forms as the old roles did: derived stays off, own-art
+rides beside its base lightened, and the prompt's CELLS line still says "match
+its lighting". Stardew declares no axis, so none of it appears there.
+
+The row-based pane the August branch drew its chooser and paired rows into no
+longer exists, so those parts were not merged but redrawn. Verified against the
+real workspaces before committing: `Role` is an int on disk everywhere and
+`LightSourceKey` a string, which is exactly what the shim reads.

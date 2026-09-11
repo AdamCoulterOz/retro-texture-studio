@@ -144,9 +144,9 @@
             @* The same filing grid the spare view uses. Order matters inside a set, so its
                cells are also drop targets: dropping a dragged selection on a cell inserts
                there, which is how a set reorders now that the handle rows are gone. *@
-            @FrameGrid(item, frameSet, frameSet.TileKeys)
+            @FrameGrid(item, frameSet, State.SetFrames(frameSet))
         </div>
-        @GridMenu(item, frameSet, frameSet.TileKeys)
+        @GridMenu(item, frameSet, State.SetFrames(frameSet))
 
         <div class="set-pane-foot">
             <button class="danger-btn" title="delete this set; its frames return to the item"
@@ -230,6 +230,23 @@
     private RenderFragment FrameGrid(TileItem item, FrameSet? owner, List<string> frames) => __builder =>
     {
         PruneGridSelection(frames);
+        @if (_pairing is { } pairing)
+        {
+            @* A panel rather than a popup: it opens in place above the grid, so the frames
+               being paired stay on screen while the form is chosen. *@
+            <div class="pair-chooser">
+                <span class="row-label">Pair @Quoted(pairing.VariantKey) with @Quoted(pairing.BaseKey) as</span>
+                <div class="pair-choices">
+                    @foreach (var form in State.Game.Variants!.Values)
+                    {
+                        var chosen = form;
+                        <button @onclick="() => ConfirmPair(chosen.Id)">@form.Label</button>
+                    }
+                    <button class="close-btn" title="cancel"
+                            @onclick="() => _pairing = null"><IconDismiss /></button>
+                </div>
+            </div>
+        }
         <div class="fgrid" style="--fgrid-cell:@(State.FrameGridPx)px"
              data-focus="@State.FocusedFrameKey">
             @foreach (var (key, index) in frames.Select((k, i) => (k, i)))
@@ -296,6 +313,26 @@
                          @onclick="e => GridClick(e, cellKey, frames)"
                          @ondragstart="() => BeginGridDrag(cellKey, frames)"
                          @ondragend="EndGridDrag" />
+                    @* The stack IS the pairing: a frame and the forms paired to it share one
+                       cell, one position and one drag, so nothing about them can drift apart. *@
+                    @foreach (var variantKey in State.VariantsOf(cellKey))
+                    {
+                        var paired = variantKey;
+                        <img class="frame-variant" src="@State.GetUrl(paired)" alt="@paired"
+                             loading="lazy" decoding="async"
+                             style="@State.AspectStyle(paired)"
+                             title="@(State.VariantForm(paired)?.Label ?? paired) — paired to this frame; right-click to unpair" />
+                    }
+                    @* Only while ONE frame is in flight, and only on frames it could pair with:
+                       the badge is the difference between "drop here to reorder" and "drop here
+                       to pair", which a single drop target could not say. *@
+                    @if (DragPayload.Keys is [var dragged] && dragged != cellKey &&
+                         State.Game.Variants is not null && !State.IsVariant(dragged))
+                    {
+                        <span class="pair-target" title="drop here to pair as a variant of this frame"
+                              @ondrop:stopPropagation
+                              @ondrop="() => BeginPairing(cellKey, dragged)">&#8645;</span>
+                    }
                     <input class="frame-label" value="@cellMeta.Label"
                            placeholder="@State.FrameLabelPlaceholder(cellKey)"
                            @onchange="e => { cellMeta.Label = (string?)e.Value ?? string.Empty; State.Notify(); }" />
@@ -323,6 +360,28 @@
                 <button @onclick="() => TogglePrimary(item, menuKey)">
                     @(item.PrimaryKey == menuKey ? "Clear primary frame" : "Make primary frame")
                 </button>
+            }
+            @* Pairing is authored here too: select two frames, right-click the one that is
+               the BASE, and the other becomes its variant in the chosen form. *@
+            @if (State.Game.Variants is { } axis && _gridMenuKey is { } pairBase &&
+                 _gridSel.Count == 2 && _gridSel.Contains(pairBase) &&
+                 _gridSel.First(k => k != pairBase) is { } pairOther)
+            {
+                @foreach (var form in axis.Values)
+                {
+                    var chosen = form;
+                    <button @onclick="() => PairFromMenu(pairBase, pairOther, chosen.Id)">
+                        Pair @Quoted(pairOther) to this frame: @form.Label</button>
+                }
+            }
+            @if (_gridMenuKey is { } unpairBase)
+            {
+                @foreach (var variantKey in State.VariantsOf(unpairBase))
+                {
+                    var paired = variantKey;
+                    <button @onclick="() => UnpairFromMenu(paired)">
+                        Unpair @Quoted(paired) (@(State.VariantForm(paired)?.ShortLabel ?? "variant"))</button>
+                }
             }
             @* Joins are authored HERE, at the frames level: frames that form one image
                together, butted left/right or stacked above/below everywhere downstream. *@
@@ -490,6 +549,57 @@
     }
 
     private void CloseGridMenu() => _gridMenuOpen = false;
+
+    // ---- Pairing: a frame becomes a variant of another, and the two share one cell ----
+    // The model is StudioState's (PairFrames / UnpairFrame / VariantsOf); this is only the
+    // two gestures that reach it — a drop on a cell's pair badge, and the right-click menu.
+
+    /// <summary>The frame being paired onto, and the frame being paired to it, while the
+    /// chooser waits for a form.</summary>
+    private (string BaseKey, string VariantKey)? _pairing;
+
+    private string Quoted(string key) => State.GetMeta(key).Label is { Length: > 0 } label
+        ? label
+        : State.FrameLabelPlaceholder(key);
+
+    /// <summary>A drop on a pair badge. With one form on the axis there is nothing to ask, so
+    /// the pairing is made immediately; with more, the chooser names them.</summary>
+    private void BeginPairing(string baseKey, string variantKey)
+    {
+        var forms = State.Game.Variants?.Values;
+        EndGridDrag();
+        if (forms is not { Count: > 0 })
+        {
+            return;
+        }
+        if (forms.Count == 1)
+        {
+            State.PairFrames(baseKey, variantKey, forms[0].Id);
+            return;
+        }
+        _pairing = (baseKey, variantKey);
+    }
+
+    private void ConfirmPair(string formId)
+    {
+        if (_pairing is { } pairing)
+        {
+            State.PairFrames(pairing.BaseKey, pairing.VariantKey, formId);
+        }
+        _pairing = null;
+    }
+
+    private void PairFromMenu(string baseKey, string variantKey, string formId)
+    {
+        _gridMenuOpen = false;
+        State.PairFrames(baseKey, variantKey, formId);
+    }
+
+    private void UnpairFromMenu(string variantKey)
+    {
+        _gridMenuOpen = false;
+        State.UnpairFrame(variantKey);
+    }
 
     /// <summary>The set's frames as animation steps: a join is ONE step (its first key
     /// stands for it), everything else is itself.</summary>

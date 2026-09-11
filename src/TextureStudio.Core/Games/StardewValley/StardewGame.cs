@@ -155,10 +155,11 @@ public sealed class StardewGame : IGame
     public string WorkspaceFileName(string tileId) => $"{tileId}.png";
 
     /// <summary>Stardew's engine has no light/dark texture convention — it tints sprites at draw
-    /// time — so there is nothing to pair and nothing to derive.</summary>
-    public string? DefaultLightSource(string tileId) => null;
+    /// time — so its art has no second form: no axis, and nothing the engine pairs by
+    /// default. A null axis hides the pairing affordance entirely.</summary>
+    public VariantAxis? Variants => null;
 
-    public PairRole? AutoPairRole(string tileId) => null;
+    public (string BaseTileId, string VariantId)? DefaultVariant(string tileId) => null;
 
     public string AutoPairCategory => "Sheets";
 

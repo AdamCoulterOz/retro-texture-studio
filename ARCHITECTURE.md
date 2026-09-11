@@ -54,7 +54,7 @@ the tiles are decoded is game-agnostic. One workspace targets one game
 | Workspace file names | `WorkspaceFileName` | `w12` → `wall_00012.png` | `ch-abigail.0007.png` |
 | Which release | `Editions`, `DetectEdition` | extension: `.BS6` full, `.BS1` shareware, `.VSI` Planet Strike | one edition |
 | Import UI | `ImportAccept`, `ImportHint` | `.BS6,.BS1,.VSI` | folder only — a lone `.xnb` is refused |
-| Light/dark convention | `DefaultLightSource`, `AutoPairRole`, `AutoPairCategory`, `AutoPairDescription` | odd wall ← even sibling | none; the engine tints at draw time |
+| Variant axis | `Variants`, `DefaultVariant`, `AutoPairCategory`, `AutoPairDescription` | lighting: odd wall ← even sibling as `dark-derived`; `dark-own` for walls with their own dark art | none; the engine tints at draw time |
 | Sheet grids | `IGameArchive.SheetLayouts` → `Project.SheetLayouts` | none | one per sliced XNB |
 | Pack contents | `PlanPack(project, edition, redrawKeys)` → `PackPlan` | `aog/wall_00000012.png`, darks synthesized | `assets/Characters/Abigail.png`, stitched at 2× |
 | Install steps | `InstallGuide` | links to BStone + its addon and external-texture docs | links to HD Sprites |
@@ -651,15 +651,19 @@ Up to four colour-labelled sets, each with regions and its own instruction.
 the original. Pointer maths measures the rendered canvas rect via `getRect`, so
 region coordinates stay exact regardless of how the responsive preview is sized.
 
-## Light/dark variants
+## Variants (the light/dark convention, generalised)
 
-- `DerivedDark` tiles have no art of their own: the packer darkens their light
-  source's redraw with `DarkParams`.
-- `AlternateDark` tiles have their own art: they darken *themselves*, and their
-  `LightSourceKey` is only a brightness reference quoted in the prompt.
-- Because models return noise when asked to paint dark variants, AlternateDark
-  originals are **lightened** with `LightenParams` on the way *into* a sheet; the
-  dark transform then re-darkens the redraw for display and packing.
+- The game names the axis and its forms (`IGame.Variants`); a frame's
+  `TileMeta.VariantOf` / `VariantId` is the whole pairing. Two facts per form drive
+  every pipeline: `DerivesFromBase` and `Transform`.
+- A form that derives from its base (Blake Stone `dark-derived`) has no art of its
+  own: the packer runs the transform on the base's redraw with `DarkParams`, and it
+  never goes on a sheet.
+- A form with its own art (`dark-own`) transforms *itself* on the way out; its base
+  is only the brightness reference the prompt quotes ("match its lighting").
+- Because models return noise when asked to paint dark art, own-art originals are
+  **lightened** with `LightenParams` on the way *into* a sheet beside their base;
+  the transform then re-darkens the redraw for display and packing.
 - Both transforms are tuned in the Generation drawer against real pairs pulled
   from the loaded VSWAP, previewing the live transform beside the 1993 ground
   truth.
@@ -767,6 +771,20 @@ HD Sprites exists for.
     when empty, so an item that uses neither shows neither. The flags are keyed
     by item id, not booleans, or opening a second item would inherit the first
     one's disclosure state.
+  - **A paired frame is drawn stacked inside its base's cell**, never as a cell of
+    its own. That is the whole of "travels together": there is one position, one
+    drag and one set membership, so the two forms cannot be separated by any
+    gesture. Pairing lives in the Set column's frames grid: a lone frame in flight
+    shows a ⇵ badge on every cell it could pair with (only mid-drag, and only when
+    the game has an axis to pair on), and a drop there opens the form chooser
+    inline above the grid — or pairs at once when the axis has one form. The
+    right-click menu pairs the other selected frame to the right-clicked base and
+    unpairs whatever hangs off it. The fourth column stacks base and forms at one
+    size.
+  - **The item's own row carries a kind and labels**, so an item whose frames need
+    no name never has to become a set to get them. The kind sits inline on the row
+    rather than in the third column, because opening a column to set one field on
+    a grouping that has no name is the ceremony this removes.
   - **Each column has its own Edit**, because they edit different things: the Item
     column's reveals a set row's drag handle and delete, the Set column's reveals
     a frame's handle and ×. One shared flag would put handles in a column the

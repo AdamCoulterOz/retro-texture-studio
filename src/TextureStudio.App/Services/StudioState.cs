@@ -1465,9 +1465,7 @@ public sealed class StudioState(
         // Dark tiles sourcing this art render a derived image; refresh them too.
         foreach (var (otherKey, meta) in Project.Meta)
         {
-            if (meta.LightSourceKey == key ||
-                (meta.Role == PairRole.DerivedDark && meta.LightSourceKey is null &&
-                 DefaultLightSource(otherKey) == key))
+            if (meta.VariantId is not null && VariantBase(otherKey) == key)
             {
                 InvalidateUrl(otherKey, redraw: true);
             }
@@ -1515,9 +1513,9 @@ public sealed class StudioState(
     private RgbaImage RedrawnDisplay(string key)
     {
         var meta = Project.Meta.GetValueOrDefault(key);
-        if (meta is { Role: PairRole.AlternateDark })
+        if (VariantForm(key) is { DerivesFromBase: false })
         {
-            // All redraws are drawn light; an alternate dark is simply its own redraw darkened.
+            // All redraws are drawn light; a variant with its own art is that art transformed.
             return _redraws.TryGetValue(key, out var ownArt)
                 ? CachedDark(key, ownArt)
                 : GetOriginal(key);
@@ -1526,9 +1524,9 @@ public sealed class StudioState(
         {
             return redraw;
         }
-        if (meta is { Role: PairRole.DerivedDark })
+        if (VariantForm(key) is { DerivesFromBase: true })
         {
-            var sourceKey = meta.LightSourceKey ?? DefaultLightSource(key);
+            var sourceKey = VariantBase(key);
             if (sourceKey is not null && _redraws.TryGetValue(sourceKey, out var lightRedraw))
             {
                 return CachedDark(key, lightRedraw);
@@ -1542,18 +1540,17 @@ public sealed class StudioState(
     /// the toggle decides what is drawn right now, this decides what exists.
     ///
     /// Deliberately NOT <see cref="HasRedraw"/>, which only asks whether a redraw is stored
-    /// against this key. A DerivedDark holds none of its own: its art is generated from a light
-    /// counterpart, so it is redrawn exactly when that counterpart is, and falls back to the
-    /// original when it is not. An AlternateDark is the opposite case — its own redraw is light
-    /// art that gets darkened, so a stored redraw is the whole test.
+    /// against this key. A variant that derives from its base holds none of its own: its art is
+    /// computed from the base, so it is redrawn exactly when the base is, and falls back to the
+    /// original when it is not. A variant with its own art is the opposite case — that art is
+    /// drawn light and transformed, so a stored redraw is the whole test.
     ///
     /// Keep this in step with GetDisplay above; they are the same branch written twice, once for
     /// the image and once for the count, and a count that disagreed with what Preview draws would
     /// be worse than no count at all.</summary>
     public bool HasRedrawnArt(string key)
     {
-        var meta = Project.Meta.GetValueOrDefault(key);
-        if (meta is { Role: PairRole.AlternateDark })
+        if (VariantForm(key) is { DerivesFromBase: false })
         {
             return _redraws.ContainsKey(key);
         }
@@ -1561,9 +1558,9 @@ public sealed class StudioState(
         {
             return true;
         }
-        if (meta is { Role: PairRole.DerivedDark })
+        if (VariantForm(key) is { DerivesFromBase: true })
         {
-            var sourceKey = meta.LightSourceKey ?? DefaultLightSource(key);
+            var sourceKey = VariantBase(key);
             return sourceKey is not null && _redraws.ContainsKey(sourceKey);
         }
         return false;
@@ -1881,8 +1878,14 @@ public sealed class StudioState(
     /// as any hand-built group.</summary>
     public void OpenFrameSheet(TileItem item, string setName, IReadOnlyList<string> keys, string ownerId)
     {
+        // A variant travels with its base: one that derives from the base is computed, never
+        // generated, so it stays off the sheet; one with its own art rides along beside its
+        // base, since that art is what the model redraws (lightened, see Prepared).
         var frames = keys
-            .Where(key => Project.Meta.GetValueOrDefault(key)?.Role != PairRole.DerivedDark)
+            .Where(key => !IsDerivedDark(key))
+            .SelectMany(key => new[] { key }.Concat(
+                VariantsOf(key).Where(v => VariantForm(v) is { DerivesFromBase: false })))
+            .Distinct()
             .ToList();
         if (frames.Count == 0)
         {
@@ -2148,15 +2151,11 @@ public sealed class StudioState(
     /// their dropdown to these.</summary>
 
 
-    /// <summary>The tile whose redraw is darkened for <paramref name="key"/> under the
-    /// active game's own light/dark convention, unless the user pointed it elsewhere.</summary>
-    public string? DefaultLightSource(string key) => Game.DefaultLightSource(key);
-
     public void InvalidateDerivedDarks()
     {
         _derivedDarks.Clear();
         foreach (var key in Project.Meta
-                     .Where(kv => kv.Value.Role is PairRole.DerivedDark or PairRole.AlternateDark)
+                     .Where(kv => kv.Value.VariantId is not null)
                      .Select(kv => kv.Key))
         {
             InvalidateUrl(key, redraw: true);
@@ -2247,8 +2246,7 @@ public sealed class StudioState(
             Math.Min(art.Height - y, bounds.H + 2 * pad));
     }
 
-    private bool IsDerivable(string key) =>
-        Project.Meta.GetValueOrDefault(key) is { Role: PairRole.DerivedDark };
+    private bool IsDerivable(string key) => VariantForm(key) is { DerivesFromBase: true };
 
     /// <summary>Ask for a tile's URL to be built. Misses queue and a single pump drains them
     /// — never one interop call per rendered cell. The old shape fired an unbounded
@@ -2549,10 +2547,9 @@ public sealed class StudioState(
     // ---- Groups ----
 
 
-    /// <summary>Derived darks are generated from their light sources and never belong on
-    /// generation sheets.</summary>
-    public bool IsDerivedDark(string key) =>
-        Project.Meta.GetValueOrDefault(key)?.Role == PairRole.DerivedDark;
+    /// <summary>A variant whose art derives from its base is computed, never generated, so it
+    /// never belongs on a sheet.</summary>
+    public bool IsDerivedDark(string key) => VariantForm(key) is { DerivesFromBase: true };
 
     public void AddSelectionToActiveGroup()
     {
@@ -2594,7 +2591,10 @@ public sealed class StudioState(
         RgbaImage Prepared(string key)
         {
             var original = GetOriginal(key);
-            return Project.Meta.GetValueOrDefault(key)?.Role == PairRole.AlternateDark
+            // A variant with its own art enters the sheet LIGHTENED: the model redraws it
+            // as light art beside its base, and display/pack re-darken the result — it
+            // cannot reliably paint dark forms directly (they come back as noise).
+            return VariantForm(key) is { DerivesFromBase: false }
                 ? DarkGenerator.Apply(original, Project.LightenParams)
                 : original;
         }
@@ -2774,12 +2774,11 @@ public sealed class StudioState(
                 sb.Append($"{GenerationItemName(cellItem)}: ");
             }
             sb.Append(UnitLabel(unit));
-            // Alternate darks are composed LIGHTENED beside their light siblings; this note
-            // keeps the model matching the light frame instead of inventing a lighting.
-            var meta = Project.Meta.GetValueOrDefault(unit[0].TileKey);
-            if (meta?.Role == PairRole.AlternateDark)
+            // A variant with its own art is composed LIGHTENED beside its base; this note
+            // keeps the model matching the base instead of inventing a lighting.
+            if (VariantForm(unit[0].TileKey) is { DerivesFromBase: false })
             {
-                var referenceKey = meta.LightSourceKey ?? DefaultLightSource(unit[0].TileKey);
+                var referenceKey = VariantBase(unit[0].TileKey);
                 if (referenceKey is not null &&
                     unitNumberOf.TryGetValue(referenceKey, out var referenceUnit))
                 {
@@ -3709,6 +3708,149 @@ public sealed class StudioState(
 
     private readonly Dictionary<string, string> _characterRefUrls = [];
 
+    // ---- Frame variants (the light/dark pairing, generalised) ----
+
+    /// <summary>Convert the legacy five-role classification into pairings, once per workspace.
+    ///
+    /// Only two of the five values carried information. 2 (derived dark) and 3 (alternate dark)
+    /// become variants of their light source; 1 (light) said only "something may point at me",
+    /// which is now simply being pointed at; 0 (unclassified) and 4 (unique) both said "not
+    /// paired", which is the absence of a variant. In this workspace that is 665 tiles marked
+    /// unique whose marking no code ever read.
+    ///
+    /// The mapping to a form is the game's, not this layer's: a derived legacy role takes the
+    /// game's first derives-from-base form, an alternate takes its first own-art form. Blake
+    /// Stone is the only game with an axis, and its two forms are exactly those.</summary>
+    private void MigrateVariants()
+    {
+        var derived = Game.Variants?.Values.FirstOrDefault(v => v.DerivesFromBase);
+        var ownArt = Game.Variants?.Values.FirstOrDefault(v => !v.DerivesFromBase);
+        var converted = 0;
+        foreach (var (key, meta) in Project.Meta)
+        {
+            if (meta.MigratedRole is not (2 or 3) || meta.VariantId is not null)
+            {
+                continue;
+            }
+            var form = meta.MigratedRole == 2 ? derived : ownArt;
+            if (form is null)
+            {
+                continue;
+            }
+            meta.VariantOf = meta.MigratedLightSource ?? Game.DefaultVariant(key)?.BaseTileId;
+            meta.VariantId = form.Id;
+            converted++;
+        }
+        if (converted > 0)
+        {
+            // A variant holds no position of its own, so anything that was carrying one loses it.
+            foreach (var item in Project.Items)
+            {
+                foreach (var set in item.FrameSets)
+                {
+                    set.TileKeys.RemoveAll(IsVariant);
+                }
+            }
+            _variantIndex = null;
+        }
+    }
+
+    /// <summary>Variants by the frame they hang off, built lazily. A frame cell asks for its
+    /// variants on every render, and scanning every tile's meta each time is quadratic on a
+    /// workspace with a thousand of them.</summary>
+    private Dictionary<string, List<string>>? _variantIndex;
+
+    private Dictionary<string, List<string>> VariantIndex
+    {
+        get
+        {
+            if (_variantIndex is not null)
+            {
+                return _variantIndex;
+            }
+            _variantIndex = [];
+            foreach (var (key, meta) in Project.Meta)
+            {
+                if (meta.VariantId is null)
+                {
+                    continue;
+                }
+                if (VariantBase(key) is { } baseKey)
+                {
+                    (_variantIndex.TryGetValue(baseKey, out var list)
+                        ? list
+                        : _variantIndex[baseKey] = []).Add(key);
+                }
+            }
+            return _variantIndex;
+        }
+    }
+
+    /// <summary>Which form this frame takes on the game's variant axis, or null when it stands
+    /// on its own — which is every frame in a game that declares no axis.</summary>
+    public VariantValue? VariantForm(string key) =>
+        Game.Variants?.Value(Project.Meta.GetValueOrDefault(key)?.VariantId);
+
+    /// <summary>The frame this one is a variant of. Falls back to the engine's default pairing,
+    /// so a workspace that predates explicit pairing still resolves; null when the frame is not
+    /// a variant at all.</summary>
+    public string? VariantBase(string key) =>
+        VariantForm(key) is null
+            ? null
+            : Project.Meta.GetValueOrDefault(key)?.VariantOf ?? Game.DefaultVariant(key)?.BaseTileId;
+
+    /// <summary>The frames hanging off this one, in tile order. Empty for almost everything.</summary>
+    public IReadOnlyList<string> VariantsOf(string baseKey) =>
+        VariantIndex.TryGetValue(baseKey, out var list) ? list : [];
+
+    /// <summary>True when the frame is somebody's variant, and so is never shown, ordered or
+    /// assigned on its own — it is drawn stacked under the frame it belongs to.</summary>
+    public bool IsVariant(string key) => VariantForm(key) is not null;
+
+    /// <summary>Pair one frame to another. The variant leaves every ordered list it was in:
+    /// from here it travels with its base, and two places recording its position is exactly the
+    /// disagreement this model exists to remove.</summary>
+    public void PairFrames(string baseKey, string variantKey, string variantId)
+    {
+        if (baseKey == variantKey || Game.Variants?.Value(variantId) is null)
+        {
+            return;
+        }
+        // Pairing onto something that is itself a variant means pairing onto ITS base: the axis
+        // has one base and n forms, not a chain.
+        var target = VariantBase(baseKey) ?? baseKey;
+        var meta = GetMeta(variantKey);
+        meta.VariantOf = target;
+        meta.VariantId = variantId;
+        DetachFromSets(variantKey);
+        _variantIndex = null;
+        Notify();
+    }
+
+    /// <summary>Unpair a frame. It returns to its item's own row as a frame in its own right,
+    /// at the end, because the position it used to hold was its base's.</summary>
+    public void UnpairFrame(string variantKey)
+    {
+        var meta = GetMeta(variantKey);
+        meta.VariantOf = null;
+        meta.VariantId = null;
+        _variantIndex = null;
+        Notify();
+    }
+
+    /// <summary>Take a key out of every named set. Called when it becomes a variant: its
+    /// position is its base's from then on.</summary>
+    private void DetachFromSets(string key)
+    {
+        foreach (var item in Project.Items)
+        {
+            foreach (var set in item.FrameSets)
+            {
+                set.TileKeys.Remove(key);
+            }
+        }
+    }
+
     // ---- Item frame sets ----
 
     /// <summary>The frame set whose detail column is open, or null for none. Held by
@@ -3793,12 +3935,23 @@ public sealed class StudioState(
         }
     }
 
-    /// <summary>Frames of the item that no set has claimed, in item order.</summary>
+    /// <summary>The item's own frames: everything no named set has claimed, in item order,
+    /// minus the variants — a variant is drawn stacked under the frame it belongs to and is
+    /// never a cell of its own.
+    ///
+    /// This is the row the crate case lives in. An item with three finishes and no named set
+    /// shows three frames here, labelled, under the item's own name — no set to create, no
+    /// name and description repeating what the item already says.</summary>
     public List<string> UnassignedFrames(TileItem item)
     {
         var claimed = item.FrameSets.SelectMany(a => a.TileKeys).ToHashSet();
-        return item.TileKeys.Where(k => !claimed.Contains(k)).ToList();
+        return item.TileKeys.Where(k => !claimed.Contains(k) && !IsVariant(k)).ToList();
     }
+
+    /// <summary>A set's frames as they are drawn: its own keys, minus any variant that ended
+    /// up there before it was paired.</summary>
+    public List<string> SetFrames(FrameSet set) =>
+        set.TileKeys.Where(k => !IsVariant(k)).ToList();
 
     /// <summary>Move a frame into a set, removing it from whichever set held it — a frame
     /// belongs to at most one, so this is one edit. A null target unassigns it back to the
@@ -3925,6 +4078,22 @@ public sealed class StudioState(
 
     /// <summary>Label shown under a frame: the frame's own Label, else the set name and
     /// ordinal ("Walk 3"), which reads correctly for variants and joined panels as well.</summary>
+    /// <summary>Label for a frame in the item's own row, where there is no set name to fall
+    /// back on — the item's name and the frame's position say it instead.</summary>
+    public string FrameLabel(TileItem item, FrameSet? set, string tileKey)
+    {
+        if (set is not null)
+        {
+            return FrameLabel(set, tileKey);
+        }
+        if (GetMeta(tileKey).Label is { Length: > 0 } label)
+        {
+            return label;
+        }
+        var ordinal = UnassignedFrames(item).IndexOf(tileKey) + 1;
+        return item.Name is { Length: > 0 } ? $"{item.Name} {ordinal}" : ordinal.ToString();
+    }
+
     public string FrameLabel(FrameSet set, string tileKey)
     {
         if (GetMeta(tileKey).Label is { Length: > 0 } label)
@@ -4717,6 +4886,7 @@ public sealed class StudioState(
             Project.Groups.RemoveAll(g =>
                 g.OwnerKey is null && g.TileKeys.Count == 0 && g.Revisions.Count == 0);
             NormaliseItems();
+            MigrateVariants();
             ActiveGroup = Project.Groups.FirstOrDefault();
             RestoreJobHistory();
         }
@@ -4862,17 +5032,20 @@ public sealed class StudioState(
         foreach (var key in TileKeys)
         {
             var meta = GetMeta(key);
-            if (meta.Role != PairRole.Unclassified ||
-                Game.AutoPairRole(key) is not { } role)
+            // Never re-pair what is already paired: the engine default is a starting point,
+            // and a pairing the user made by hand outranks it.
+            if (meta.VariantId is not null || Game.DefaultVariant(key) is not { } pairing)
             {
                 continue;
             }
-            meta.Role = role;
-            meta.LightSourceKey = role == PairRole.Light ? null : DefaultLightSource(key);
+            meta.VariantOf = pairing.BaseTileId;
+            meta.VariantId = pairing.VariantId;
+            DetachFromSets(key);
             meta.Category = meta.Category == Categories.Uncategorized
                 ? Game.AutoPairCategory
                 : meta.Category;
         }
+        _variantIndex = null;
         SetStatus($"Applied {Game.AutoPairDescription} to unclassified tiles, " +
                   "fix the exceptions by hand.");
     }

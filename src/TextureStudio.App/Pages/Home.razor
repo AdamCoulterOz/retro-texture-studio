@@ -780,7 +780,7 @@
     private int PairableSelectedCount() =>
         State.SelectedItems
             .SelectMany(i => i.TileKeys)
-            .Count(k => State.Game.AutoPairRole(k) is not null);
+            .Count(k => !State.IsVariant(k) && State.Game.DefaultVariant(k) is not null);
 
     private void StepStyleRefLightbox(int direction)
     {
@@ -1105,19 +1105,19 @@
         {
             try
             {
-                var lightKey = meta.LightSourceKey ?? State.DefaultLightSource(key);
+                var lightKey = State.VariantBase(key);
                 if (lightKey is null)
                 {
                     continue;
                 }
-                if (meta.Role == PairRole.DerivedDark && dark.Count < 5)
+                if (State.VariantForm(key) is { DerivesFromBase: true } && dark.Count < 5)
                 {
                     dark.Add((
                         await Codec.ToDataUrlAsync(DarkGenerator.Apply(
                             State.GetOriginal(lightKey), State.Project.DarkParams)),
                         await Codec.ToDataUrlAsync(State.GetOriginal(key))));
                 }
-                else if (meta.Role == PairRole.AlternateDark && lighten.Count < 5)
+                else if (State.VariantForm(key) is { DerivesFromBase: false } && lighten.Count < 5)
                 {
                     lighten.Add((
                         await Codec.ToDataUrlAsync(DarkGenerator.Apply(

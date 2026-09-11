@@ -177,15 +177,24 @@ public sealed class BlakeStoneGame : IGame
     /// <summary>Wall chunks alternate light (even) / dark (odd), so an odd wall's art is
     /// derived from its even sibling unless the user points it somewhere else. Sprites carry
     /// no such convention.</summary>
-    public string? DefaultLightSource(string tileId) =>
-        BlakeStoneTiles.IsWall(tileId) && BlakeStoneTiles.IndexOf(tileId) % 2 == 1
-            ? BlakeStoneTiles.WallId(BlakeStoneTiles.IndexOf(tileId) - 1)
-            : null;
+    /// <summary>Wolf3D draws north/south wall faces from one texture and east/west from a
+    /// darker one, so the format ships wall art in light/dark pairs and this engine inherits
+    /// them. Two dark forms, because two things can be true of a dark wall: usually its art is
+    /// just the light art darkened, but some walls ship genuinely different dark art, and that
+    /// art still has to be drawn light and darkened on the way out — the model returns noise
+    /// when it is given a dark image to work from.</summary>
+    public VariantAxis? Variants { get; } = new("lighting", "Lighting", [
+        new VariantValue("dark-derived", "Dark, darkened from the light art", "Dark",
+                         DerivesFromBase: true, PackTransform.Darken),
+        new VariantValue("dark-own", "Dark, with its own art", "Dark",
+                         DerivesFromBase: false, PackTransform.Darken),
+    ]);
 
-    public PairRole? AutoPairRole(string tileId) =>
-        !BlakeStoneTiles.IsWall(tileId) ? null
-        : BlakeStoneTiles.IndexOf(tileId) % 2 == 0 ? PairRole.Light
-        : PairRole.DerivedDark;
+    /// <summary>Odd wall chunks are the dark half of the pair immediately before them.</summary>
+    public (string BaseTileId, string VariantId)? DefaultVariant(string tileId) =>
+        BlakeStoneTiles.IsWall(tileId) && BlakeStoneTiles.IndexOf(tileId) % 2 == 1
+            ? (BlakeStoneTiles.WallId(BlakeStoneTiles.IndexOf(tileId) - 1), "dark-derived")
+            : null;
 
     public string AutoPairCategory => "Surfaces";
 
@@ -200,12 +209,12 @@ public sealed class BlakeStoneGame : IGame
         Project project, GameEdition edition, IReadOnlyCollection<string> redrawKeys)
     {
         var available = new HashSet<string>(redrawKeys);
-        // Every key that could produce a file: those with redraw art, plus the derived darks,
-        // which have none of their own but are synthesized from their light source's.
+        // Every key that could produce a file: those with redraw art, plus variants that derive
+        // from a base, which have none of their own and are synthesized from the base's.
         var candidates = new SortedSet<string>(available, StringComparer.Ordinal);
         foreach (var (key, meta) in project.Meta)
         {
-            if (meta.Role == PairRole.DerivedDark)
+            if (Variants?.Value(meta.VariantId) is { DerivesFromBase: true })
             {
                 candidates.Add(key);
             }
@@ -219,26 +228,32 @@ public sealed class BlakeStoneGame : IGame
             string? source = null;
             var transform = PackTransform.None;
 
-            if (meta?.Role == PairRole.DerivedDark)
+            // The whole of the old five-role table reduces to this: a variant says where its
+            // pixels come from and what runs on them, and everything else is its own source.
+            if (Variants?.Value(meta?.VariantId) is { } variant)
             {
-                var lightKey = meta.LightSourceKey ?? DefaultLightSource(key);
-                if (lightKey is not null && available.Contains(lightKey))
+                if (variant.DerivesFromBase)
                 {
-                    source = lightKey;
-                    transform = PackTransform.Darken;
+                    var baseKey = meta!.VariantOf ?? DefaultVariant(key)?.BaseTileId;
+                    if (baseKey is not null && available.Contains(baseKey))
+                    {
+                        source = baseKey;
+                        transform = variant.Transform;
+                    }
+                    else if (available.Contains(key))
+                    {
+                        source = key; // a direct redraw of a derived frame: unusual, but valid
+                    }
                 }
                 else if (available.Contains(key))
                 {
-                    source = key; // a direct redraw of a dark tile: unusual, but valid
+                    source = key;
+                    transform = variant.Transform;
                 }
             }
             else if (available.Contains(key))
             {
                 source = key;
-                // An alternate dark is drawn light like everything else, so it darkens itself.
-                transform = meta?.Role == PairRole.AlternateDark
-                    ? PackTransform.Darken
-                    : PackTransform.None;
             }
 
             if (source is null)

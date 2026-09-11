@@ -22,22 +22,6 @@ public enum TileKind
     Cutout,
 }
 
-/// <summary>How a tile participates in the engine's light/dark convention.</summary>
-public enum PairRole
-{
-    Unclassified,
-    /// <summary>Light variant (north/south faces); a dark sibling is derived from it.</summary>
-    Light,
-    /// <summary>Dark variant whose art is generated from its light source tile.</summary>
-    DerivedDark,
-    /// <summary>Dark variant with its own art (the "alternate light art" case) —
-    /// LightSourceKey points at the tile whose redraw is darkened for it, which may
-    /// not be its index-adjacent sibling.</summary>
-    AlternateDark,
-    /// <summary>Standalone art: murals, flats, orientation-dependent walls, sprites.</summary>
-    Unique,
-}
-
 public sealed class TileMeta
 {
     public string Name { get; set; } = "";
@@ -62,10 +46,40 @@ public sealed class TileMeta
         }
     }
     public string Category { get; set; } = Categories.Uncategorized;
-    public PairRole Role { get; set; } = PairRole.Unclassified;
-    /// <summary>For DerivedDark/AlternateDark: key of the light tile whose (redrawn) art is
-    /// darkened to produce this tile. Defaults to the even sibling for odd wall chunks.</summary>
-    public string? LightSourceKey { get; set; }
+
+    /// <summary>The frame this one is a variant of, or null when it stands on its own.
+    ///
+    /// A variant is the same subject in another form — a Wolf3D-family wall ships light and
+    /// dark art for the same surface. It is not a frame in its own right: it appears in no
+    /// ordered list, it is never dragged or assigned to a set by itself, and it travels with
+    /// its base everywhere the base goes. Which forms exist is the game's to say
+    /// (<c>IGame.Variants</c>); a game with no such convention has no variants at all.</summary>
+    public string? VariantOf { get; set; }
+
+    /// <summary>Which value of the game's variant axis this frame is
+    /// (<c>VariantValue.Id</c>). Null exactly when <see cref="VariantOf"/> is null.</summary>
+    public string? VariantId { get; set; }
+
+    /// <summary>Legacy light/dark role, written as an int by every project.json before
+    /// variants existed: 0 unclassified, 1 light, 2 derived dark, 3 alternate dark, 4 unique.
+    /// Only 2 and 3 carried information — the rest say "not paired", which is now simply the
+    /// absence of a variant. Set-only, so one load converts the workspace and the key never
+    /// goes back to disk. StudioState.MigrateVariants does the conversion, because resolving
+    /// the default partner needs the game plugin and this layer cannot reach it.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonPropertyName("Role")]
+    public int LegacyRole { set => MigratedRole = value; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public int? MigratedRole { get; private set; }
+
+    /// <summary>Legacy partner pointer, read alongside <see cref="LegacyRole"/>.</summary>
+    [System.Text.Json.Serialization.JsonInclude]
+    [System.Text.Json.Serialization.JsonPropertyName("LightSourceKey")]
+    public string? LegacyLightSourceKey { set => MigratedLightSource = value; }
+
+    [System.Text.Json.Serialization.JsonIgnore]
+    public string? MigratedLightSource { get; private set; }
     /// <summary>Optional stand-in for Label in generation prompts only — reword content
     /// that trips image-safety filters (gore, bodily fluids) without touching the curated
     /// metadata. Empty/null means the real Label (or its placeholder) is sent.</summary>
@@ -213,8 +227,17 @@ public sealed class TileItem
     /// <summary>Ordered frame tile keys — every frame of the item, action or not. Actions
     /// index into this rather than owning it, so an item's frame set stays one list.</summary>
     public List<string> TileKeys { get; set; } = [];
+    /// <summary>What the item's own frames are to each other — the grouping that needs no
+    /// name, because the item already supplies one.
+    ///
+    /// A crate with three finishes is one item with three frames, not three sets of one frame
+    /// and not a set whose name and description repeat the item's. Naming is what promotes a
+    /// grouping to a <see cref="FrameSet"/>; everything an item holds until then is this.</summary>
+    public FrameSetKind FramesKind { get; set; } = FrameSetKind.Action;
+
     /// <summary>Named sets over this item's frames — actions, variants, joined panels.
-    /// Empty is normal: an item with none shows all its frames in a single unnamed row.</summary>
+    /// Empty is normal, and is the common case: an item with none shows all its frames in its
+    /// own row, which carries <see cref="FramesKind"/> and per-frame labels.</summary>
     public List<FrameSet> FrameSets { get; set; } = [];
     /// <summary>Reference images for this item — anything showing what the subject looks like,
     /// attached to its generations. Replaces the group-level single character reference; the

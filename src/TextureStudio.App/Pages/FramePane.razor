@@ -7,7 +7,9 @@
 <div class="pane frame-pane">
     @if (State.SelectedItem is { } item && State.VisibleFocusedFrame is { } key)
     {
-        <div class="frame-stage-wrap">
+        @* A frame with variants paired to it shows them stacked beneath, the same one-cell
+           reading the grid gives: both forms of the art, at the same size. *@
+        <div class="frame-stage-wrap @(State.VariantsOf(key).Count > 0 ? "stacked" : "")">
             @if (State.JoinFor(item, key) is { } join)
             {
                 <img class="frame-stage-img" src="@State.GetJoinUrl(join)" alt="@key"
@@ -16,6 +18,12 @@
             else
             {
                 <img class="frame-stage-img" src="@State.GetUrl(key)" alt="@key" title="@key" />
+                @foreach (var variantKey in State.VariantsOf(key))
+                {
+                    var paired = variantKey;
+                    <img class="frame-stage-img" src="@State.GetUrl(paired)" alt="@paired"
+                         title="@(State.VariantForm(paired)?.Label ?? paired)" />
+                }
             }
         </div>
     }

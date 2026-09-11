@@ -1263,6 +1263,10 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
     .item-head-fields { flex: 1; }
 }
 
+/* The item's own row states its kind inline, so the crate case never needs a third column. */
+.frames-kind { margin-left: auto; height: var(--ctl-h-sm); font-size: 12px; padding: 0 24px 0 6px;
+    background-position: right 4px center; }
+
 /* ==========================================================================
    FRAME SETS
    Rows of sets and the strips of frames inside them.
@@ -1446,6 +1450,16 @@ body { margin: 0; background: var(--bg); color: var(--ink-body);
 /* The two dashed placeholders already have a border to recolour, so they take it as well. */
 .frame-drop-tail.drop-indicator { border-color: var(--accent); color: var(--accent); }
 .spare-row.drop-indicator { border-color: var(--accent); border-style: solid; }
+
+/* ---- Frame variants: one cell, both forms ----
+   The stack is the pairing made visible — a frame and the forms paired to it share one cell,
+   one position and one drag, so nothing about them can drift apart. */
+.frame-stack { display: flex; flex-direction: column; gap: 2px; }
+.frame-variant { image-rendering: pixelated; border-radius: var(--r-md);
+    corner-shape: var(--corner); background: var(--panel2); cursor: pointer; opacity: 0.85; }
+.frame-variant:hover { opacity: 1; }
+.paired-row { padding-left: 18px; }
+.paired-label { color: var(--ink-body); }
 
 /* ==========================================================================
    REFERENCE IMAGES
@@ -2004,6 +2018,13 @@ which is why the split went unnoticed. */
 @media (max-width: 520px) { .wizard-choices { grid-template-columns: 1fr; } }
 @media (max-width: 520px) { .wizard-stores { grid-template-columns: 1fr; } }
 
+/* Picking what a frame pairs to. A panel rather than a popup: it opens in place under the
+   frame it belongs to, so the thing being paired stays on screen while you choose. */
+.pair-chooser { display: flex; flex-direction: column; gap: 6px; padding: 8px;
+    border: 1px solid var(--edge); border-radius: var(--r-md); corner-shape: var(--corner);
+    background: var(--panel2); }
+.pair-choices { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+
 /* ==========================================================================
    GENERATION
    The platter, the job list, job states, the placement step and the results bar —
@@ -2262,6 +2283,14 @@ figcaption { color: var(--ink-body); font-size: 11px; }
 .drag-handle { cursor: grab; color: var(--ink-body); padding: 2px 4px 2px 0; flex: none;
     user-select: none; letter-spacing: 0; font-size: 12px; }
 
+/* The pairing drop target. Only visible mid-drag, so it can sit over the artwork without
+   costing anything at rest. */
+.pair-target { position: absolute; top: 2px; left: 2px; width: 20px; height: 20px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: var(--r-pill); corner-shape: var(--corner);
+    background: var(--panel); color: var(--btn-fg); font-size: 13px; line-height: 1; }
+.pair-target.over { background: var(--accent); color: #fff; }
+
 /* ==========================================================================
    MOTION
    Keyframes and the reduced-motion opt-outs.
@@ -2291,3 +2320,10 @@ figcaption { color: var(--ink-body); font-size: 11px; }
   color: var(--ink-body); white-space: nowrap; }
 .reach-label input[type="range"] { width: 90px; }
 .reach-value { min-width: 30px; font-variant-numeric: tabular-nums; }
+
+/* ---- Variants in the frames grid and the fourth column ----
+   A paired form is not clickable in the grid (pairing is undone from the right-click menu),
+   and the large preview stacks base and forms at one size, both forms of the art in view. */
+.fgrid-cell .frame-variant { cursor: default; }
+.frame-stage-wrap.stacked { flex-direction: column; gap: 8px; }
+.frame-stage-wrap.stacked .frame-stage-img { flex: 1; min-height: 0; height: auto; }

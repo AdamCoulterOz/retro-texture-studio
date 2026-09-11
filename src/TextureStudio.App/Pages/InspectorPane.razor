@@ -118,34 +118,6 @@
                            placeholder="Prompt alias to provide safer alternate terms which might get blocked"
                            @onchange="e => { soloMeta.GenerationAlias = string.IsNullOrWhiteSpace((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }" />
                 }
-                <label>Role
-                    <select value="@soloMeta.Role.ToString()"
-                            @onchange="e => SetRole(soloKey, soloMeta, (string?)e.Value)">
-                        <option value="@nameof(PairRole.Unclassified)">unclassified</option>
-                        <option value="@nameof(PairRole.Light)">light (pair source)</option>
-                        <option value="@nameof(PairRole.DerivedDark)">derived dark</option>
-                        <option value="@nameof(PairRole.AlternateDark)">alternate dark</option>
-                        <option value="@nameof(PairRole.Unique)">unique</option>
-                    </select>
-                </label>
-                @if (soloMeta.Role is PairRole.DerivedDark or PairRole.AlternateDark)
-                {
-                    <label>@(soloMeta.Role == PairRole.DerivedDark ? "Light source" : "Based on light (brightness reference)")
-                        <select value="@(soloMeta.LightSourceKey ?? string.Empty)"
-                                @onchange="e => { soloMeta.LightSourceKey = string.IsNullOrEmpty((string?)e.Value) ? null : (string)e.Value!; State.Notify(); }">
-                            <option value="">auto (@(State.DefaultLightSource(soloKey) ?? "sibling"))</option>
-                            @foreach (var lightKey in LightSourceOptions(item, soloKey))
-                            {
-                                <option value="@lightKey">@LightOptionLabel(lightKey)</option>
-                            }
-                            @if (soloMeta.LightSourceKey is { Length: > 0 } soloCurrent &&
-                                 !LightSourceOptions(item, soloKey).Contains(soloCurrent))
-                            {
-                                <option value="@soloCurrent">@LightOptionLabel(soloCurrent) (@soloCurrent)</option>
-                            }
-                        </select>
-                    </label>
-                }
             </div>
         }
         </div>
@@ -357,19 +329,6 @@
             ? primary
             : item.TileKeys[0];
 
-    /// <summary>Light-marked sibling frames of the same item — the candidates a derived dark
-    /// can source from.</summary>
-    private List<string> LightSourceOptions(TileItem item, string exceptKey) =>
-        item.TileKeys
-            .Where(k => k != exceptKey && State.GetMeta(k).Role == PairRole.Light)
-            .ToList();
-
-    private string LightOptionLabel(string key)
-    {
-        var meta = State.GetMeta(key);
-        return meta.Label.Length > 0 ? meta.Label : State.FrameLabelPlaceholder(key);
-    }
-
     // ---- Dragging frames between sets, and sets within the item ----
     // Frames travel in the shared DragPayload (so a multi-selection dragged from the set
     // column lands here too); a dragged set stays private to this pane. dragover never
@@ -428,18 +387,5 @@
             item.Category = category;
             State.Notify();
         }
-    }
-
-    private void SetRole(string key, TileMeta meta, string? roleName)
-    {
-        if (!Enum.TryParse<PairRole>(roleName, out var role))
-        {
-            return;
-        }
-        meta.Role = role;
-        meta.LightSourceKey = role is PairRole.DerivedDark or PairRole.AlternateDark
-            ? meta.LightSourceKey ?? State.DefaultLightSource(key)
-            : null;
-        State.Notify();
     }
 }

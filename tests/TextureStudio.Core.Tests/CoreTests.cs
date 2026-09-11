@@ -481,12 +481,27 @@ public class CoreTests
     public void BlakeStone_PairsOddWallsToTheirEvenSibling()
     {
         var game = new BlakeStoneGame();
-        Assert.Equal("w12", game.DefaultLightSource("w13"));
-        Assert.Null(game.DefaultLightSource("w12"));
-        Assert.Null(game.DefaultLightSource("s13"));
-        Assert.Equal(PairRole.Light, game.AutoPairRole("w12"));
-        Assert.Equal(PairRole.DerivedDark, game.AutoPairRole("w13"));
-        Assert.Null(game.AutoPairRole("s12"));
+        Assert.Equal(("w12", "dark-derived"), game.DefaultVariant("w13"));
+        // An even wall is the base, not a variant, and sprites are not paired at all.
+        Assert.Null(game.DefaultVariant("w12"));
+        Assert.Null(game.DefaultVariant("s13"));
+        Assert.Null(game.DefaultVariant("s12"));
+    }
+
+    [Fact]
+    public void BlakeStone_DeclaresOneVariantAxisWithBothDarkForms()
+    {
+        var axis = new BlakeStoneGame().Variants;
+        Assert.NotNull(axis);
+        // The two facts the pipelines need, and the only two forms the engine has.
+        Assert.Equal((true, PackTransform.Darken),
+            (axis!.Value("dark-derived")!.DerivesFromBase, axis.Value("dark-derived")!.Transform));
+        Assert.Equal((false, PackTransform.Darken),
+            (axis.Value("dark-own")!.DerivesFromBase, axis.Value("dark-own")!.Transform));
+        // A form this game does not have resolves to nothing rather than throwing — which is
+        // what a workspace looks like after its game plugin changed under it.
+        Assert.Null(axis.Value("weathered"));
+        Assert.Null(axis.Value(null));
     }
 
     [Fact]
@@ -512,13 +527,13 @@ public class CoreTests
         {
             Meta =
             {
-                // A light wall, its derived dark sibling (no art of its own)…
-                ["w12"] = new TileMeta { Role = PairRole.Light },
-                ["w13"] = new TileMeta { Role = PairRole.DerivedDark },
-                // …an alternate dark, which is drawn light and darkens itself…
-                ["w20"] = new TileMeta { Role = PairRole.AlternateDark },
-                // …and a derived dark whose light source was never redrawn.
-                ["w41"] = new TileMeta { Role = PairRole.DerivedDark },
+                // A base wall, its derived variant (no art of its own)…
+                ["w12"] = new TileMeta(),
+                ["w13"] = new TileMeta { VariantOf = "w12", VariantId = "dark-derived" },
+                // …a variant with its own art, drawn light and darkened on the way out…
+                ["w20"] = new TileMeta { VariantOf = "w21", VariantId = "dark-own" },
+                // …and a derived variant whose base was never redrawn.
+                ["w41"] = new TileMeta { VariantOf = "w40", VariantId = "dark-derived" },
             },
         };
 
@@ -548,6 +563,37 @@ public class CoreTests
         Assert.Equal(2, plan.TransformedCount);
         // The one with no usable art is reported rather than silently dropped.
         Assert.Equal("w41", Assert.Single(plan.SkippedTileKeys));
+    }
+
+    [Fact]
+    public void TileMeta_ReadsTheLegacyRoleAndNeverWritesItBack()
+    {
+        // Exactly how it sits in a workspace written before variants existed: Role is an int,
+        // because nothing ever configured a string enum converter.
+        const string legacy = """
+            {"Label":"mossy","Role":2,"LightSourceKey":"w12"}
+            """;
+        var meta = System.Text.Json.JsonSerializer.Deserialize<TileMeta>(legacy)!;
+
+        // Read once, so StudioState can convert it with the game plugin in hand.
+        Assert.Equal(2, meta.MigratedRole);
+        Assert.Equal("w12", meta.MigratedLightSource);
+        Assert.Equal("mossy", meta.Label);
+
+        // And gone on the way out — one load converts the workspace for good.
+        var written = System.Text.Json.JsonSerializer.Serialize(meta);
+        Assert.DoesNotContain("\"Role\"", written);
+        Assert.DoesNotContain("LightSourceKey", written);
+    }
+
+    [Fact]
+    public void TileMeta_HasNoLegacyRoleWhenTheKeyIsAbsent()
+    {
+        // A workspace written after the migration: nothing to convert, and MigrateVariants
+        // must not read 0 here and mistake it for "unclassified".
+        var meta = System.Text.Json.JsonSerializer.Deserialize<TileMeta>("""{"Label":"x"}""")!;
+        Assert.Null(meta.MigratedRole);
+        Assert.Null(meta.MigratedLightSource);
     }
 
     [Fact]

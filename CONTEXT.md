@@ -219,11 +219,31 @@ files for a few minutes after that.
   plugin) and one `Project.EditionId` (empty = detected from the archive). The
   game owns tile decoding, the light/dark convention, the mod-dir layout and the
   engine reference table; nothing downstream of decoding knows which game it is.
-- **Category → Item → Frame set → Frame.** `TileItem` owns
-  Name/Category/Description/IsAnimation, an ordered list of frame keys, its
-  `FrameSets` and its `References`; per-frame `TileMeta` holds Label (the
-  differentiator only, once called Purpose), Role, LightSourceKey, and prompt
-  alias.
+- **Category → Item → Frame set → Frame → Variant.** `TileItem` owns
+  Name/Category/Description/IsAnimation/FramesKind, an ordered list of frame keys,
+  its `FrameSets` and its `References`; per-frame `TileMeta` holds Label (the
+  differentiator only, once called Purpose), its variant pairing, and prompt alias.
+- **Variants** are the same subject in another form, and they are the game's
+  concept, not the model's. A frame with `VariantOf`/`VariantId` set hangs off
+  another frame: it appears in no ordered list, is never dragged or assigned by
+  itself, and travels with its base everywhere. One cell, one position, both
+  forms of the art.
+- **The pipelines know only the mechanism**: a frame's art can come from another
+  frame's, and a transform can run on the way out. Which forms exist, what they
+  are called and which transform each implies is `IGame.Variants`. A game that
+  declares no axis has no variants and never shows the pairing affordance.
+- **This replaced a five-value `PairRole`** whose taxonomy was Wolf3D's, not
+  tiles' in general — that engine draws north/south wall faces from one texture
+  and east/west from a darker one, so the format ships wall art in pairs. Doom
+  fakes the same effect with sector light levels and has none. Of the five values,
+  `Unique` was read by nothing (665 tiles carried it), `Unclassified` was a
+  sentinel, `Light` only meant "something may point at me", and the two dark
+  values reduced to the two facts above.
+- **An item's own frames are a grouping already.** They carry `FramesKind` and
+  per-frame labels without a `FrameSet` around them, because the item supplies
+  the name a set would. Three crate finishes are one item with three frames, not
+  three sets of one frame and not a set whose name repeats the item's. **Naming
+  is what promotes a grouping to a set.**
 - **Frame sets** (`FrameSet`) are the semantic grouping *inside* an item: a name,
   a `FrameSetKind` (Action / Variant / Join), a description, and an ordered slice
   of the item's frame keys. A frame belongs to at most one set, so membership is
@@ -255,10 +275,10 @@ files for a few minutes after that.
   cap 50).
 - **Versions**: every applied slice records a `TileVersionInfo` per tile, so
   frames can be cherry-picked across runs independently.
-- **Dark model**: all redraws are drawn light. `DerivedDark` = darken(light
-  source's redraw). `AlternateDark` = darken(its *own* redraw); its
-  `LightSourceKey` is a brightness *reference* only. Derived darks never go on
-  sheets. `LightenParams` brightens AlternateDark originals *into* sheets so the
+- **Dark model**: all redraws are drawn light. A variant that derives from its
+  base = darken(base's redraw). A variant with its own art = darken(that art);
+  its base is a brightness *reference* only. Derived variants never go on
+  sheets. `LightenParams` brightens own-art variant originals *into* sheets so the
   model redraws them as light art (dark inputs come back as noise). Which tiles
   pair by default is the *game's* call (`IGame.DefaultLightSource`); Blake Stone
   pairs odd walls to their even sibling.
@@ -347,7 +367,14 @@ files for a few minutes after that.
 - `ItemLayerBuilder` is **not** a migration despite its history — items are
   derived from tiles, so it runs on every fresh import. Same for
   `ReconcileDuplicateItems` and `ValidateRuns`: invariants, not compatibility.
-- Two set-only shims read the old keys and are due for deletion once every
+- `TileMeta.LegacyRole` / `LegacyLightSourceKey` convert the five-value role into
+  a pairing, once per workspace. The role was written as an **int**, never a
+  string — nothing ever configured a string enum converter — so the shim reads
+  numbers: 2 and 3 become variants, and 0/1/4 said only "not paired". In
+  `bstone-textures` that converts 73 of 1016 tiles and drops 665 `Unique` marks
+  that no code ever read. The conversion lives in `StudioState.MigrateVariants`
+  rather than the model, because resolving a missing partner needs the game.
+- Two more set-only shims read older keys and are due for deletion once every
   retained workspace with legacy data is converted: `TileItem.LegacyReferenceFiles`
   (bare paths → `References`) and `TileMeta.LegacyPurpose` (`"Purpose"` → `Label`). Set-only
   properties deserialise without ever being written back, so the old key
@@ -547,6 +574,20 @@ files for a few minutes after that.
   Authoring: select equal-width horizontal runs and join above/below (or
   equal-height vertical runs left/right) — the merged cell wears ⊞; un-join
   dissolves the grid to singles.
+- **Variants replace `PairRole`, and the pairing lives in the frames grid.** The
+  game declares the axis (`IGame.Variants`): Blake Stone's lighting has
+  `dark-derived` (computed from the base, never generated) and `dark-own` (its own
+  art, drawn light, darkened on pack); Stardew declares none, so the affordance
+  never appears. `TileMeta.VariantOf`/`VariantId` is the whole pairing — a variant
+  holds no position of its own: it renders stacked in its base's grid cell, travels
+  with the base through sets, joins and moves, and `SetFrames`/`UnassignedFrames`
+  never list it. Gestures: drag one frame onto another cell's ⇵ badge, or select
+  two, right-click the base and pick "Pair … to this frame" with its form; "Unpair"
+  sits on the base's menu. Sheets: derived variants stay off (they are computed at
+  pack), own-art variants ride beside their base lightened, and the CELLS line
+  tells the model to match the base's lighting. Legacy `Role`/`LightSourceKey`
+  (ints and strings on disk — no enum converter was ever configured) migrate once
+  on load in `StudioState.MigrateVariants`.
 - **The prompt is five labelled sections, and joins never leak into it.**
   Upscale line, STYLE, SUBJECT (item + description + each set on the sheet with
   its kind as intent), IMAGES (numbered, mirroring the attachment order
@@ -555,7 +596,7 @@ files for a few minutes after that.
   one cell, exactly as the composed sheet shows it, with no coordinates, no
   unit sizes and no join vocabulary for the model to miscount. A cell's label
   is its first member's explicit alias/label, else the lead's placeholder;
-  alternate-dark notes reference cells by their new numbers.
+  own-art variant notes reference cells by their new numbers.
 - **Generations know what the author wrote.** The sheet-map prompt's item lines
   carry the item description ("About this subject: …"), and each frame set with
   cells on the sheet gets its own line — name, kind spelled out as intent
@@ -886,7 +927,7 @@ files for a few minutes after that.
   manifest-true. If the prompt proves insufficient, revisit with the owner.
 - **Not yet exercised against a live API**: the OpenAI provider, the
   serial/cancel/retry paths under real rate limits, and the lighten round-trip
-  quality for AlternateDark frames.
+  quality for own-art variant frames.
 - **Not yet exercised with a real workspace**: placement resume after refresh,
   session restore (group/tabs/filters), job numbering and banners at scale, and
   the in-app **Pack** button at full size — its plan is verified byte-for-byte
