@@ -74,6 +74,14 @@
                         <span class="spinner spinner-big"></span>
                         <h3>@job.KindLabel running for '@job.Group.Name' #@job.Number</h3>
                         <p>started @job.Created.ToString("HH:mm:ss"), you can keep working</p>
+                        @if (job.AttemptDeadline is { } deadline)
+                        {
+                            <p>times out at @deadline.ToString("HH:mm:ss") if the provider has not replied</p>
+                        }
+                        @if (job.RetryNote is { } retryNote)
+                        {
+                            <p class="retry-note">⚠ @retryNote</p>
+                        }
                         <button class="danger-btn" disabled="@job.CancelRequested"
                                 @onclick="() => State.CancelJob(job)">
                             @(job.CancelRequested ? "Cancelling…" : "Cancel")

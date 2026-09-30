@@ -41,6 +41,14 @@ public sealed class GenerationJob
     /// cancel before the API call starts burning credits.</summary>
     public int Countdown { get; set; }
 
+    /// <summary>When the in-flight provider request gives up if no reply has come — shown on
+    /// the running card so a long wait is never open-ended. Null outside a request.</summary>
+    public DateTimeOffset? AttemptDeadline { get; set; }
+
+    /// <summary>Which attempt is in flight and why the last one was retried, shown on the
+    /// running card. Null on the first attempt: a retry is never silent.</summary>
+    public string? RetryNote { get; set; }
+
     /// <summary>Set the moment the user asks to cancel; the toast shows "cancelling…"
     /// until the work actually stops.</summary>
     public bool CancelRequested { get; set; }

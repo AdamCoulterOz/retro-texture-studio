@@ -2221,6 +2221,7 @@ figcaption { color: var(--ink-body); font-size: 11px; }
     justify-content: center; gap: 8px; text-align: center; }
 .job-hero h3 { margin: 0; font-size: 16px; }
 .job-hero p { margin: 0 0 6px; color: var(--ink-body); max-width: 480px; }
+.job-hero .retry-note { color: var(--warn, #e0a030); }
 .job-hero .hero-glyph { font-size: 34px; color: var(--ink-body); }
 .spinner-big { width: 26px; height: 26px; border-width: 3px; }
 .placement-help { border: 1px solid var(--edge); border-radius: var(--r-pill); corner-shape: var(--corner); background: var(--panel);

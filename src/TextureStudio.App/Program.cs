@@ -13,10 +13,9 @@ builder.RootComponents.Add<HeadOutlet>("head::after");
 builder.Services.AddScoped(_ => new HttpClient
 {
     BaseAddress = new Uri(builder.HostEnvironment.BaseAddress),
-    // No client-side deadline. The .NET default of 100s is shorter than a large
-    // high-quality image generation takes, and a timed-out request is still finished and
-    // billed by the provider — the old default abandoned slow runs and re-sent them. Each
-    // generation job carries its own cancellation (the Cancel button) instead.
+    // No blanket client deadline: the .NET default of 100s is shorter than a large
+    // high-quality image generation takes. Paid image requests set their own explicit
+    // limit (StudioState.ProviderRequestTimeout) and fail loudly when it passes.
     Timeout = Timeout.InfiniteTimeSpan,
 });
 builder.Services.AddFluentUIComponents();

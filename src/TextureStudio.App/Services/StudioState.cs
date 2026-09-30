@@ -4543,6 +4543,11 @@ public sealed class StudioState(
 
     private static readonly int[] RetryDelaysSeconds = [5, 15, 45];
 
+    /// <summary>How long one paid image request may go without a reply before the job fails.
+    /// Explicit, generous (large high-quality sheets take minutes), and never followed by a
+    /// retry: the provider may still finish and bill the abandoned request.</summary>
+    public static readonly TimeSpan ProviderRequestTimeout = TimeSpan.FromMinutes(5);
+
     /// <summary>Rate limits (429), server errors (5xx) and HttpClient timeouts retry with
     /// escalating backoff; user cancellation is checked separately and never retried.</summary>
     /// <summary>Errors worth re-sending a paid request for: the provider said "not now"
@@ -4562,6 +4567,11 @@ public sealed class StudioState(
     {
         for (var attempt = 0; ; attempt++)
         {
+            // Each attempt gets its own explicit deadline, linked to the job's Cancel.
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(job.Cts.Token);
+            attemptCts.CancelAfter(ProviderRequestTimeout);
+            job.AttemptDeadline = DateTimeOffset.Now + ProviderRequestTimeout;
+            Notify();
             try
             {
                 var modelId = Project.Generation.ModelId;
@@ -4572,7 +4582,7 @@ public sealed class StudioState(
                         OpenAiApiKey, modelId, prompt, images,
                         OpenAiImageClient.SizeFor(modelId, job.Manifest.CanvasWidth, job.Manifest.CanvasHeight),
                         EffectiveThinkingLevel is { Length: > 0 } quality ? quality : null,
-                        job.Cts.Token);
+                        attemptCts.Token);
                 }
                 return await gemini.GenerateImageAsync(
                     ApiKey, modelId, prompt, images,
@@ -4580,16 +4590,27 @@ public sealed class StudioState(
                     OutputSizeFor(job.Manifest).AspectRatio,
                     job.TopP,
                     EffectiveThinkingLevel,
-                    job.Cts.Token);
+                    attemptCts.Token);
+            }
+            catch (OperationCanceledException) when (!job.Cts.IsCancellationRequested)
+            {
+                // Our deadline, not the user's Cancel: fail loudly, and do not re-send.
+                job.AttemptDeadline = null;
+                throw new TimeoutException(
+                    $"No reply from the provider after {ProviderRequestTimeout.TotalMinutes:0} " +
+                    "minutes, so the request was abandoned. Not retried: the provider may " +
+                    "still finish and bill it.");
             }
             catch (Exception ex) when (attempt < RetryDelaysSeconds.Length &&
                                        !job.Cts.IsCancellationRequested &&
                                        IsTransientApiError(ex))
             {
                 var delay = RetryDelaysSeconds[attempt];
-                SetStatus($"⚠ '{job.Group.Name}' {job.Kind}: transient API error " +
-                          $"({FirstLine(ex.Message)}), retry {attempt + 1}/" +
-                          $"{RetryDelaysSeconds.Length} in {delay}s.");
+                job.AttemptDeadline = null;
+                job.RetryNote = $"attempt {attempt + 2} of {RetryDelaysSeconds.Length + 1}: " +
+                                $"the provider replied {FirstLine(ex.Message)}, " +
+                                $"retrying at {DateTimeOffset.Now.AddSeconds(delay):HH:mm:ss}";
+                SetStatus($"⚠ '{job.Group.Name}' {job.Kind}: {job.RetryNote}.");
                 await Task.Delay(delay * 1000, job.Cts.Token);
             }
         }
@@ -4606,6 +4627,7 @@ public sealed class StudioState(
             Notify();
             var resultPng = await GenerateWithRetryAsync(
                 job, prompt, await BuildGenerationImagesAsync(job.Group, inputPng));
+            job.AttemptDeadline = null;
             job.SheetFile = await ArchiveRawSheetAsync(
                 job.Kind == "revise" ? "rev" : "gen", resultPng, job.Group.Name) ?? job.SheetFile;
             await AttachSheetPngAsync(job, resultPng);
@@ -4624,7 +4646,8 @@ public sealed class StudioState(
         {
             job.State = JobState.Failed;
             job.Error = ex.Message;
-            SetStatus($"'{job.Group.Name}' {job.Kind} failed: {FirstLine(ex.Message)}");
+            job.AttemptDeadline = null;
+            SetStatus($"⚠ '{job.Group.Name}' {job.Kind} failed: {FirstLine(ex.Message)}");
         }
         finally
         {
@@ -4632,6 +4655,8 @@ public sealed class StudioState(
             {
                 _runningJobs--;
             }
+            job.AttemptDeadline = null;
+            job.RetryNote = null;
         }
         Notify();
     }
@@ -4767,6 +4792,8 @@ public sealed class StudioState(
             _runningJobs--;
         }
         job.CancelRequested = false;
+        job.AttemptDeadline = null;
+        job.RetryNote = null;
         job.State = JobState.Ready;
         Notify();
     }
