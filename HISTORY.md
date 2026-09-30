@@ -2146,3 +2146,17 @@ same flaw hid Revise's two guards, the frame preview's Edit refusal and manual
 Slice with no mapped cells; all six are now ⚠ warnings. Inferred, not
 observed: which guard fired for the owner — the Chrome extension was
 disconnected, so their console could not be read.
+
+## 2026-10-01: No Client Deadline on Paid Requests
+
+A Sunburst generation sat on its spinner for over six minutes. The app's
+`HttpClient` carried .NET's default 100-second timeout, shorter than a large
+high-quality OpenAI generation takes; the timeout surfaced as a
+`TaskCanceledException`, which `IsTransientApiError` counted as transient, so
+the whole paid request was re-sent up to three more times — about 7¾ minutes
+and four billed generations for no image, since the provider finishes and bills
+an abandoned request. The retry notice was hidden by the same status rule as
+the refusals. Now: no client timeout (jobs cancel through their own token),
+cancellations are never retried, and retry notices show as warnings. Inferred,
+not observed: that this run hit the timeout rather than a genuinely slow reply —
+the timeline fits, but the owner's console was not readable.

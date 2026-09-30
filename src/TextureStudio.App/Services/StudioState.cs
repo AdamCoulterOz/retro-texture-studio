@@ -4545,9 +4545,12 @@ public sealed class StudioState(
 
     /// <summary>Rate limits (429), server errors (5xx) and HttpClient timeouts retry with
     /// escalating backoff; user cancellation is checked separately and never retried.</summary>
+    /// <summary>Errors worth re-sending a paid request for: the provider said "not now"
+    /// (429, 5xx). A cancellation is never one — the user's Cancel is excluded by the caller,
+    /// and any other abort means the provider may still be finishing (and billing) the
+    /// original, so re-sending would pay twice for one sheet.</summary>
     private static bool IsTransientApiError(Exception ex) =>
-        ex is TaskCanceledException
-        || (ex is HttpRequestException http &&
+        (ex is HttpRequestException http &&
             (http.Message.Contains(" 429") || http.Message.Contains(" 500") ||
              http.Message.Contains(" 502") || http.Message.Contains(" 503") ||
              http.Message.Contains(" 504") ||
@@ -4584,7 +4587,7 @@ public sealed class StudioState(
                                        IsTransientApiError(ex))
             {
                 var delay = RetryDelaysSeconds[attempt];
-                SetStatus($"'{job.Group.Name}' {job.Kind}: transient API error " +
+                SetStatus($"⚠ '{job.Group.Name}' {job.Kind}: transient API error " +
                           $"({FirstLine(ex.Message)}), retry {attempt + 1}/" +
                           $"{RetryDelaysSeconds.Length} in {delay}s.");
                 await Task.Delay(delay * 1000, job.Cts.Token);
