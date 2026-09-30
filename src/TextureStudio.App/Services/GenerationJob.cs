@@ -45,6 +45,10 @@ public sealed class GenerationJob
     /// the running card so a long wait is never open-ended. Null outside a request.</summary>
     public DateTimeOffset? AttemptDeadline { get; set; }
 
+    /// <summary>Non-null while Next is slicing this sheet — the progress the Next button
+    /// shows in place of its label, so the step is never silent.</summary>
+    public string? SliceProgress { get; set; }
+
     /// <summary>Which attempt is in flight and why the last one was retried, shown on the
     /// running card. Null on the first attempt: a retry is never silent.</summary>
     public string? RetryNote { get; set; }

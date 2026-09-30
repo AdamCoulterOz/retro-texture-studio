@@ -216,7 +216,8 @@
                         <button title="cut the sheet by hand: place the slice lines, name the background colours to key, map cells to frames"
                                 @onclick="() => State.StartManualSliceAsync(job)">Manual</button>
                         <button class="cta-btn" title="key and position this sheet's tiles"
-                                @onclick="() => State.PrepareSliceAsync(job)">Next</button>
+                                disabled="@(job.SliceProgress is not null)"
+                                @onclick="() => State.PrepareSliceAsync(job)">@(job.SliceProgress ?? "Next")</button>
                         <button class="danger-btn" title="discard this result"
                                 @onclick="() => State.DismissJob(job)">Discard</button>
                     </div>

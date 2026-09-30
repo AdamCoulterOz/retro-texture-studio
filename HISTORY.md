@@ -2163,3 +2163,17 @@ not bill (429, 5xx), each written on the running card as well as the banner —
 never silent, even with banner errors hidden. Inferred,
 not observed: that this run hit the timeout rather than a genuinely slow reply —
 the timeline fits, but the owner's console was not readable.
+
+## 2026-10-01: Next Is Never Silent
+
+Next did nothing on a second Summer Portrait sheet while the first sat in
+Adjust & Apply. Measured: both result PNGs are sound (2320×2320 RGB, same
+manifest of 11 cells), the first job sliced fine, and every tab route reloads
+a sheet's bytes. Not determined: which of Next's three silent outcomes fired —
+a guard returning without a word, progress reported through a status the
+banner hides, or an exception mid-slice (the likeliest candidate being browser
+memory, with the other job's full-size placements resident). Rather than guess,
+Next now shows progress on the button itself ("Slicing 3/11…", disabled while
+running), explains each refusal as a ⚠ warning, and turns any failure into a
+⚠ warning naming the cause — with a specific note when it is out-of-memory —
+plus the full exception in the console. The job stays in review either way.

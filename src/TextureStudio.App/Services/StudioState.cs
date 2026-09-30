@@ -2893,19 +2893,56 @@ public sealed class StudioState(
     /// at what auto-normalize would do; wall-only sheets skip straight to apply.</summary>
     public async Task PrepareSliceAsync(GenerationJob job)
     {
-        if (job.RawPng is null || job.State != JobState.Ready)
+        // Every way this can decline or fail says so: Next once did nothing visible when it
+        // refused, reported progress through a status the banner hides, or threw mid-slice.
+        if (job.SliceProgress is not null)
         {
+            return; // already slicing — the button says so
+        }
+        if (job.State != JobState.Ready)
+        {
+            SetStatus($"⚠ Next needs a sheet in review; this job is {job.State}.");
             return;
         }
-        SetStatus("Slicing…");
+        if (job.RawPng is null)
+        {
+            SetStatus("⚠ This sheet's pixels are not loaded. Close the tab and reopen it from " +
+                      "the jobs list to reload it from disk, then press Next again.");
+            return;
+        }
+        job.SliceProgress = "Slicing…";
         Notify();
+        try
+        {
+            await PrepareSliceCoreAsync(job);
+        }
+        catch (Exception ex)
+        {
+            job.Sheet = null; // release the decoded sheet; the job stays in review
+            Console.Error.WriteLine($"Slice failed for job {job.Id}: {ex}");
+            SetStatus($"⚠ Slicing failed: {FirstLine(ex.Message)}" +
+                      (ex is OutOfMemoryException
+                          ? " — the browser ran out of memory. Apply or close the other open " +
+                            "Adjust & Apply job, then press Next again."
+                          : ""));
+        }
+        finally
+        {
+            job.SliceProgress = null;
+            Notify();
+        }
+    }
+
+    private async Task PrepareSliceCoreAsync(GenerationJob job)
+    {
         var sheet = await EnsureJobSheetAsync(job);
         var background = SheetSlicer.EstimateBackground(sheet);
         var composeGroups = SheetComposer.ComposeGroups(job.Manifest.Cells);
         var placements = new List<SlicePlacement>(composeGroups.Count);
         foreach (var run in composeGroups)
         {
-            SetStatus($"Slicing… {placements.Count + 1}/{composeGroups.Count}");
+            job.SliceProgress = $"Slicing {placements.Count + 1}/{composeGroups.Count}…";
+            Notify();
             await Task.Delay(1);
             var lead = run[0];
             // A joined run stays ONE virtual sprite through alignment — its parts must be
