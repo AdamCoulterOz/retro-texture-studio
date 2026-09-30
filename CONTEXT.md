@@ -451,8 +451,15 @@ files for a few minutes after that.
   actually return (`ModelOutputSizes.MaxEdge` → `GeneratedFactorFor`), and the
   slicer resamples between them — which is what the old Generated/Target pair did
   by hand. Equal factors, the normal case, resample not at all.
+- **The model roster is what the providers currently ship.** OpenAI: the 2.5
+  generation (`gpt-image-2.5-sunburst` for edit precision, `-flare` for speed),
+  then `gpt-image-2` and older; the 2.5 ids alone take quality `xhigh` and `max`
+  above `high`. Google: Nano Banana Pro, Nano Banana 2 and 2 Lite.
+  `gemini-2.5-flash-image` left the picker when Google deprecated it; a
+  workspace still set to it keeps it selectable.
 - **Models are told a precise size where they take one.** `ModelOutputSizes` holds
-  the per-provider rules: gpt-image-2 takes any 16px multiple ≤3840 per edge AND
+  the per-provider rules: gpt-image-2 and the 2.5 generation (`sunburst`, `flare`,
+  which OpenAI documents with identical limits) take any 16px multiple ≤3840 per edge AND
   inside a 655,360–8,294,400 pixel budget (the API 400s a 592×592 sheet as "below
   the minimum pixel budget", and 3840² is over the top of it — the true square
   ceiling is 2880²). Sheets outside the window are scaled as one onto it, small

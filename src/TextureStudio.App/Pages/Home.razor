@@ -847,8 +847,13 @@
     private List<string> _models = [];
     private DotNetObjectReference<Home>? _selfRef;
 
+    // gemini-2.5-flash-image is gone from the roster: Google marks it deprecated. A workspace
+    // still configured with it keeps it selectable, because ModelOptions always appends the
+    // current id.
     private static readonly string[] KnownImageModels =
     [
+        "gpt-image-2.5-sunburst",
+        "gpt-image-2.5-flare",
         "gpt-image-2",
         "gpt-image-1.5",
         "gpt-image-1",
@@ -858,7 +863,6 @@
         "gemini-3.1-flash-image",
         "gemini-3.1-flash-image-preview",
         "gemini-3.1-flash-lite-image",
-        "gemini-2.5-flash-image",
     ];
 
     /// <summary>Live model list when fetched, else the known roster — always including the

@@ -89,6 +89,8 @@ public static class ModelOutputSizes
         }
         // The square ceiling, not the per-edge one: the planner asks this for a square
         // canvas, and the pixel budget outlaws a 3840 square long before the edge cap does.
+        // The prefix deliberately covers the 2.5 generation (sunburst, flare): OpenAI
+        // documents the same budget, edge cap, 16px grid and 3:1 limit for it.
         return modelId.StartsWith("gpt-image-2", StringComparison.OrdinalIgnoreCase)
             ? OpenAiMaxSquareEdge
             : LegacyOpenAiEdge;

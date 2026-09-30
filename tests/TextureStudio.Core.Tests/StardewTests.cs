@@ -1261,6 +1261,22 @@ public class StardewTests
         Assert.Equal(2880, ModelOutputSizes.MaxEdge("gpt-image-2"));
     }
 
+    /// <summary>The 2.5 generation shares gpt-image-2's size rules exactly — same pixel budget,
+    /// edge cap, 16px grid — so both ids must resolve through the precise path, not fall back
+    /// to the legacy 1024 square. A prefix change that lost them would pass every other test.</summary>
+    [Theory]
+    [InlineData("gpt-image-2.5-sunburst")]
+    [InlineData("gpt-image-2.5-flare")]
+    public void ModelOutputSizes_TreatGptImage25LikeGptImage2(string modelId)
+    {
+        Assert.True(OpenAiImageClient.IsOpenAiModel(modelId));
+        Assert.Equal("2464x3360", ModelOutputSizes.Resolve(modelId, 2464, 3360).ApiSize);
+        Assert.Equal("2880x2880", ModelOutputSizes.Resolve(modelId, 3840, 3840).ApiSize);
+        var small = ModelOutputSizes.Resolve(modelId, 592, 592);
+        Assert.True((long)small.Width * small.Height >= 655_360);
+        Assert.Equal(2880, ModelOutputSizes.MaxEdge(modelId));
+    }
+
     /// <summary>Gemini takes a tier and one of a fixed set of ratios — no arbitrary dimensions —
     /// so the nearest is chosen and reported as inexact for the slicer to map around.</summary>
     [Fact]

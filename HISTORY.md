@@ -2115,3 +2115,21 @@ The row-based pane the August branch drew its chooser and paired rows into no
 longer exists, so those parts were not merged but redrawn. Verified against the
 real workspaces before committing: `Role` is an int on disk everywhere and
 `LightSourceKey` a string, which is exactly what the shim reads.
+
+## 2026-10-01: GPT Image 2.5 Joins the Roster
+
+OpenAI's GPT Image 2.5 (8 September 2026) ships as two API models:
+`gpt-image-2.5-sunburst`, positioned for editing precision — the closest fit
+for an upscale that must keep every cell in place — and `gpt-image-2.5-flare`,
+the faster default. Both are in the picker. OpenAI documents them with
+gpt-image-2's exact size rules, so the existing `gpt-image-2` prefix already
+routed them through the precise-size path; a test now pins that, since a prefix
+change that dropped them would have passed everything else. They add two
+quality tiers, `xhigh` and `max`, offered for the 2.5 ids only. Google shipped
+nothing new since Nano Banana 2; `gemini-2.5-flash-image`, now deprecated,
+left the picker.
+
+Measured: build clean, 163 tests passing. Not yet measured: whether either 2.5
+model beats Nano Banana Pro on real sprite sheets, which only a generation run
+will show. Documented but untried here: transparent backgrounds on 2.5, which
+could one day replace the magenta matte.

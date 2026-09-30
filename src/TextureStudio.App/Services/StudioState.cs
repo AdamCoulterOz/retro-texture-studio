@@ -3538,6 +3538,11 @@ public sealed class StudioState(
     public static string[] ThinkingLevelsFor(string modelId)
     {
         var id = modelId.ToLowerInvariant();
+        if (id.StartsWith("gpt-image-2.5"))
+        {
+            // The 2.5 generation adds two tiers above high; earlier GPT Image models stop there.
+            return ["low", "medium", "high", "xhigh", "max"];
+        }
         if (id.StartsWith("gpt-image"))
         {
             return ["low", "medium", "high"]; // maps to the OpenAI quality parameter
