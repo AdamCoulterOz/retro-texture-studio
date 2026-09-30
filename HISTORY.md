@@ -2156,7 +2156,10 @@ high-quality OpenAI generation takes; the timeout surfaced as a
 the whole paid request was re-sent up to three more times — about 7¾ minutes
 and four billed generations for no image, since the provider finishes and bills
 an abandoned request. The retry notice was hidden by the same status rule as
-the refusals. Now: no client timeout (jobs cancel through their own token),
-cancellations are never retried, and retry notices show as warnings. Inferred,
+the refusals. Now: every paid request has an explicit five-minute limit (the
+owner's floor) and fails loudly when it passes, never retried; the running card
+shows when it will give up. Retries remain only for replies the provider does
+not bill (429, 5xx), each written on the running card as well as the banner —
+never silent, even with banner errors hidden. Inferred,
 not observed: that this run hit the timeout rather than a genuinely slow reply —
 the timeline fits, but the owner's console was not readable.

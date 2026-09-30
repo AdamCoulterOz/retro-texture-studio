@@ -457,6 +457,13 @@ files for a few minutes after that.
   above `high`. Google: Nano Banana Pro, Nano Banana 2 and 2 Lite.
   `gemini-2.5-flash-image` left the picker when Google deprecated it; a
   workspace still set to it keeps it selectable.
+- **A paid image request fails loudly at five minutes and is never re-sent after
+  a timeout.** `StudioState.ProviderRequestTimeout` (the owner's floor: at least
+  five minutes) bounds each attempt; the provider may still bill an abandoned
+  request, so a timeout ends the job with an explicit error. Only replies the
+  provider does not bill (429, 5xx) are retried, and each retry is shown on the
+  running card (`RetryNote`) as well as the banner. The shared `HttpClient` has
+  no blanket timeout; the .NET default 100s once silently re-sent slow runs.
 - **Models are told a precise size where they take one.** `ModelOutputSizes` holds
   the per-provider rules: gpt-image-2 and the 2.5 generation (`sunburst`, `flare`,
   which OpenAI documents with identical limits) take any 16px multiple ≤3840 per edge AND
