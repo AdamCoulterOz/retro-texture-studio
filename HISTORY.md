@@ -2133,3 +2133,16 @@ Measured: build clean, 163 tests passing. Not yet measured: whether either 2.5
 model beats Nano Banana Pro on real sprite sheets, which only a generation run
 will show. Documented but untried here: transparent backgrounds on 2.5, which
 could one day replace the magenta matte.
+
+## 2026-10-01: Refusals Stop Being Silent
+
+Pressing Generate with Sunburst selected did nothing. The cause was older than
+the model: `SetStatus` only raises the banner for messages it classifies as
+errors (a leading ⚠, or "failed"/"Could not"), and Generate's guard messages —
+missing API key, no group with tiles — matched neither, so a refused Generate
+changed nothing on screen. Switching to an OpenAI model is exactly what trips
+the key guard, since only one workspace (sdv-test) holds an OpenAI key. The
+same flaw hid Revise's two guards, the frame preview's Edit refusal and manual
+Slice with no mapped cells; all six are now ⚠ warnings. Inferred, not
+observed: which guard fired for the owner — the Chrome extension was
+disconnected, so their console could not be read.

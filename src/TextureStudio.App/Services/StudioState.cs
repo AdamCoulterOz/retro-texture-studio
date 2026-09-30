@@ -621,7 +621,7 @@ public sealed class StudioState(
     {
         if (PlacementJobFor(key) is not { } job)
         {
-            SetStatus("No redraw session holds this frame yet — generate and apply a sheet first.");
+            SetStatus("⚠ No redraw session holds this frame yet — generate and apply a sheet first.");
             return;
         }
         RequestPlacementFocus(key);
@@ -3192,7 +3192,7 @@ public sealed class StudioState(
         var mapped = manual.Mapping.Where(kv => kv.Value.Length > 0).ToList();
         if (mapped.Count == 0)
         {
-            SetStatus("Map at least one cell to a frame first.");
+            SetStatus("⚠ Map at least one cell to a frame first.");
             return;
         }
         SetStatus("Slicing along your lines…");
@@ -4437,13 +4437,13 @@ public sealed class StudioState(
         if (string.IsNullOrWhiteSpace(ActiveProviderKey))
         {
             SetStatus(UsesOpenAi
-                ? "Set your OpenAI API key first (Settings → Model API)."
-                : "Set your Gemini API key first (Settings → Model API).");
+                ? "⚠ Set your OpenAI API key first (Settings → Model API)."
+                : "⚠ Set your Gemini API key first (Settings → Model API).");
             return;
         }
         if (ActiveGroup is null || ActiveGroup.TileKeys.Count == 0)
         {
-            SetStatus("Select a group with tiles first.");
+            SetStatus("⚠ Select a group with tiles first.");
             return;
         }
         // Layout math is instant; the jobs appear immediately and ALL heavy work (canvas
@@ -4666,14 +4666,14 @@ public sealed class StudioState(
             .ToList();
         if (job.RawPng is null || blocks.Count == 0)
         {
-            SetStatus("Mark regions and give each colored set an instruction first.");
+            SetStatus("⚠ Mark regions and give each colored set an instruction first.");
             return;
         }
         if (string.IsNullOrWhiteSpace(ActiveProviderKey))
         {
             SetStatus(UsesOpenAi
-                ? "Set your OpenAI API key first (Settings → Model API)."
-                : "Set your Gemini API key first (Settings → Model API).");
+                ? "⚠ Set your OpenAI API key first (Settings → Model API)."
+                : "⚠ Set your Gemini API key first (Settings → Model API).");
             return;
         }
         var originalPng = job.RawPng;
