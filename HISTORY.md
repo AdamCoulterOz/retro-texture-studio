@@ -2177,3 +2177,26 @@ Next now shows progress on the button itself ("Slicing 3/11…", disabled while
 running), explains each refusal as a ⚠ warning, and turns any failure into a
 ⚠ warning naming the cause — with a specific note when it is out-of-memory —
 plus the full exception in the console. The job stays in review either way.
+
+## 2026-10-03: Sign in with ChatGPT
+
+OpenAI opened plan usage to third-party apps at DevDay (29 September): a
+Plus/Pro user authorises an app to run requests against their plan, under a
+weekly per-app cap. Added as an alternative to the OpenAI key, at the owner's
+direction, knowing image generation is excluded today — the target is the text
+assists for organising and naming sprites.
+
+Shape decided by two protocol facts. The callback must be exactly
+`http://127.0.0.1:{port}/auth/callback`, so sign-in is shown only on a studio
+served from 127.0.0.1 (the owner chose this over a paste-the-URL fallback for
+other hosts). The callback opens a fresh app instance with no workspace, so it
+hands the URL to the studio tab through localStorage and closes.
+
+Measured: OpenAI's token endpoint and `/v1/responses` both allow cross-origin
+browser calls (preflight from a 127.0.0.1 origin), so no backend is needed; a
+real browser sent the generated authorize request straight to OpenAI's sign-in
+page, not an error, so the client, redirect, scope and PKCE parameters are
+accepted. Not yet observed: a completed sign-in, token refresh, or a plan
+response — those need the owner's account. Tested offline: PKCE against RFC
+7636's own vector, the 127.0.0.1 gate, callback/state validation, ID-token
+claim checks, refresh carry-over, the SSE reader and the usage-cap error.

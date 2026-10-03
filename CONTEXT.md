@@ -451,6 +451,21 @@ files for a few minutes after that.
   actually return (`ModelOutputSizes.MaxEdge` → `GeneratedFactorFor`), and the
   slicer resamples between them — which is what the old Generated/Target pair did
   by hand. Equal factors, the normal case, resample not at all.
+- **OpenAI requests can run on a ChatGPT plan instead of the API key.** "Sign in
+  with ChatGPT" (Settings → Model API) is OAuth code + PKCE as a public client
+  (`ChatGptPlanAuth`), offered ONLY when the studio is served from
+  `http://127.0.0.1` at the root, because OpenAI accepts no other callback than
+  `http://127.0.0.1:{port}/auth/callback` — not localhost, not Pages. The callback
+  lands in a new tab (`Pages/ChatGptCallback.razor`), which hands the URL to the
+  studio tab through localStorage; the studio tab validates state, exchanges the
+  code and saves the rotating credential to `chatgpt-plan.json` in the workspace
+  (never project.json). The per-browser `ext_agent_host_id` lives in localStorage.
+  The ID token's claims are checked, not its signature (direct TLS from the token
+  endpoint; no RSA verify in browser .NET). OpenAI's plan preview EXCLUDES image
+  generation, so OpenAI image jobs fail on the plan; it serves text through the
+  Responses API (`ChatGptPlanClient`, `AskChatGptPlanAsync`) — the base for the
+  sprite organising and naming assists. Plan rules: `store:false`, `stream:true`,
+  input as an array, no temperature/top_p/max_output_tokens, no system items.
 - **The model roster is what the providers currently ship.** OpenAI: the 2.5
   generation (`gpt-image-2.5-sunburst` for edit precision, `-flare` for speed),
   then `gpt-image-2` and older; the 2.5 ids alone take quality `xhigh` and `max`

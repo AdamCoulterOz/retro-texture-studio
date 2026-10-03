@@ -575,8 +575,238 @@ public sealed class StudioState(
     /// <summary>True when the configured model runs on the OpenAI provider.</summary>
     public bool UsesOpenAi => OpenAiImageClient.IsOpenAiModel(Project.Generation.ModelId);
 
-    /// <summary>The configured provider's key (for gating generate/revise).</summary>
-    public string ActiveProviderKey => UsesOpenAi ? OpenAiApiKey : ApiKey;
+    /// <summary>Whether the configured provider has a credential: the Gemini key, or for
+    /// OpenAI the key or a signed-in ChatGPT plan, whichever is selected.</summary>
+    public bool HasProviderCredential =>
+        UsesOpenAi
+            ? (UseChatGptPlan ? ChatGptPlan is not null : !string.IsNullOrWhiteSpace(OpenAiApiKey))
+            : !string.IsNullOrWhiteSpace(ApiKey);
+
+    /// <summary>The refusal a missing credential gets, naming what to set.</summary>
+    private string MissingCredentialMessage =>
+        !UsesOpenAi ? "⚠ Set your Gemini API key first (Settings → Model API)."
+        : UseChatGptPlan ? "⚠ Sign in with ChatGPT first (Settings → Model API)."
+        : "⚠ Set your OpenAI API key first (Settings → Model API).";
+
+    // ---- ChatGPT plan usage: an alternative to the OpenAI API key ----
+    // Persisted in its own workspace file like the keys — never in project.json, so the
+    // project stays shareable. Holds the rotating refresh token, so it is as sensitive as a key.
+
+    public const string ChatGptPlanFileName = "chatgpt-plan.json";
+    public const string ChatGptAgentName = "Retro Texture Studio";
+
+    private sealed record ChatGptPlanFile(bool UseForOpenAi, ChatGptPlanAuth.Credentials? Credentials);
+
+    /// <summary>The signed-in plan credential, or null.</summary>
+    public ChatGptPlanAuth.Credentials? ChatGptPlan { get; private set; }
+
+    /// <summary>OpenAI requests use the plan rather than the API key. Image generation is
+    /// excluded from plan usage by OpenAI today, so with this on, OpenAI image jobs fail
+    /// with the provider's refusal — the plan is for the text assists.</summary>
+    public bool UseChatGptPlan
+    {
+        get => _useChatGptPlan;
+        set
+        {
+            if (_useChatGptPlan != value)
+            {
+                _useChatGptPlan = value;
+                _ = PersistChatGptPlanAsync();
+                Notify();
+            }
+        }
+    }
+
+    private bool _useChatGptPlan;
+    private ChatGptPlanAuth.PendingSignIn? _chatGptPending;
+    private ChatGptPlanClient? _planClient;
+    private ChatGptPlanClient PlanClient => _planClient ??= new ChatGptPlanClient(http);
+
+    /// <summary>True while a sign-in tab is open and its callback has not come back.</summary>
+    public bool ChatGptSignInPending => _chatGptPending is not null;
+
+    /// <summary>Start a sign-in: a fresh PKCE attempt, reusing the issued client id after the
+    /// first registration. Returns the authorize URL for the caller to open, or null with a
+    /// warning when this studio is not on 127.0.0.1 (the only host that can receive it).</summary>
+    public string? BeginChatGptSignIn(Uri baseUri, string hostId)
+    {
+        if (ChatGptPlanAuth.RedirectFor(baseUri) is not { } redirect)
+        {
+            SetStatus("⚠ Sign in with ChatGPT needs the studio opened at http://127.0.0.1.");
+            return null;
+        }
+        if (!workspace.IsOpen || workspace.WritesBlocked)
+        {
+            SetStatus("⚠ Open a writable workspace first: the sign-in is saved there.");
+            return null;
+        }
+        _chatGptPending = ChatGptPlanAuth.NewPending(redirect, ChatGptPlan?.ClientId);
+        Notify();
+        return ChatGptPlanAuth.BuildAuthorizeUrl(_chatGptPending, hostId, ChatGptAgentName);
+    }
+
+    /// <summary>Finish a sign-in from the callback URL the callback tab handed over.</summary>
+    public async Task CompleteChatGptSignInAsync(string callbackUrl)
+    {
+        if (_chatGptPending is not { } pending)
+        {
+            SetStatus("⚠ A ChatGPT sign-in callback arrived, but no sign-in was started here. " +
+                      "Start it again from Settings → Model API.");
+            return;
+        }
+        try
+        {
+            var callback = ChatGptPlanAuth.ParseCallback(callbackUrl, pending);
+            var credentials = await ChatGptPlanAuth.ExchangeCodeAsync(http, callback, pending);
+            ChatGptPlan = credentials;
+            _useChatGptPlan = true;
+            await PersistChatGptPlanAsync();
+            SetStatus(credentials.CanUsePlan
+                ? $"Signed in with ChatGPT as {credentials.Email ?? credentials.Name ?? credentials.AccountId}."
+                : "⚠ Signed in with ChatGPT, but plan usage was not granted — sign in again " +
+                  "and allow this app to use your plan.");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"⚠ ChatGPT sign-in failed: {FirstLine(ex.Message)}");
+        }
+        finally
+        {
+            _chatGptPending = null;
+            Notify();
+        }
+    }
+
+    public void CancelChatGptSignIn()
+    {
+        _chatGptPending = null;
+        Notify();
+    }
+
+    public async Task SignOutChatGptAsync()
+    {
+        ChatGptPlan = null;
+        _useChatGptPlan = false;
+        await PersistChatGptPlanAsync();
+        SetStatus("Signed out of ChatGPT; OpenAI requests use the API key again.");
+        Notify();
+    }
+
+    /// <summary>A current plan access token, refreshed (and the rotated pair persisted)
+    /// when it is within two minutes of expiry.</summary>
+    public async Task<string> ChatGptAccessTokenAsync(CancellationToken ct = default)
+    {
+        var plan = ChatGptPlan ?? throw new InvalidOperationException(
+            "Not signed in with ChatGPT (Settings → Model API).");
+        if (plan.ExpiresWithin(TimeSpan.FromMinutes(2), DateTimeOffset.UtcNow))
+        {
+            try
+            {
+                ChatGptPlan = plan = await ChatGptPlanAuth.RefreshAsync(http, plan, ct);
+                await PersistChatGptPlanAsync();
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new InvalidOperationException(
+                    $"The ChatGPT sign-in could not be renewed ({FirstLine(ex.Message)}). " +
+                    "Sign in again from Settings → Model API.", ex);
+            }
+        }
+        return plan.AccessToken;
+    }
+
+    /// <summary>The bearer for an OpenAI request: the plan's token or the API key.</summary>
+    private Task<string> OpenAiBearerAsync(CancellationToken ct) =>
+        UseChatGptPlan ? ChatGptAccessTokenAsync(ct) : Task.FromResult(OpenAiApiKey);
+
+    /// <summary>Models the plan offers (for the text assists). Empty on failure, with a warning.</summary>
+    public async Task<IReadOnlyList<ChatGptPlanClient.PlanModel>> ChatGptPlanModelsAsync()
+    {
+        try
+        {
+            return await PlanClient.ListModelsAsync(await ChatGptAccessTokenAsync());
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"⚠ Could not list ChatGPT plan models: {FirstLine(ex.Message)}");
+            return [];
+        }
+    }
+
+    /// <summary>A text answer from the plan — the entry point the organising and naming
+    /// assists build on. Throws with the provider's reason (including the weekly cap).</summary>
+    public async Task<string> AskChatGptPlanAsync(
+        string model, string instructions, string userText,
+        IReadOnlyList<byte[]>? images = null, CancellationToken ct = default) =>
+        await PlanClient.RespondAsync(
+            await ChatGptAccessTokenAsync(ct), model, instructions, userText, images, ct);
+
+    /// <summary>Prove the plan works end to end: list its models, then ask the first for a
+    /// one-word reply. Reports the outcome in the banner either way.</summary>
+    public async Task TestChatGptPlanAsync()
+    {
+        try
+        {
+            var models = await PlanClient.ListModelsAsync(await ChatGptAccessTokenAsync());
+            if (models.Count == 0)
+            {
+                SetStatus("⚠ ChatGPT plan test: the plan lists no models for this app.");
+                return;
+            }
+            var reply = await AskChatGptPlanAsync(
+                models[0].Slug, "Answer with exactly one word.", "Reply with the word: ready");
+            SetStatus($"ChatGPT plan works: {models[0].DisplayName} replied \"{reply.Trim()}\" " +
+                      $"({models.Count} model{(models.Count == 1 ? "" : "s")} available).");
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"⚠ ChatGPT plan test failed: {FirstLine(ex.Message)}");
+        }
+    }
+
+    private async Task PersistChatGptPlanAsync()
+    {
+        if (!workspace.IsOpen || workspace.WritesBlocked)
+        {
+            return;
+        }
+        try
+        {
+            if (ChatGptPlan is null && !_useChatGptPlan)
+            {
+                await workspace.WriteAsync(ChatGptPlanFileName, "{}"u8.ToArray());
+                return;
+            }
+            await workspace.WriteAsync(ChatGptPlanFileName,
+                JsonSerializer.SerializeToUtf8Bytes(new ChatGptPlanFile(_useChatGptPlan, ChatGptPlan)));
+        }
+        catch (Exception ex)
+        {
+            SetStatus($"⚠ Could not save the ChatGPT sign-in: {FirstLine(ex.Message)}");
+        }
+    }
+
+    private async Task LoadChatGptPlanAsync()
+    {
+        ChatGptPlan = null;
+        _useChatGptPlan = false;
+        _chatGptPending = null;
+        if (await workspace.ReadAsync(ChatGptPlanFileName) is not { Length: > 2 } bytes)
+        {
+            return;
+        }
+        try
+        {
+            var file = JsonSerializer.Deserialize<ChatGptPlanFile>(bytes);
+            ChatGptPlan = file?.Credentials;
+            _useChatGptPlan = file?.UseForOpenAi == true && ChatGptPlan is not null;
+        }
+        catch (JsonException ex)
+        {
+            SetStatus($"⚠ The saved ChatGPT sign-in could not be read ({FirstLine(ex.Message)}); " +
+                      "sign in again.");
+        }
+    }
     public bool Busy { get; private set; }
 
     // Background generation/import jobs. Each opened job lives in its own main-area tab,
@@ -1094,7 +1324,10 @@ public sealed class StudioState(
         ScheduleAutoSave();
     }
 
-    public void Fail(string message) => SetStatus(message);
+    /// <summary>Report a failure. Always shown: a failure the banner hid would be the silent
+    /// kind this app has been removing, so the warning mark is added when missing.</summary>
+    public void Fail(string message) =>
+        SetStatus(message.StartsWith('⚠') ? message : "⚠ " + message, "Errors");
 
     /// <summary>Current notification banner (top of the main pane); persists until
     /// dismissed or replaced by the next message.</summary>
@@ -4471,11 +4704,9 @@ public sealed class StudioState(
     /// in the Jobs rail, and its result awaits review when the API returns.</summary>
     public async Task StartGenerationJobAsync(string prompt)
     {
-        if (string.IsNullOrWhiteSpace(ActiveProviderKey))
+        if (!HasProviderCredential)
         {
-            SetStatus(UsesOpenAi
-                ? "⚠ Set your OpenAI API key first (Settings → Model API)."
-                : "⚠ Set your Gemini API key first (Settings → Model API).");
+            SetStatus(MissingCredentialMessage);
             return;
         }
         if (ActiveGroup is null || ActiveGroup.TileKeys.Count == 0)
@@ -4616,7 +4847,7 @@ public sealed class StudioState(
                 {
                     // The Effort level rides the OpenAI quality parameter.
                     return await openai.GenerateImageAsync(
-                        OpenAiApiKey, modelId, prompt, images,
+                        await OpenAiBearerAsync(attemptCts.Token), modelId, prompt, images,
                         OpenAiImageClient.SizeFor(modelId, job.Manifest.CanvasWidth, job.Manifest.CanvasHeight),
                         EffectiveThinkingLevel is { Length: > 0 } quality ? quality : null,
                         attemptCts.Token);
@@ -4734,11 +4965,9 @@ public sealed class StudioState(
             SetStatus("⚠ Mark regions and give each colored set an instruction first.");
             return;
         }
-        if (string.IsNullOrWhiteSpace(ActiveProviderKey))
+        if (!HasProviderCredential)
         {
-            SetStatus(UsesOpenAi
-                ? "⚠ Set your OpenAI API key first (Settings → Model API)."
-                : "⚠ Set your Gemini API key first (Settings → Model API).");
+            SetStatus(MissingCredentialMessage);
             return;
         }
         var originalPng = job.RawPng;
@@ -5000,6 +5229,7 @@ public sealed class StudioState(
         {
             _openAiApiKey = System.Text.Encoding.UTF8.GetString(openAiKeyBytes).Trim();
         }
+        await LoadChatGptPlanAsync();
         var redrawCount = 0;
         foreach (var file in await workspace.ListAsync("redraws"))
         {

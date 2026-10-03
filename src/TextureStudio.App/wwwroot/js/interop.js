@@ -1073,3 +1073,41 @@ window.studioInterop.dpadInit = function (dotnetRef) {
 window.studioInterop.dpadClear = function () {
   window.studioInterop._dpadRef = null;
 };
+
+// ---- Sign in with ChatGPT: host id, the sign-in tab, and the callback hand-off ----
+// OpenAI requires a stable per-installation host id; this browser is the installation, so it
+// lives in localStorage. The callback lands in a NEW tab (a separate app instance with no
+// workspace access), which hands the URL to the studio tab through localStorage — the
+// `storage` event fires in every other same-origin tab — and the studio tab finishes there.
+const CHATGPT_HOST_KEY = "rts-chatgpt-host-id";
+const CHATGPT_CALLBACK_KEY = "rts-chatgpt-callback";
+
+window.studioInterop.chatGptHostId = function () {
+  let id = localStorage.getItem(CHATGPT_HOST_KEY);
+  if (!id) {
+    id = "urn:uuid:" + crypto.randomUUID();
+    localStorage.setItem(CHATGPT_HOST_KEY, id);
+  }
+  return id;
+};
+
+window.studioInterop.openSignInTab = function (url) {
+  return window.open(url, "_blank") !== null;
+};
+
+window.studioInterop.watchChatGptCallback = function (dotnetRef) {
+  window.studioInterop._chatGptRef = dotnetRef;
+  if (window.studioInterop._chatGptWatching) return;
+  window.studioInterop._chatGptWatching = true;
+  window.addEventListener("storage", (e) => {
+    if (e.key !== CHATGPT_CALLBACK_KEY || !e.newValue) return;
+    localStorage.removeItem(CHATGPT_CALLBACK_KEY);
+    const ref = window.studioInterop._chatGptRef;
+    if (ref) ref.invokeMethodAsync("OnChatGptCallback", e.newValue);
+  });
+};
+
+window.studioInterop.postChatGptCallback = function (url) {
+  localStorage.setItem(CHATGPT_CALLBACK_KEY, url);
+  setTimeout(() => window.close(), 400);
+};

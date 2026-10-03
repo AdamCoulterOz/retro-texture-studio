@@ -6,6 +6,7 @@
 @inject BrowserSupport Support
 @inject AppUpdateService Updates
 @inject IJSRuntime JS
+@inject NavigationManager Nav
 
 <BrowserGate />
 
@@ -293,6 +294,45 @@
         </div>
         <span class="hint">output size is computed per sheet from its cell grid and tile px</span>
         </div>
+        @* Sign in with ChatGPT: OpenAI only accepts a callback on http://127.0.0.1, so the
+           section exists only where the studio is served from there. *@
+        @if (ChatGptPlanAuth.RedirectFor(new Uri(Nav.BaseUri)) is not null)
+        {
+            <div class="settings-card chatgpt-plan">
+                <span class="row-label">ChatGPT plan</span>
+                @if (State.ChatGptPlan is { } plan)
+                {
+                    <span class="hint">Signed in as @(plan.Email ?? plan.Name ?? plan.AccountId)@(plan.CanUsePlan ? "" : " — plan usage NOT granted, sign in again and allow it")</span>
+                    <label title="send OpenAI requests against your ChatGPT plan instead of the API key">
+                        <input type="checkbox" checked="@State.UseChatGptPlan"
+                               @onchange="e => State.UseChatGptPlan = e.Value is true" />
+                        Use my ChatGPT plan instead of the OpenAI key
+                    </label>
+                    <span class="hint">OpenAI does not yet allow image generation on a plan, so OpenAI
+                        image jobs fail while this is on. The plan is for the text assists.</span>
+                    <span class="row-controls">
+                        <button title="list the plan's models and ask one for a one-word reply"
+                                @onclick="State.TestChatGptPlanAsync">Test</button>
+                        <button @onclick="State.SignOutChatGptAsync">Sign out</button>
+                    </span>
+                }
+                else if (State.ChatGptSignInPending)
+                {
+                    <span class="hint">Approve the request in the tab that opened; this finishes on its own.</span>
+                    <span class="row-controls">
+                        <button @onclick="StartChatGptSignIn">Open again</button>
+                        <button @onclick="State.CancelChatGptSignIn">Cancel</button>
+                    </span>
+                }
+                else
+                {
+                    <span class="hint">Use your ChatGPT Plus or Pro allowance instead of an API key.</span>
+                    <span class="row-controls">
+                        <button class="cta-btn" @onclick="StartChatGptSignIn">Sign in with ChatGPT</button>
+                    </span>
+                }
+            </div>
+        }
             </div>
         }
         else if (_drawer == Drawer.Style)
@@ -1165,6 +1205,7 @@
             await JS.InvokeAsync<bool>("studioInterop.trackTopbarHeight");
             await Updates.StartAsync();
             await Codec.RegisterPasteHandlerAsync(_selfRef);
+            await JS.InvokeVoidAsync("studioInterop.watchChatGptCallback", _selfRef);
             await RestoreLayoutAsync();
             await State.ReconnectWorkspaceAsync(interactive: false);
             _startupSettled = true;
@@ -1306,6 +1347,23 @@
 
     [JSInvokable]
     public async Task OnImagePasted(byte[] png) => await State.CreateImportJobAsync(png);
+
+    /// <summary>The callback tab handed over OpenAI's redirect; finish the sign-in here,
+    /// where the workspace is open.</summary>
+    [JSInvokable]
+    public async Task OnChatGptCallback(string callbackUrl) =>
+        await State.CompleteChatGptSignInAsync(callbackUrl);
+
+    private async Task StartChatGptSignIn()
+    {
+        var hostId = await JS.InvokeAsync<string>("studioInterop.chatGptHostId");
+        if (State.BeginChatGptSignIn(new Uri(Nav.BaseUri), hostId) is { } url &&
+            !await JS.InvokeAsync<bool>("studioInterop.openSignInTab", url))
+        {
+            State.CancelChatGptSignIn();
+            State.Fail("The browser blocked the sign-in tab. Allow pop-ups for this page and try again.");
+        }
+    }
 
     private async Task OnStyleRefSwapSelected(StyleRefInfo reference, InputFileChangeEventArgs e)
     {

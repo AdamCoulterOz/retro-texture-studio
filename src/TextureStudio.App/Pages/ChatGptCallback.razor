@@ -1,0 +1,28 @@
+@page "/auth/callback"
+@inject NavigationManager Nav
+@inject IJSRuntime JS
+
+@* Where OpenAI sends the browser after "Sign in with ChatGPT". This tab is a fresh app
+   instance with no workspace, so it finishes nothing itself: it hands the callback URL to the
+   studio tab (interop.js, via localStorage) and closes. The studio tab checks the state, swaps
+   the code for tokens and saves them in the workspace. *@
+<div class="not-found">
+    <h1>@(_handedOff ? "Signed in with ChatGPT" : "Finishing sign-in…")</h1>
+    <p class="hint">@(_handedOff
+        ? "Your studio tab is completing the sign-in. You can close this tab."
+        : "Handing the sign-in back to your studio tab.")</p>
+</div>
+
+@code {
+    private bool _handedOff;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            await JS.InvokeVoidAsync("studioInterop.postChatGptCallback", Nav.Uri);
+            _handedOff = true;
+            StateHasChanged();
+        }
+    }
+}
