@@ -2254,3 +2254,8 @@ work in flight. Test now shows its step on the card ("Listing your plan's
 models…", "Asking … for a reply…") and leaves the outcome there: ✓ with the reply
 and the model list, or ⚠ with the provider's reason. Inferred, not observed: that
 the owner's press had succeeded silently rather than hung.
+
+Observed 2026-10-04 in the packaged desktop app: browser sign-in with a passkey,
+callback handed into the studio, and Test passed — GPT-6-Astra replied "ready";
+the plan lists six models (GPT-6-Astra, GPT-5.6-Sol, GPT-5.6-Terra,
+GPT-5.6-Luna, Daybreak Blue, GPT-5.5). The full ChatGPT-plan path is proven.
