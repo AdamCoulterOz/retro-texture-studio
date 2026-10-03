@@ -463,8 +463,10 @@ files for a few minutes after that.
   appear inside Electron, and signing the app cannot change that. OpenAI redirects
   the browser to the shell's own 127.0.0.1 server, which answers it and hands the
   callback straight into the studio window. macOS packaging is set for hardened
-  runtime (`entitlements.mac.plist`); distribution needs a Developer ID
-  Application certificate plus notarytool credentials, not yet created.
+  runtime (`entitlements.mac.plist`) and signs with "Developer ID Application:
+  Adam Coulter (8S8KDFR38A)" as bundle `au.adamcoulter.texturestudio`.
+  `npm run dist:mac` notarises through the keychain profile `AC_NOTARY`
+  (created once by the owner with `xcrun notarytool store-credentials`).
   `npm start` in `desktop/` publishes and launches; `npm run dist` packages
   (unsigned until a signing identity is configured). Route 2 — Blazor Hybrid,
   native .NET instead of WebAssembly — is deferred, not rejected.

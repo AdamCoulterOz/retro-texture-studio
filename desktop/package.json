@@ -11,7 +11,7 @@
     "start": "npm run build:app && electron .",
     "start:nobuild": "electron .",
     "dist": "npm run build:app && electron-builder",
-    "dist:mac": "npm run build:app && electron-builder --mac"
+    "dist:mac": "npm run build:app && APPLE_KEYCHAIN_PROFILE=AC_NOTARY electron-builder --mac"
   },
   "build": {
     "appId": "au.adamcoulter.texturestudio",
@@ -38,7 +38,8 @@
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "entitlements.mac.plist",
-      "entitlementsInherit": "entitlements.mac.plist"
+      "entitlementsInherit": "entitlements.mac.plist",
+      "identity": "Adam Coulter (8S8KDFR38A)"
     },
     "win": {
       "target": [

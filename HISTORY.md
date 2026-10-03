@@ -2259,3 +2259,13 @@ Observed 2026-10-04 in the packaged desktop app: browser sign-in with a passkey,
 callback handed into the studio, and Test passed — GPT-6-Astra replied "ready";
 the plan lists six models (GPT-6-Astra, GPT-5.6-Sol, GPT-5.6-Terra,
 GPT-5.6-Luna, Daybreak Blue, GPT-5.5). The full ChatGPT-plan path is proven.
+
+## 2026-10-04: Signed With a Developer ID
+
+Created the Developer ID Application certificate in Xcode's account settings
+(team 8S8KDFR38A) and pointed packaging at it, bundle
+`au.adamcoulter.texturestudio`. Measured on a packaged build: `codesign
+--verify --deep --strict` passes, the signature names the Developer ID
+authority with hardened runtime, and Gatekeeper rejects it only as
+"Unnotarized Developer ID". Notarisation waits on the owner storing a
+notarytool credential (an app-specific password, entered by them).
