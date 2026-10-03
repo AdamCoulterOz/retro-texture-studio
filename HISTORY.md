@@ -2269,3 +2269,8 @@ Created the Developer ID Application certificate in Xcode's account settings
 authority with hardened runtime, and Gatekeeper rejects it only as
 "Unnotarized Developer ID". Notarisation waits on the owner storing a
 notarytool credential (an app-specific password, entered by them).
+
+Notarised 2026-10-04: Apple accepted the app (submission 6c9e2502) and the DMG
+(39a6ed56); both are stapled and Gatekeeper reports "accepted, Notarized
+Developer ID". electron-builder signs and notarises the .app but not the .dmg
+around it, so `dist:mac` now finishes with `notarize-dmg.sh`.
