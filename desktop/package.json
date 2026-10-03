@@ -14,7 +14,7 @@
     "dist:mac": "npm run build:app && electron-builder --mac"
   },
   "build": {
-    "appId": "com.adamcoulteroz.retrotexturestudio",
+    "appId": "au.adamcoulter.texturestudio",
     "productName": "Retro Texture Studio",
     "directories": {
       "output": "dist"
