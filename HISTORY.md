@@ -2244,3 +2244,13 @@ Developer ID Application, which outside-the-store distribution requires.
 Open: on its first packaged launch the app closed right after the owner picked a
 workspace. No crash report or dump exists, so it quit cleanly (its last window
 closed); it did not recur on relaunch under a recorder, and the cause is unknown.
+
+## 2026-10-04: Test Reports on Its Own Card
+
+Pressing Test in the desktop app "did nothing". Its success message went through
+`SetStatus`, which raises the banner only for warnings — a third instance of the
+hidden-status rule, this time on the happy path — and the button gave no sign of
+work in flight. Test now shows its step on the card ("Listing your plan's
+models…", "Asking … for a reply…") and leaves the outcome there: ✓ with the reply
+and the model list, or ⚠ with the provider's reason. Inferred, not observed: that
+the owner's press had succeeded silently rather than hung.

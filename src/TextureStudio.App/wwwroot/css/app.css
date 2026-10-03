@@ -2328,3 +2328,7 @@ figcaption { color: var(--ink-body); font-size: 11px; }
 .fgrid-cell .frame-variant { cursor: default; }
 .frame-stage-wrap.stacked { flex-direction: column; gap: 8px; }
 .frame-stage-wrap.stacked .frame-stage-img { flex: 1; min-height: 0; height: auto; }
+
+/* ChatGPT plan Test outcome, shown on the card itself */
+.plan-test.ok { color: var(--ok, #5fbf6f); }
+.plan-test.failed { color: var(--warn, #e0a030); }

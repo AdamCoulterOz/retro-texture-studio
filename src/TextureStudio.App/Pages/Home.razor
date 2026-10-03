@@ -312,9 +312,18 @@
                         image jobs fail while this is on. The plan is for the text assists.</span>
                     <span class="row-controls">
                         <button title="list the plan's models and ask one for a one-word reply"
-                                @onclick="State.TestChatGptPlanAsync">Test</button>
+                                disabled="@(State.ChatGptTestProgress is not null)"
+                                @onclick="State.TestChatGptPlanAsync">@(State.ChatGptTestProgress is null ? "Test" : "Testing…")</button>
                         <button @onclick="State.SignOutChatGptAsync">Sign out</button>
                     </span>
+                    @if (State.ChatGptTestProgress is { } testStep)
+                    {
+                        <span class="hint">@testStep</span>
+                    }
+                    else if (State.ChatGptTestResult is { } testResult)
+                    {
+                        <span class="hint plan-test @(testResult.Ok ? "ok" : "failed")">@(testResult.Ok ? "✓ " : "⚠ ")@testResult.Message</span>
+                    }
                 }
                 else if (State.ChatGptSignInPending)
                 {

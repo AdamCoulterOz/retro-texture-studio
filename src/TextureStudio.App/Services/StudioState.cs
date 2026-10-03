@@ -741,26 +741,50 @@ public sealed class StudioState(
         await PlanClient.RespondAsync(
             await ChatGptAccessTokenAsync(ct), model, instructions, userText, images, ct);
 
+    /// <summary>The last Test's outcome, shown on the ChatGPT plan card itself — a success
+    /// is not a warning, so the banner would hide it. Null before any test.</summary>
+    public (bool Ok, string Message)? ChatGptTestResult { get; private set; }
+
+    /// <summary>A Test is in flight; the card shows its progress step.</summary>
+    public string? ChatGptTestProgress { get; private set; }
+
     /// <summary>Prove the plan works end to end: list its models, then ask the first for a
-    /// one-word reply. Reports the outcome in the banner either way.</summary>
+    /// one-word reply. Progress and outcome are shown on the plan card.</summary>
     public async Task TestChatGptPlanAsync()
     {
+        if (ChatGptTestProgress is not null)
+        {
+            return;
+        }
+        ChatGptTestResult = null;
         try
         {
+            ChatGptTestProgress = "Listing your plan's models…";
+            Notify();
             var models = await PlanClient.ListModelsAsync(await ChatGptAccessTokenAsync());
             if (models.Count == 0)
             {
-                SetStatus("⚠ ChatGPT plan test: the plan lists no models for this app.");
+                ChatGptTestResult = (false, "The plan lists no models for this app.");
                 return;
             }
+            ChatGptTestProgress = $"Asking {models[0].DisplayName} for a reply…";
+            Notify();
             var reply = await AskChatGptPlanAsync(
                 models[0].Slug, "Answer with exactly one word.", "Reply with the word: ready");
-            SetStatus($"ChatGPT plan works: {models[0].DisplayName} replied \"{reply.Trim()}\" " +
-                      $"({models.Count} model{(models.Count == 1 ? "" : "s")} available).");
+            ChatGptTestResult = (true,
+                $"Works: {models[0].DisplayName} replied \"{reply.Trim()}\". " +
+                $"{models.Count} model{(models.Count == 1 ? "" : "s")} available: " +
+                string.Join(", ", models.Select(m => m.DisplayName)) + ".");
         }
         catch (Exception ex)
         {
-            SetStatus($"⚠ ChatGPT plan test failed: {FirstLine(ex.Message)}");
+            Console.Error.WriteLine($"ChatGPT plan test failed: {ex}");
+            ChatGptTestResult = (false, FirstLine(ex.Message));
+        }
+        finally
+        {
+            ChatGptTestProgress = null;
+            Notify();
         }
     }
 
