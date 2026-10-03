@@ -2223,3 +2223,24 @@ DevTools protocol: it boots, File System Access is present, and the plan models
 call that failed in the browser returns 200 with the plan's six models. Not yet
 observed: the sign-in child window and a completed Test inside the desktop app,
 and packaging/signing, which are untried.
+
+## 2026-10-03: Passkeys Live in the Browser
+
+Inside the desktop app, OpenAI's sign-in found the owner's passkey but no prompt
+appeared. macOS offers iCloud Keychain passkeys only to apps Apple entitles as
+web browsers (or apps associated with the relying party's domain); an Electron
+app is neither, and code signing does not change it. So the sign-in now opens in
+the default browser, where passkeys work, and the shell's own 127.0.0.1 server —
+which is the redirect target anyway — receives the callback, answers the browser
+and hands the URL into the studio window. Measured on a packaged build with a
+separate profile: the callback page answers and the studio's handler is
+registered and invoked without error; the resulting message was not visible
+because that profile had no workspace (the banner renders in the jobs pane).
+
+Packaging gained hardened runtime and Electron's three entitlements. The owner's
+keychain holds Apple Development and Apple Distribution identities but no
+Developer ID Application, which outside-the-store distribution requires.
+
+Open: on its first packaged launch the app closed right after the owner picked a
+workspace. No crash report or dump exists, so it quit cleanly (its last window
+closed); it did not recur on relaunch under a recorder, and the cause is unknown.

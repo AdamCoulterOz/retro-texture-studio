@@ -11,8 +11,12 @@
 //     would forget them. 127.0.0.1 is also the only host OpenAI's sign-in callback accepts.
 //  2. Add the Access-Control-Allow-Origin header OpenAI omits on successful ChatGPT-plan
 //     responses; without it Chromium withholds them from the page ("Failed to fetch").
-//  3. Open the ChatGPT sign-in in a child window sharing this session, so the callback
-//     page's localStorage hand-off reaches the studio window as it does in a browser.
+//  3. Run the ChatGPT sign-in in the user's DEFAULT BROWSER, where their passkeys work —
+//     macOS only offers iCloud Keychain passkeys to apps Apple entitles as browsers, so
+//     inside Electron the passkey prompt never appears. OpenAI redirects the browser to
+//     http://127.0.0.1:PORT/auth/callback, which is this shell's own server: it answers
+//     the browser with a "return to the app" page and hands the callback URL straight
+//     into the studio window (the browser's localStorage cannot reach Electron's).
 const { app, BrowserWindow, dialog, session, shell } = require("electron");
 const fs = require("node:fs");
 const http = require("node:http");
@@ -20,6 +24,7 @@ const path = require("node:path");
 
 const PORT = Number(process.env.RTS_DESKTOP_PORT || 5640);
 const ORIGIN = `http://127.0.0.1:${PORT}`;
+let mainWindow = null;
 const ROOT = app.isPackaged
   ? path.join(process.resourcesPath, "wwwroot")
   : path.join(__dirname, "build", "publish", "wwwroot");
@@ -43,6 +48,14 @@ function serveStatic() {
       rel = decodeURIComponent(new URL(req.url, ORIGIN).pathname);
     } catch {
       res.writeHead(400).end();
+      return;
+    }
+    if (rel === "/auth/callback" && mainWindow && !mainWindow.isDestroyed()) {
+      deliverSignInCallback(new URL(req.url, ORIGIN).href);
+      res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" }).end(
+        "<!doctype html><meta charset=utf-8><title>Signed in</title>" +
+        "<body style=\"font:16px system-ui;background:#1e1e1e;color:#ddd;display:grid;place-items:center;height:90vh\">" +
+        "<div><h2>Signed in with ChatGPT</h2><p>Return to Retro Texture Studio. You can close this tab.</p></div>");
       return;
     }
     let file = path.normalize(path.join(ROOT, rel));
@@ -71,6 +84,19 @@ function serveStatic() {
   });
 }
 
+// Hand a sign-in callback to the studio exactly as its own callback page would, but
+// directly: the page registered this handler when it started (watchChatGptCallback).
+function deliverSignInCallback(url) {
+  mainWindow.webContents.executeJavaScript(
+    `(() => { const r = window.studioInterop && window.studioInterop._chatGptRef;
+       if (!r) return false; r.invokeMethodAsync("OnChatGptCallback", ${JSON.stringify(url)}); return true; })()`
+  ).then((ok) => {
+    if (!ok) console.error("sign-in callback arrived before the studio was ready");
+  });
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
+}
+
 function allowOpenAiFromThePage() {
   const filter = { urls: ["https://api.openai.com/*", "https://auth.openai.com/*"] };
   session.defaultSession.webRequest.onHeadersReceived(filter, (details, callback) => {
@@ -88,15 +114,8 @@ function createWindow() {
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith("https://auth.openai.com/")) {
-      return {
-        action: "allow",
-        overrideBrowserWindowOptions: {
-          parent: win, width: 560, height: 820, autoHideMenuBar: true,
-          title: "Sign in with ChatGPT", backgroundColor: "#212121",
-        },
-      };
-    }
+    // Everything that opens a window — the ChatGPT sign-in included — goes to the default
+    // browser (see 3. above for why the sign-in must).
     shell.openExternal(url);
     return { action: "deny" };
   });
@@ -114,7 +133,6 @@ function createWindow() {
 if (!app.requestSingleInstanceLock()) {
   app.quit(); // one instance owns the port; the second just focuses it
 } else {
-  let mainWindow;
   app.on("second-instance", () => {
     if (mainWindow) {
       if (mainWindow.isMinimized()) mainWindow.restore();

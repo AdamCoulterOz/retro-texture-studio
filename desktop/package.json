@@ -10,7 +10,8 @@
     "build:app": "dotnet publish ../src/TextureStudio.App/TextureStudio.App.csproj -c Release -o build/publish --nologo -v q",
     "start": "npm run build:app && electron .",
     "start:nobuild": "electron .",
-    "dist": "npm run build:app && electron-builder"
+    "dist": "npm run build:app && electron-builder",
+    "dist:mac": "npm run build:app && electron-builder --mac"
   },
   "build": {
     "appId": "com.adamcoulteroz.retrotexturestudio",
@@ -33,7 +34,11 @@
       "target": [
         "dmg",
         "zip"
-      ]
+      ],
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false,
+      "entitlements": "entitlements.mac.plist",
+      "entitlementsInherit": "entitlements.mac.plist"
     },
     "win": {
       "target": [

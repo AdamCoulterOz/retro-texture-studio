@@ -1092,7 +1092,10 @@ window.studioInterop.chatGptHostId = function () {
 };
 
 window.studioInterop.openSignInTab = function (url) {
-  return window.open(url, "_blank") !== null;
+  const opened = window.open(url, "_blank") !== null;
+  // The desktop shell sends the sign-in to the default browser (for passkeys), so
+  // window.open returns null there by design — that is not a blocked pop-up.
+  return opened || navigator.userAgent.includes("Electron");
 };
 
 window.studioInterop.watchChatGptCallback = function (dotnetRef) {

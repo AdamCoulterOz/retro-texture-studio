@@ -458,7 +458,13 @@ files for a few minutes after that.
   recent projects and the ChatGPT host id across launches; it is also the only host
   OpenAI's sign-in accepts), adds the `Access-Control-Allow-Origin` header OpenAI
   omits on successful ChatGPT-plan responses (the browser build gets "Failed to
-  fetch" without it), and opens the sign-in in a child window sharing the session.
+  fetch" without it), and sends the ChatGPT sign-in to the DEFAULT BROWSER — macOS
+  only offers iCloud Keychain passkeys to Apple-entitled browsers, so they never
+  appear inside Electron, and signing the app cannot change that. OpenAI redirects
+  the browser to the shell's own 127.0.0.1 server, which answers it and hands the
+  callback straight into the studio window. macOS packaging is set for hardened
+  runtime (`entitlements.mac.plist`); distribution needs a Developer ID
+  Application certificate plus notarytool credentials, not yet created.
   `npm start` in `desktop/` publishes and launches; `npm run dist` packages
   (unsigned until a signing identity is configured). Route 2 — Blazor Hybrid,
   native .NET instead of WebAssembly — is deferred, not rejected.
