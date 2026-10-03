@@ -5,3 +5,6 @@ __pycache__/
 *.user
 .playwright-mcp/
 .vs/
+desktop/node_modules/
+desktop/build/
+desktop/dist/

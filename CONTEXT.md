@@ -451,6 +451,17 @@ files for a few minutes after that.
   actually return (`ModelOutputSizes.MaxEdge` → `GeneratedFactorFor`), and the
   slicer resamples between them — which is what the old Generated/Target pair did
   by hand. Equal factors, the normal case, resample not at all.
+- **There is a desktop build: Electron around the unchanged web app (`desktop/`).**
+  Electron because the studio needs Chromium (File System Access, OffscreenCanvas,
+  `corner-shape`), which it ships. `desktop/main.js` serves the published wwwroot
+  on a FIXED `http://127.0.0.1:5640` (a web origin keeps saved workspace handles,
+  recent projects and the ChatGPT host id across launches; it is also the only host
+  OpenAI's sign-in accepts), adds the `Access-Control-Allow-Origin` header OpenAI
+  omits on successful ChatGPT-plan responses (the browser build gets "Failed to
+  fetch" without it), and opens the sign-in in a child window sharing the session.
+  `npm start` in `desktop/` publishes and launches; `npm run dist` packages
+  (unsigned until a signing identity is configured). Route 2 — Blazor Hybrid,
+  native .NET instead of WebAssembly — is deferred, not rejected.
 - **OpenAI requests can run on a ChatGPT plan instead of the API key.** "Sign in
   with ChatGPT" (Settings → Model API) is OAuth code + PKCE as a public client
   (`ChatGptPlanAuth`), offered ONLY when the studio is served from

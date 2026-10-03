@@ -2200,3 +2200,26 @@ accepted. Not yet observed: a completed sign-in, token refresh, or a plan
 response — those need the owner's account. Tested offline: PKCE against RFC
 7636's own vector, the 127.0.0.1 gate, callback/state validation, ID-token
 claim checks, refresh carry-over, the SSE reader and the usage-cap error.
+
+## 2026-10-03: A Desktop Shell, Because the Plan Backend Forgot a Header
+
+Sign in with ChatGPT completed in a browser, then the plan Test failed with
+"TypeError: Failed to fetch". Measured with the owner's real token: plan calls
+succeed (200) but OpenAI's successful plan responses carry no
+`Access-Control-Allow-Origin` — error responses and API-key responses do — so
+Chromium withholds them from any web page. OpenAI's gap; the browser build
+cannot work around it.
+
+Two routes were weighed. Electron wraps the unchanged web build (it ships the
+Chromium the studio depends on) and fixes the header in its main process;
+Blazor Hybrid would run the C# natively, removing the WebAssembly memory and
+single-thread limits as well, but needs a native workspace layer and a Safari
+fallback on macOS. The owner chose Electron now and Hybrid later.
+
+The shell serves the build on a fixed 127.0.0.1 port — a web origin, so stored
+workspace handles and the ChatGPT host id survive relaunches, and the existing
+127.0.0.1-only sign-in rule holds unchanged. Measured in the running app over the
+DevTools protocol: it boots, File System Access is present, and the plan models
+call that failed in the browser returns 200 with the plan's six models. Not yet
+observed: the sign-in child window and a completed Test inside the desktop app,
+and packaging/signing, which are untried.
