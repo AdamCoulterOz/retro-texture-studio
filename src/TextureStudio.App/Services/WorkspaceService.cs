@@ -23,10 +23,24 @@ public sealed class WorkspaceService(IJSRuntime js)
         return !WritesBlocked;
     }
 
-    public async Task<bool> PickAsync()
+    /// <summary>True only when the picker answered with a folder. A cancel leaves whatever was
+    /// open (and its WritesBlocked) as it was.</summary>
+    public async Task<bool> PickAsync() =>
+        Adopt(await js.InvokeAsync<string?>("studioInterop.pickWorkspace"));
+
+    /// <summary>Take a newly granted handle's name. A null answer (cancelled, declined, not
+    /// granted, nothing remembered) changes nothing and reports false: the JS root has not
+    /// moved, so neither does Name. A new handle starts with WritesBlocked cleared, ready for
+    /// the caller's write probe to judge it afresh.</summary>
+    private bool Adopt(string? name)
     {
-        Name = await js.InvokeAsync<string?>("studioInterop.pickWorkspace");
-        return IsOpen;
+        if (name is null)
+        {
+            return false;
+        }
+        Name = name;
+        WritesBlocked = false;
+        return true;
     }
 
     public async Task<bool> HasStoredHandleAsync() =>
@@ -44,20 +58,14 @@ public sealed class WorkspaceService(IJSRuntime js)
 
     /// <summary>Reopen one. Prompts for permission if the grant has lapsed, which is why it has
     /// to be called straight off a click.</summary>
-    public async Task<bool> OpenRecentAsync(string id)
-    {
-        Name = await js.InvokeAsync<string?>("studioInterop.wsOpenRecent", id);
-        return IsOpen;
-    }
+    public async Task<bool> OpenRecentAsync(string id) =>
+        Adopt(await js.InvokeAsync<string?>("studioInterop.wsOpenRecent", id));
 
     public async Task ForgetRecentAsync(string id) =>
         await js.InvokeVoidAsync("studioInterop.wsForgetRecent", id);
 
-    public async Task<bool> RestoreAsync(bool interactive)
-    {
-        Name = await js.InvokeAsync<string?>("studioInterop.restoreWorkspace", interactive);
-        return IsOpen;
-    }
+    public async Task<bool> RestoreAsync(bool interactive) =>
+        Adopt(await js.InvokeAsync<string?>("studioInterop.restoreWorkspace", interactive));
 
     public async Task WriteAsync(string path, byte[] bytes) =>
         await js.InvokeVoidAsync("studioInterop.wsWrite", path, bytes);
@@ -81,8 +89,26 @@ public sealed class WorkspaceService(IJSRuntime js)
     public async Task WriteTilePngsAsync(string directory, IReadOnlyList<TilePngWrite> tiles) =>
         await js.InvokeVoidAsync("studioInterop.wsWriteTiles", directory, tiles);
 
+    /// <summary>Best-effort read: the file's bytes, or null when it is absent OR could not be
+    /// read for any other reason (lapsed permission, locked file, no workspace). Right for
+    /// optional files, where "could not read" may safely mean "nothing to restore".</summary>
     public async Task<byte[]?> ReadAsync(string path) =>
         await js.InvokeAsync<byte[]?>("studioInterop.wsRead", path);
+
+    /// <summary>Strict read, for a file that must not be mistaken for absent when it merely
+    /// could not be read (project.json: treating it as absent starts a blank project that the
+    /// next save writes over the real one).
+    /// <list type="bullet">
+    /// <item>Bytes on success. An empty file is a zero-length array, never null.</item>
+    /// <item>Null ONLY when the file or one of its parent directories does not exist (the
+    /// browser's <c>NotFoundError</c>).</item>
+    /// <item>Any other failure (lapsed permission, unreadable file, no workspace root) rejects
+    /// in JS with the original error, which surfaces here as a <see cref="JSException"/>.</item>
+    /// </list>
+    /// Sends <c>wsRead(path, true)</c>; <see cref="ReadAsync"/> keeps the one-argument
+    /// best-effort call.</summary>
+    public async Task<byte[]?> ReadStrictAsync(string path) =>
+        await js.InvokeAsync<byte[]?>("studioInterop.wsRead", path, true);
 
     public async Task<string[]> ListAsync(string path) =>
         await js.InvokeAsync<string[]>("studioInterop.wsList", path);

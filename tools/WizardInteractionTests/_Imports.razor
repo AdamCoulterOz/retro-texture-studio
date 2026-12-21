@@ -1,0 +1,11 @@
+@* This harness's OWN imports. The production _Imports.razor is deliberately not linked: it
+   pulls in FluentUI, WebAssembly.Http and the App layout, none of which the wizard or its six
+   icons use, and none of which this offline net10 project references. These are the standard
+   Blazor namespaces plus the App/Core namespaces the linked components need. Placed at the
+   project root, so it applies to the linked Pages/*.razor (TargetPath Pages/...). *@
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@using Microsoft.JSInterop
+@using TextureStudio.App.Services
+@using TextureStudio.Core.Games
+@using TextureStudio.Core.Model

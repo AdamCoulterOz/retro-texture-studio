@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Diagnostic only: compiles the UNCHANGED production Core sources and SIX unchanged
+       App/Services sources (by link) into ONE net10.0 xUnit assembly, driven through a scripted
+       fake IJSRuntime and a refusing fake HttpMessageHandler. Production projects stay net11.0;
+       nothing here references them and nothing references this. See README.md. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>AppWorkflowTests</AssemblyName>
+    <RootNamespace>AppWorkflowTests</RootNamespace>
+    <!-- Only the explicitly listed files below; nothing picked up by globbing this folder. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Offline: no audit source to query. -->
+    <NuGetAudit>false</NuGetAudit>
+    <UseAppHost>false</UseAppHost>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <!-- Run-level bounds: one testhost, no parallelism, short session timeout. -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)AppWorkflowTests.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fail fast inside the testhost (1 GiB managed heap). Every fixture here is a few bytes. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Supplies Microsoft.JSInterop (IJSRuntime) for ImageCodec / WorkspaceService /
+         ContentSearchService. A shared-framework reference, not a NuGet package. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- A SUBSET of tools/CoreLinkedTests' cached packages, at the same versions.
+         coverlet.collector is deliberately omitted (not needed; nothing collects coverage). -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Production Core, unchanged, by link (same glob as tools/CoreLinkedTests). -->
+    <Compile Include="../../src/TextureStudio.Core/**/*.cs"
+             Exclude="../../src/TextureStudio.Core/obj/**;../../src/TextureStudio.Core/bin/**"
+             LinkBase="Linked/Core" />
+
+    <!-- Production App services, unchanged, by link. Exactly StudioState's constructor
+         closure: no Razor, no Program.cs, no BrowserSupport/AppUpdateService/DragPayload. -->
+    <Compile Include="../../src/TextureStudio.App/Services/StudioState.cs" Link="Linked/App/Services/StudioState.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/GenerationJob.cs" Link="Linked/App/Services/GenerationJob.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/ImageCodec.cs" Link="Linked/App/Services/ImageCodec.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/WorkspaceService.cs" Link="Linked/App/Services/WorkspaceService.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/ContentSearchService.cs" Link="Linked/App/Services/ContentSearchService.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/RecentProject.cs" Link="Linked/App/Services/RecentProject.cs" />
+
+    <!-- This harness's own files. -->
+    <Compile Include="AssemblyAttributes.cs" />
+    <Compile Include="Fakes/*.cs" />
+    <Compile Include="Tests/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

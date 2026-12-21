@@ -33,6 +33,88 @@ public sealed class StudioState(
     private CancellationTokenSource? _autoSaveCts;
     private Task? _autoSaveTask;
 
+    /// <summary>One project.json writer at a time: the snapshot (SyncJobHistory +
+    /// serialisation) and the wsWrite both happen while holding it, so a later save always
+    /// starts after every earlier one has finished, whether or not any task slot still
+    /// references the earlier one.</summary>
+    private readonly SemaphoreSlim _projectWriteGate = new(1, 1);
+
+    /// <summary>Advanced (under the write gate) when a workspace closes. Every save captures
+    /// it up front and drops itself if it changed by the time the gate is held, so a save
+    /// armed for the closed session can never write the reset project.</summary>
+    private int _sessionEpoch;
+
+    /// <summary>True for the whole of a close; suppresses new debounced saves.</summary>
+    private bool _closingWorkspace;
+
+    /// <summary>The close in progress, so a second Close joins it instead of racing it.</summary>
+    private Task? _closeTask;
+
+    /// <summary>True from an open entry's synchronous guard until its pick + probe + load has
+    /// finished (or failed). Another open, recent or reconnect is refused meanwhile.</summary>
+    private bool _openingWorkspace;
+
+    /// <summary>The open in progress. It never faults, so a Close that arrives mid-open can
+    /// wait for it and then close what it loaded, rather than reset state under the load.</summary>
+    private Task? _openTask;
+
+    /// <summary>project.json may be written for this session. False from the moment an open
+    /// attempt begins until its load has read and parsed project.json (or found it absent), and
+    /// it stays false for the rest of the session when that read or parse failed — editing the
+    /// blank model afterwards does not make it safe. While false, no auto-save is scheduled and
+    /// every gated project.json write (debounce, explicit Save, Flush, close's final write)
+    /// drops itself, so a project that failed to load is never overwritten. Cleared only by a
+    /// successful project load; set again by the next open attempt.</summary>
+    private bool _projectSafeToSave;
+
+    /// <summary>What a gated project.json write did. Close needs to tell these apart: only
+    /// <see cref="ProjectWriteOutcome.NotSaved"/> holds the workspace open.</summary>
+    private enum ProjectWriteOutcome
+    {
+        /// <summary>project.json was written.</summary>
+        Saved,
+
+        /// <summary>Not written on purpose: the write was armed for a session that has ended,
+        /// no workspace is open, or this session's project.json never loaded (see
+        /// <see cref="_projectSafeToSave"/>), so writing would overwrite it.</summary>
+        Skipped,
+
+        /// <summary>A write was due and did not land: it failed, or the folder refuses writes.
+        /// The in-memory project holds changes that are not on disk.</summary>
+        NotSaved,
+    }
+
+    /// <summary>The project.json save warning this session last put in the banner, or null.
+    /// Remembered only so a later successful write (or the end of the session) can take that
+    /// warning down again instead of leaving a stale "not saved" on screen.</summary>
+    private string? _projectSaveWarning;
+
+    /// <summary>A close has been asked for and has not finished: from the moment
+    /// <see cref="CloseWorkspaceAsync"/> publishes its task (including while it waits for an
+    /// open to finish) until its reset is done.</summary>
+    private bool ClosePending => _closingWorkspace || _closeTask is { IsCompleted: false };
+
+    /// <summary>True once the session captured as <paramref name="epoch"/> has ended, or a
+    /// close has begun. Work that awaits re-checks this before it publishes a job, touches
+    /// Project or the redraw cache, or issues its next write. A write already issued is not
+    /// undone.</summary>
+    private bool SessionEnded(int epoch) => epoch != _sessionEpoch || ClosePending;
+
+    /// <summary>Refuse NEW work while a close is pending, with a warning. True when refused.</summary>
+    private bool RefuseWhileClosing(string what)
+    {
+        if (!ClosePending)
+        {
+            return false;
+        }
+        Fail($"{what} was not started: the workspace is closing.");
+        return true;
+    }
+
+    /// <summary>Jobs whose revision has claimed them and not yet reached its finally. Each
+    /// revision adds and removes only its own job; nothing else clears this.</summary>
+    private readonly HashSet<GenerationJob> _revisionsInFlight = [];
+
     public WorkspaceService Workspace => workspace;
 
     public event Action? OnChange;
@@ -216,6 +298,10 @@ public sealed class StudioState(
     /// additive, so deleting it first is the way to get a clean pack.</summary>
     public async Task PackAsync()
     {
+        if (RefuseWhileClosing("Packing"))
+        {
+            return;
+        }
         if (!CanPack)
         {
             Fail(workspace.IsOpen
@@ -230,8 +316,12 @@ public sealed class StudioState(
             return;
         }
         Busy = true;
-        _packCts = new CancellationTokenSource();
-        var cancel = _packCts.Token;
+        var epoch = _sessionEpoch;
+        // This pack owns its source; the finally clears the field only while it still holds
+        // this one, so an older pack finishing late cannot drop a newer pack's cancel handle.
+        var packCts = new CancellationTokenSource();
+        _packCts = packCts;
+        var cancel = packCts.Token;
         PackProgress = (0, plan.Entries.Count);
         SetStatus($"Packing {plan.Entries.Count} textures…", "Progress");
         var written = 0;
@@ -239,13 +329,18 @@ public sealed class StudioState(
         {
             foreach (var entry in plan.Entries)
             {
-                if (cancel.IsCancellationRequested)
+                if (cancel.IsCancellationRequested || SessionEnded(epoch))
                 {
                     break;
                 }
+                // Originals load lazily (a restored session can pack before any have been
+                // decoded), so decode known archive tiles on demand. Unknown keys, such as
+                // blank sheet slots, and the no-archive case keep the cache-only lookup.
                 var art = PackComposer.Compose(entry, (tileKey, source) =>
                     source == PackSource.Original
-                        ? _originals.GetValueOrDefault(tileKey)
+                        ? (Archive is not null && _tileOrder.ContainsKey(tileKey)
+                            ? GetOriginal(tileKey)
+                            : _originals.GetValueOrDefault(tileKey))
                         : _redraws.GetValueOrDefault(tileKey),
                     Project.DarkParams);
                 if (art is null)
@@ -254,8 +349,12 @@ public sealed class StudioState(
                 }
                 // Each encode is a browser round trip, which yields on its own — so the UI
                 // stays responsive without an explicit delay; only the status is throttled.
-                await workspace.WriteAsync(
-                    $"{PackFolderName}/{entry.Path}", await codec.EncodePngAsync(art));
+                var packed = await codec.EncodePngAsync(art);
+                if (SessionEnded(epoch))
+                {
+                    break; // closed during the encode: no write into whatever folder is open now
+                }
+                await workspace.WriteAsync($"{PackFolderName}/{entry.Path}", packed);
                 PackProgress = (++written, plan.Entries.Count);
                 if (written % 25 == 0)
                 {
@@ -267,6 +366,10 @@ public sealed class StudioState(
                     // between those, so a short pack still animates.
                     Notify();
                 }
+            }
+            if (SessionEnded(epoch))
+            {
+                return; // the workspace closed; its name and folder no longer describe anything
             }
             if (cancel.IsCancellationRequested)
             {
@@ -283,15 +386,21 @@ public sealed class StudioState(
         }
         catch (Exception ex)
         {
-            await workspace.ProbeWriteAsync();
+            if (!SessionEnded(epoch))
+            {
+                await workspace.ProbeWriteAsync(); // never probe a later session's folder
+            }
             SetStatus($"⚠ Packing stopped after {written} textures: {FirstLine(ex.Message)}");
         }
         finally
         {
             Busy = false;
             PackProgress = null;
-            _packCts?.Dispose();
-            _packCts = null;
+            if (ReferenceEquals(_packCts, packCts))
+            {
+                _packCts = null;
+            }
+            packCts.Dispose();
             Notify();
         }
     }
@@ -390,16 +499,25 @@ public sealed class StudioState(
     /// import.</summary>
     public async Task ImportFoundSourceAsync(GameSource source)
     {
+        if (RefuseWhileClosing("The import"))
+        {
+            return;
+        }
         if (!workspace.IsOpen)
         {
             Fail("Open a workspace first. Everything you do is stored there.");
             return;
         }
+        var epoch = _sessionEpoch;
         try
         {
             Busy = true;
             SetStatus($"Reading {source.AssetFileName} from {source.DisplayPath}…", "Progress");
             var files = await ReadAssetFilesAsync(source);
+            if (SessionEnded(epoch))
+            {
+                return; // closed while reading: never load into the reset (or a later) project
+            }
             if (files.Count == 0)
             {
                 Fail($"Could not read {source.AssetPath}, re-grant the search folder.");
@@ -1114,10 +1232,11 @@ public sealed class StudioState(
     /// session can be rebuilt after a refresh without re-slicing.</summary>
     private async Task PersistPlacementArtAsync(GenerationJob job)
     {
-        if (!workspace.IsOpen || workspace.WritesBlocked || job.Placements is null)
+        if (!workspace.IsOpen || workspace.WritesBlocked || job.Placements is null || ClosePending)
         {
             return;
         }
+        var epoch = _sessionEpoch;
         try
         {
             // Let the placement grid render and become interactive first — encoding N
@@ -1126,12 +1245,16 @@ public sealed class StudioState(
             await Task.Delay(3000);
             foreach (var placement in job.Placements)
             {
-                if (job.State != JobState.Placing)
+                if (job.State != JobState.Placing || SessionEnded(epoch))
                 {
-                    return; // applied or discarded while we waited
+                    return; // applied, discarded or closed while we waited
                 }
-                await workspace.WriteAsync(PlacementFile(job, placement.TileKey),
-                    await codec.EncodePngAsync(placement.Keyed));
+                var keyedPng = await codec.EncodePngAsync(placement.Keyed);
+                if (SessionEnded(epoch))
+                {
+                    return; // never write this session's art into a later workspace
+                }
+                await workspace.WriteAsync(PlacementFile(job, placement.TileKey), keyedPng);
                 await Task.Delay(30);
             }
             ScheduleAutoSave(); // transform snapshot lands alongside the art
@@ -1158,10 +1281,10 @@ public sealed class StudioState(
             Kind = j.Kind,
             GroupName = j.Group.Name,
             Created = j.Created,
-            State = j.State.ToString(),
             Error = j.Error,
             VariantLabel = j.VariantLabel,
             SheetFile = j.SheetFile,
+            State = PersistedState(j).ToString(),
             Manifest = j.Manifest,
             Prompts = j.Prompts.ToList(),
             Number = j.Number,
@@ -1183,6 +1306,19 @@ public sealed class StudioState(
             HiddenNotifications = Project.Ui.HiddenNotifications,
         };
     }
+
+    /// <summary>The state a job is saved as: its live state, with one narrow exception. When a
+    /// close cancels a revision that is still in flight, the sheet being revised is untouched
+    /// (a revision commits only at its very end) and already archived, so the job is saved as
+    /// Ready and reopens reviewable. Nothing else is remapped: a new generation that is
+    /// Running can have archived its raw reply before it attached it, and that must still
+    /// restore as Interrupted.</summary>
+    private JobState PersistedState(GenerationJob job) =>
+        _closingWorkspace && job.CancelRequested && _revisionsInFlight.Contains(job) &&
+        job.State is JobState.Queued or JobState.Running &&
+        job.RawPng is not null && job.SheetFile is not null
+            ? JobState.Ready
+            : job.State;
 
     private static string PlacementFile(GenerationJob job, string tileKey) =>
         $"jobs/{job.Id}/{tileKey.Replace(':', '_')}.png";
@@ -1361,6 +1497,30 @@ public sealed class StudioState(
     {
         Banner = null;
         Notify();
+    }
+
+    /// <summary>Why this session's project.json could not be read or parsed, or null. Separate
+    /// from <see cref="Banner"/> on purpose: the banner is dismissible and any later Fail
+    /// replaces it, but this stays for as long as the failed folder is open, so the workspace
+    /// wizard can keep showing a recovery state instead of new-project setup. Set only by a
+    /// load that actually failed. An open still in progress is not a failure, and neither is a
+    /// folder with no project.json. Cleared when an open attempt is admitted, when the session
+    /// resets on close, and when a project.json read and parse succeeds.</summary>
+    public string? ProjectLoadFailure { get; private set; }
+
+    /// <summary>Drop the load failure, and the banner too while it still shows that same
+    /// failure. Any other message in the banner is left alone.</summary>
+    private void ClearProjectLoadFailure()
+    {
+        if (ProjectLoadFailure is null)
+        {
+            return;
+        }
+        if (Banner == ProjectLoadFailure)
+        {
+            Banner = null;
+        }
+        ProjectLoadFailure = null;
     }
 
     /// <summary>Notification kinds the banner filter can hide (Application drawer).</summary>
@@ -1620,7 +1780,8 @@ public sealed class StudioState(
                 persist = false;
                 await workspace.ProbeWriteAsync();
                 SetStatus($"⚠ Workspace write failed ({FirstLine(ex.Message)}). Decoding " +
-                          "in memory only. Close and re-open the workspace.");
+                          "in memory only. Write access must return before changes can be " +
+                          "saved or safe Close can complete.");
             }
         }
         if (restored && !persist)
@@ -3098,6 +3259,11 @@ public sealed class StudioState(
 
     public async Task CreateImportJobAsync(byte[] rawPng)
     {
+        if (RefuseWhileClosing("The import"))
+        {
+            return;
+        }
+        var epoch = _sessionEpoch;
         var group = ActiveGroup;
         if (group?.LastExport is null)
         {
@@ -3105,6 +3271,12 @@ public sealed class StudioState(
             return;
         }
         var archived = await ArchiveRawSheetAsync("import", rawPng, group.Name);
+        // Closed while archiving: the archive write (if any) already landed in the old
+        // folder and stays there, but the job belongs to no live session, so it is not built.
+        if (SessionEnded(epoch))
+        {
+            return;
+        }
         var job = new GenerationJob
         {
             Kind = "import",
@@ -3115,6 +3287,10 @@ public sealed class StudioState(
             Number = NextJobNumber(group),
         };
         await AttachSheetPngAsync(job, rawPng);
+        if (SessionEnded(epoch))
+        {
+            return; // never publish into the reset (or a later) session's Jobs
+        }
         Jobs.Insert(0, job);
         // No tab yet — the import's toast/jobs entry opens it on click.
         SetStatus($"Received {job.SheetWidth}x{job.SheetHeight} sheet for '{group.Name}'. " +
@@ -3122,8 +3298,18 @@ public sealed class StudioState(
     }
 
     /// <summary>Every raw sheet that enters the app (API generation, revision, paste, file)
-    /// is archived verbatim under generations/, independent of slicing.</summary>
-    private async Task<string?> ArchiveRawSheetAsync(string kind, byte[] png, string? groupName = null)
+    /// is archived verbatim under generations/, independent of slicing. Best-effort: null
+    /// when there is no writable workspace or the write fails.</summary>
+    private Task<string?> ArchiveRawSheetAsync(string kind, byte[] png, string? groupName = null) =>
+        ArchiveSheetAsync(kind, png, groupName, uniqueSuffix: null, label: "raw sheet");
+
+    /// <summary>Write one sheet to generations/{stamp}-{group}[-{uniqueSuffix}]-{kind}.png.
+    /// The stamp has one-second resolution, so a caller that must never overwrite an earlier
+    /// file passes a unique suffix; the kind always stays last. Returns the path, or null
+    /// (never throws) when no workspace is open, writes are blocked or the write fails — the
+    /// failure is reported in the status line under <paramref name="label"/>.</summary>
+    private async Task<string?> ArchiveSheetAsync(
+        string kind, byte[] png, string? groupName, string? uniqueSuffix, string label)
     {
         if (!workspace.IsOpen || workspace.WritesBlocked)
         {
@@ -3133,13 +3319,14 @@ public sealed class StudioState(
         {
             var stamp = DateTime.Now.ToString("yyyyMMdd-HHmmss");
             var safeGroup = SafeName(groupName ?? ActiveGroup?.Name ?? "sheet");
-            var path = $"generations/{stamp}-{safeGroup}-{kind}.png";
+            var unique = uniqueSuffix is { Length: > 0 } ? $"-{SafeName(uniqueSuffix)}" : "";
+            var path = $"generations/{stamp}-{safeGroup}{unique}-{kind}.png";
             await workspace.WriteAsync(path, png);
             return path;
         }
         catch (Exception ex)
         {
-            SetStatus($"⚠ Could not archive raw sheet: {FirstLine(ex.Message)}");
+            SetStatus($"⚠ Could not archive {label}: {FirstLine(ex.Message)}");
             return null;
         }
     }
@@ -3542,10 +3729,34 @@ public sealed class StudioState(
     /// and record the result as a new group revision (persisted per-tile, switchable).</summary>
     public async Task ApplySliceAsync(GenerationJob job)
     {
+        if (RefuseWhileClosing("Apply"))
+        {
+            return;
+        }
         if (job.Placements is null ||
             job.State is not (JobState.Placing or JobState.Ready))
         {
             return;
+        }
+        if (!Jobs.Contains(job))
+        {
+            Fail("This job is no longer in the jobs list (its workspace was closed), so it " +
+                 "cannot be applied.");
+            return;
+        }
+        var epoch = _sessionEpoch;
+        // Called after every await below. A close stops the apply where it is: tiles already
+        // versioned stay versioned in the closing project, a redraw/revision write already
+        // issued is not undone, and nothing further is written or recorded.
+        bool Stopped()
+        {
+            if (!SessionEnded(epoch))
+            {
+                return false;
+            }
+            Fail("Apply stopped part way: the workspace closed. Tiles written before the close " +
+                 "may have redraw files without a matching revision record.");
+            return true;
         }
         // Partial slice: unticked tiles keep whatever redraw they already have.
         var placements = job.Placements.Where(p => p.Included).ToList();
@@ -3567,6 +3778,10 @@ public sealed class StudioState(
             SetStatus($"Applying… {++done}/{placements.Count}");
             Notify();
             await Task.Delay(1);
+            if (Stopped())
+            {
+                return;
+            }
             var image = placement.IsSprite
                 ? SpriteFootprint.ApplyPlacement(
                     TrimEdges(placement.Keyed, placement.TrimPx), placement.Current)
@@ -3588,8 +3803,12 @@ public sealed class StudioState(
                     try
                     {
                         var png = await codec.EncodePngAsync(tileImage);
+                        if (Stopped())
+                        {
+                            return;
+                        }
                         await workspace.WriteAsync($"redraws/{FileNameFor(tileKey)}", png);
-                        if (persistRevision)
+                        if (persistRevision && !SessionEnded(epoch))
                         {
                             await workspace.WriteAsync($"{revisionDir}/{FileNameFor(tileKey)}", png);
                         }
@@ -3598,6 +3817,10 @@ public sealed class StudioState(
                     {
                         persistWarning = FirstLine(ex.Message);
                     }
+                }
+                if (Stopped())
+                {
+                    return; // before any Project / Meta change for this tile
                 }
                 var tileVersions = Project.TileVersions.TryGetValue(tileKey, out var list)
                     ? list
@@ -3708,34 +3931,94 @@ public sealed class StudioState(
         SetStatus($"Switched '{group.Name}' to revision {revisionId} ({loaded} tiles).");
     }
 
+    /// <summary>A fresh <c>style-refs/</c> path. The timestamp keeps the folder readable in a
+    /// file browser; the GUID makes two picks in the same millisecond (a multi-file pick does
+    /// exactly that) two files, rather than the second overwriting the first.</summary>
+    private static string NewStyleRefFile() =>
+        $"style-refs/{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.png";
+
+    /// <summary>True when <paramref name="reference"/> is this very object in
+    /// <paramref name="project"/>'s list — identity, not an equal-looking entry.</summary>
+    private static bool ListsStyleRef(Project project, StyleRefInfo reference) =>
+        project.Generation.StyleRefs.Any(r => ReferenceEquals(r, reference));
+
     /// <summary>Add a style reference: persisted to the workspace under style-refs/ and
-    /// appended to the ordered attachment list.</summary>
+    /// appended to the ordered attachment list.
+    ///
+    /// The session and Project are captured before the write. If the session ends while the
+    /// write is in flight (a close, or a close and another open), the file stays in the folder
+    /// it was issued to — a write already issued is not undone — and nothing is appended,
+    /// cached or reported into whatever is open by then.</summary>
     public async Task AddStyleRefAsync(byte[] png)
     {
+        if (RefuseWhileClosing("Adding a style reference"))
+        {
+            return;
+        }
         if (!workspace.IsOpen || workspace.WritesBlocked)
         {
             SetStatus("Adding a style reference needs a writable workspace.");
             return;
         }
-        var file = $"style-refs/{DateTime.Now:yyyyMMdd-HHmmss-fff}.png";
+        var epoch = _sessionEpoch;
+        var project = Project;
+        var file = NewStyleRefFile();
         await workspace.WriteAsync(file, png);
-        Project.Generation.StyleRefs.Add(new StyleRefInfo { File = file });
+        if (SessionEnded(epoch))
+        {
+            return; // the session that asked for it is gone; the file stays where it landed
+        }
+        if (!ReferenceEquals(project, Project))
+        {
+            Fail("The style reference was not added: the project was reloaded while its image " +
+                 $"was being written. The file stays in the workspace as '{file}'.");
+            return;
+        }
+        project.Generation.StyleRefs.Add(new StyleRefInfo { File = file });
         _styleRefUrls[file] = "data:image/png;base64," + Convert.ToBase64String(png);
         SetStatus("Style reference added.");
         Notify();
     }
 
     /// <summary>Replace a style reference's image with new bytes, keeping its context and
-    /// position in the attachment order.</summary>
+    /// position in the attachment order.
+    ///
+    /// Refused, with no write, for a reference that is not in the current project's list (one
+    /// held over from a closed session, or already removed). Ownership is captured before the
+    /// write and re-checked after it under the same rules as <see cref="AddStyleRefAsync"/>:
+    /// the new file stays wherever it was written, but nothing is published once the session
+    /// has ended or the reference has left the list.</summary>
     public async Task SwapStyleRefAsync(StyleRefInfo reference, byte[] png)
     {
+        if (RefuseWhileClosing("Swapping a style reference"))
+        {
+            return;
+        }
         if (!workspace.IsOpen || workspace.WritesBlocked)
         {
             SetStatus("Swapping a style reference needs a writable workspace.");
             return;
         }
-        var file = $"style-refs/{DateTime.Now:yyyyMMdd-HHmmss-fff}.png";
+        var epoch = _sessionEpoch;
+        var project = Project;
+        if (!ListsStyleRef(project, reference))
+        {
+            Fail("That style reference is no longer in this workspace's list, so its image " +
+                 "was not swapped.");
+            return;
+        }
+        var file = NewStyleRefFile();
         await workspace.WriteAsync(file, png);
+        if (SessionEnded(epoch))
+        {
+            return; // the session that asked for it is gone; the file stays where it landed
+        }
+        if (!ReferenceEquals(project, Project) || !ListsStyleRef(project, reference))
+        {
+            Fail("The style reference left the list while its new image was being written, so " +
+                 $"nothing was swapped. The new file stays in the workspace as '{file}'.");
+            return;
+        }
         _styleRefUrls.Remove(reference.File);
         _styleRefFullUrls.Remove(reference.File);
         reference.File = file;
@@ -3752,16 +4035,20 @@ public sealed class StudioState(
         Notify();
     }
 
+    /// <summary>Thumbnail data URLs by workspace-relative file. Session state: cleared by
+    /// <see cref="ResetSessionState"/>, and fills started in one session never publish into
+    /// a later one.</summary>
     private readonly Dictionary<string, string> _styleRefUrls = [];
 
-    /// <summary>Thumbnail data URL for a style reference (async fill).</summary>
+    /// <summary>Thumbnail data URL for a style reference (async fill). No fill starts while
+    /// the workspace is closed or closing.</summary>
     public string? StyleRefUrl(StyleRefInfo reference)
     {
         if (_styleRefUrls.TryGetValue(reference.File, out var url))
         {
             return url.Length > 0 ? url : null;
         }
-        if (!workspace.IsOpen)
+        if (!workspace.IsOpen || ClosePending)
         {
             return null;
         }
@@ -3772,12 +4059,24 @@ public sealed class StudioState(
 
     private async Task FillStyleRefUrlAsync(string file)
     {
+        var epoch = _sessionEpoch;
         try
         {
             var png = await workspace.ReadAsync(file);
+            if (SessionEnded(epoch))
+            {
+                WithdrawPreviewPlaceholder(_styleRefUrls, file, epoch);
+                return;
+            }
             if (png is not null)
             {
-                _styleRefUrls[file] = await codec.PreviewDataUrlAsync(png, 160);
+                var preview = await codec.PreviewDataUrlAsync(png, 160);
+                if (SessionEnded(epoch))
+                {
+                    WithdrawPreviewPlaceholder(_styleRefUrls, file, epoch);
+                    return;
+                }
+                _styleRefUrls[file] = preview;
                 Notify();
             }
         }
@@ -3787,16 +4086,19 @@ public sealed class StudioState(
         }
     }
 
+    /// <summary>Lightbox data URLs by workspace-relative file. Session state, exactly like
+    /// <see cref="_styleRefUrls"/>.</summary>
     private readonly Dictionary<string, string> _styleRefFullUrls = [];
 
-    /// <summary>Large preview for the style-reference lightbox (async fill).</summary>
+    /// <summary>Large preview for the style-reference lightbox (async fill). No fill starts
+    /// while the workspace is closed or closing.</summary>
     public string? StyleRefFullUrl(StyleRefInfo reference)
     {
         if (_styleRefFullUrls.TryGetValue(reference.File, out var url))
         {
             return url.Length > 0 ? url : null;
         }
-        if (!workspace.IsOpen)
+        if (!workspace.IsOpen || ClosePending)
         {
             return null;
         }
@@ -3807,18 +4109,42 @@ public sealed class StudioState(
 
     private async Task FillStyleRefFullUrlAsync(string file)
     {
+        var epoch = _sessionEpoch;
         try
         {
             var png = await workspace.ReadAsync(file);
+            if (SessionEnded(epoch))
+            {
+                WithdrawPreviewPlaceholder(_styleRefFullUrls, file, epoch);
+                return;
+            }
             if (png is not null)
             {
-                _styleRefFullUrls[file] = await codec.PreviewDataUrlAsync(png, 1400);
+                var preview = await codec.PreviewDataUrlAsync(png, 1400);
+                if (SessionEnded(epoch))
+                {
+                    WithdrawPreviewPlaceholder(_styleRefFullUrls, file, epoch);
+                    return;
+                }
+                _styleRefFullUrls[file] = preview;
                 Notify();
             }
         }
         catch
         {
             // preview only
+        }
+    }
+
+    /// <summary>A style-reference preview fill that will not publish. After its session has
+    /// ended the reset already cleared the cache and a later session owns it, so nothing is
+    /// touched. Still in its own session (a close is pending), its own "" placeholder is
+    /// withdrawn, so a close that does not complete cannot leave the thumbnail blank for good.</summary>
+    private void WithdrawPreviewPlaceholder(Dictionary<string, string> cache, string file, int epoch)
+    {
+        if (epoch == _sessionEpoch && cache.TryGetValue(file, out var url) && url.Length == 0)
+        {
+            cache.Remove(file);
         }
     }
 
@@ -4728,27 +5054,50 @@ public sealed class StudioState(
     /// in the Jobs rail, and its result awaits review when the API returns.</summary>
     public async Task StartGenerationJobAsync(string prompt)
     {
+        if (RefuseWhileClosing("The generation"))
+        {
+            return;
+        }
         if (!HasProviderCredential)
         {
             SetStatus(MissingCredentialMessage);
             return;
         }
-        if (ActiveGroup is null || ActiveGroup.TileKeys.Count == 0)
+        if (ActiveGroup is not { TileKeys.Count: > 0 } group)
         {
             SetStatus("⚠ Select a group with tiles first.");
             return;
         }
+        // Captured before the first await: the session and the group this generation is
+        // for. Nothing below dereferences the live ActiveGroup again.
+        var epoch = _sessionEpoch;
         // Layout math is instant; the jobs appear immediately and ALL heavy work (canvas
         // compose, network, preview) happens behind awaits so the UI never stalls.
-        var manifest = PlanGroup(ActiveGroup).Manifest;
-        ActiveGroup.LastExport = manifest;
+        var manifest = PlanGroup(group).Manifest;
+        group.LastExport = manifest;
         var fullPrompt = prompt + BuildSheetMapPrompt(manifest);
         // Compose once up front: versions run serially and the active group can change
         // while later versions wait their turn.
         var (inputPng, _) = await ComposeActiveGroupPngAsync();
+        if (SessionEnded(epoch))
+        {
+            return; // closed while composing: no archive write, no jobs
+        }
+        if (!ReferenceEquals(ActiveGroup, group))
+        {
+            // The canvas is this group's; the selection is now another's. Stop rather than
+            // risk mixing the two.
+            Fail($"Generation for '{group.Name}' was not started: the open sheet changed " +
+                 "while it was being composed. Press Generate again.");
+            return;
+        }
         // Archived once for the whole batch: Review & Revise flips result <-> input.
-        var inputFile = await ArchiveRawSheetAsync("input", inputPng, ActiveGroup.Name);
-        var nextNumber = NextJobNumber(ActiveGroup);
+        var inputFile = await ArchiveRawSheetAsync("input", inputPng, group.Name);
+        if (SessionEnded(epoch))
+        {
+            return; // closed while archiving the input: no jobs for a session that has gone
+        }
+        var nextNumber = NextJobNumber(group);
         var versions = Math.Clamp(Project.Generation.VersionCount, 1, 4);
         var batchCts = new CancellationTokenSource();
         var batch = new List<GenerationJob>();
@@ -4760,7 +5109,7 @@ public sealed class StudioState(
             var job = new GenerationJob
             {
                 Kind = "generate",
-                Group = ActiveGroup,
+                Group = group,
                 Manifest = manifest,
                 TopP = topP,
                 VariantLabel = versions > 1
@@ -4777,16 +5126,17 @@ public sealed class StudioState(
             batch.Add(job);
         }
         // No tab yet — jobs live in their toasts/the jobs list until clicked open.
-        _ = RunBatchAsync(batch, fullPrompt, inputPng);
+        _ = RunBatchAsync(batch, fullPrompt, inputPng, epoch);
         SetStatus($"{(versions > 1 ? $"{versions} generations" : "Generation")} started for " +
-                  $"'{ActiveGroup.Name}', {manifest.Columns}×{manifest.Rows} sheet at " +
+                  $"'{group.Name}', {manifest.Columns}×{manifest.Rows} sheet at " +
                   $"{OutputSizeFor(manifest).ApiSize}, running in the background.");
         Notify();
     }
 
     /// <summary>Run a batch's versions strictly in series: one arming countdown covers
     /// the whole batch, one cancel stops it, finished versions stay reviewable.</summary>
-    private async Task RunBatchAsync(List<GenerationJob> batch, string prompt, byte[] inputPng)
+    private async Task RunBatchAsync(
+        List<GenerationJob> batch, string prompt, byte[] inputPng, int epoch)
     {
         try
         {
@@ -4816,7 +5166,7 @@ public sealed class StudioState(
                 }
                 continue;
             }
-            await RunGenerationAsync(job, prompt, inputPng);
+            await RunGenerationAsync(job, prompt, inputPng, epoch);
         }
     }
 
@@ -4840,19 +5190,16 @@ public sealed class StudioState(
     /// retry: the provider may still finish and bill the abandoned request.</summary>
     public static readonly TimeSpan ProviderRequestTimeout = TimeSpan.FromMinutes(5);
 
-    /// <summary>Rate limits (429), server errors (5xx) and HttpClient timeouts retry with
-    /// escalating backoff; user cancellation is checked separately and never retried.</summary>
-    /// <summary>Errors worth re-sending a paid request for: the provider said "not now"
-    /// (429, 5xx). A cancellation is never one — the user's Cancel is excluded by the caller,
-    /// and any other abort means the provider may still be finishing (and billing) the
-    /// original, so re-sending would pay twice for one sheet.</summary>
-    private static bool IsTransientApiError(Exception ex) =>
-        (ex is HttpRequestException http &&
-            (http.Message.Contains(" 429") || http.Message.Contains(" 500") ||
-             http.Message.Contains(" 502") || http.Message.Contains(" 503") ||
-             http.Message.Contains(" 504") ||
-             http.Message.Contains("RESOURCE_EXHAUSTED") ||
-             http.Message.Contains("UNAVAILABLE")));
+    /// <summary>Errors worth re-sending a paid request for; delegates to
+    /// <see cref="ApiErrorClassifier.IsTransient"/>. An <see cref="HttpRequestException"/>
+    /// with a status code is retried only for 429, 500, 502, 503 or 504, regardless of its
+    /// message text; only when the status code is null does the legacy message check apply
+    /// (" 429", " 500", " 502", " 503", " 504", "RESOURCE_EXHAUSTED", "UNAVAILABLE",
+    /// ordinal and case-sensitive). Inner exceptions are not inspected.
+    /// A cancellation is never one — the user's Cancel is excluded by the caller, our
+    /// own deadline becomes a <see cref="TimeoutException"/> that is not retried, and any
+    /// other non-HTTP failure is not transient.</summary>
+    private static bool IsTransientApiError(Exception ex) => ApiErrorClassifier.IsTransient(ex);
 
     private async Task<byte[]> GenerateWithRetryAsync(
         GenerationJob job, string prompt, IReadOnlyList<byte[]> images)
@@ -4908,7 +5255,8 @@ public sealed class StudioState(
         }
     }
 
-    private async Task RunGenerationAsync(GenerationJob job, string prompt, byte[] inputPng)
+    private async Task RunGenerationAsync(
+        GenerationJob job, string prompt, byte[] inputPng, int epoch)
     {
         var holdingSlot = false;
         try
@@ -4917,11 +5265,27 @@ public sealed class StudioState(
             holdingSlot = true;
             job.State = JobState.Running;
             Notify();
-            var resultPng = await GenerateWithRetryAsync(
-                job, prompt, await BuildGenerationImagesAsync(job.Group, inputPng));
+            var images = await BuildGenerationImagesAsync(job.Group, inputPng);
+            // No provider call for a session that has closed (or begun to) meanwhile.
+            if (SessionEnded(epoch))
+            {
+                throw new OperationCanceledException();
+            }
+            job.Cts.Token.ThrowIfCancellationRequested();
+            var resultPng = await GenerateWithRetryAsync(job, prompt, images);
             job.AttemptDeadline = null;
+            // A reply that arrives after the session ended (or began closing) is not
+            // archived: the open folder may be another workspace by now.
+            if (SessionEnded(epoch))
+            {
+                throw new OperationCanceledException();
+            }
             job.SheetFile = await ArchiveRawSheetAsync(
                 job.Kind == "revise" ? "rev" : "gen", resultPng, job.Group.Name) ?? job.SheetFile;
+            if (SessionEnded(epoch))
+            {
+                throw new OperationCanceledException();
+            }
             await AttachSheetPngAsync(job, resultPng);
             job.State = JobState.Ready;
             SetStatus($"'{job.Group.Name}' {job.Kind} ready for review " +
@@ -4954,15 +5318,29 @@ public sealed class StudioState(
     }
 
     /// <summary>Store a new sheet on a job: raw bytes + header dimensions + a browser-built
-    /// preview. No pixel decode — that happens lazily via EnsureJobSheetAsync.</summary>
-    private async Task AttachSheetPngAsync(GenerationJob job, byte[] png)
+    /// preview. No pixel decode — that happens lazily via EnsureJobSheetAsync. Everything is
+    /// measured first, so a failing size/preview call leaves the job exactly as it was.</summary>
+    private async Task AttachSheetPngAsync(GenerationJob job, byte[] png) =>
+        CommitSheetPng(job, png, await MeasureSheetPngAsync(png));
+
+    /// <summary>Header dimensions and a browser-built preview of a sheet. Touches no job.</summary>
+    private async Task<(int Width, int Height, string PreviewUrl)> MeasureSheetPngAsync(byte[] png)
+    {
+        var (width, height) = await codec.PngSizeAsync(png);
+        var previewUrl = await codec.PreviewDataUrlAsync(png, 1600);
+        return (width, height, previewUrl);
+    }
+
+    /// <summary>Synchronous, all-or-nothing switch of a job's displayed sheet to an already
+    /// measured PNG. Does not touch SheetFile; callers own the persisted pointer.</summary>
+    private static void CommitSheetPng(
+        GenerationJob job, byte[] png, (int Width, int Height, string PreviewUrl) measured)
     {
         job.RawPng = png;
         job.Sheet = null;
-        var (width, height) = await codec.PngSizeAsync(png);
-        job.SheetWidth = width;
-        job.SheetHeight = height;
-        job.PreviewUrl = await codec.PreviewDataUrlAsync(png, 1600);
+        job.SheetWidth = measured.Width;
+        job.SheetHeight = measured.Height;
+        job.PreviewUrl = measured.PreviewUrl;
     }
 
     /// <summary>A workspace file's bytes, for callers outside this service — the input
@@ -4981,6 +5359,18 @@ public sealed class StudioState(
     /// inside the union of all marked regions.</summary>
     public async Task ReviseJobAsync(GenerationJob job)
     {
+        // Nothing new starts while a close is pending (its final write may be in flight).
+        if (RefuseWhileClosing("The revision"))
+        {
+            return;
+        }
+        // Only a Ready sheet can be revised: a second click while one is pending is refused.
+        if (job.State != JobState.Ready)
+        {
+            SetStatus($"⚠ '{job.Group.Name}' is busy ({job.State}); revise it once it is " +
+                      "ready for review.");
+            return;
+        }
         var blocks = job.Blocks
             .Where(b => b.Regions.Count > 0 && !string.IsNullOrWhiteSpace(b.Prompt))
             .ToList();
@@ -4994,26 +5384,37 @@ public sealed class StudioState(
             SetStatus(MissingCredentialMessage);
             return;
         }
+        // A stale reference (a job the current session no longer lists — its workspace was
+        // closed) is refused before it is claimed or annotated.
+        if (!Jobs.Contains(job))
+        {
+            Fail("This sheet is no longer in the jobs list (its workspace was closed), so it " +
+                 "cannot be revised.");
+            return;
+        }
         var originalPng = job.RawPng;
         var colored = blocks
             .SelectMany(b => b.Regions.Select(r => (r, b.ColorIndex)))
             .ToList();
-        // Outlines are stroked browser-side onto the PNG — no decode, no big marshal.
-        var annotatedPng = await codec.AnnotatePngAsync(originalPng,
-            colored.Select(c => (c.r.X, c.r.Y, c.r.Width, c.r.Height, AnnotationColors[c.ColorIndex])));
-        // Re-arm: a job whose previous revise was cancelled carries a spent token source.
-        if (job.Cts.IsCancellationRequested)
-        {
-            job.Cts = new CancellationTokenSource();
-        }
+        // Claim the job before the first await, so a double click cannot start two
+        // revisions. Each revision owns a fresh token source: the old one may still be
+        // shared with batch siblings, so it is neither cancelled nor disposed here.
+        job.Cts = new CancellationTokenSource();
         job.CancelRequested = false;
         job.NotificationDismissed = false;
+        job.Countdown = 0;
         job.State = JobState.Queued;
-        SetStatus($"Revision starting for '{job.Group.Name}' ({blocks.Count} instruction set(s)).");
-        Notify();
+        _revisionsInFlight.Add(job);
         var holdingReviseSlot = false;
         try
         {
+            SetStatus($"Revision starting for '{job.Group.Name}' ({blocks.Count} instruction set(s)).");
+            Notify();
+            // Outlines are stroked browser-side onto the PNG — no decode, no big marshal.
+            var annotatedPng = await codec.AnnotatePngAsync(originalPng,
+                colored.Select(c => (c.r.X, c.r.Y, c.r.Width, c.r.Height, AnnotationColors[c.ColorIndex])));
+            // Cancelled (or workspace closed) while annotating: stop before arming.
+            job.Cts.Token.ThrowIfCancellationRequested();
             await ArmCountdownAsync(job);
             await WaitForJobSlotAsync(job);
             holdingReviseSlot = true;
@@ -5052,21 +5453,52 @@ public sealed class StudioState(
             // path OOMs on a growth-capped dev heap when full-canvas buffers stack up.
             revisionImages.Clear();
             annotatedPng = null!;
-            job.SheetFile = await ArchiveRawSheetAsync("rev", resultPng, job.Group.Name)
-                ?? job.SheetFile;
+            // Nothing on the job changes until the single synchronous commit below: any fault
+            // or cancel before it leaves the old pixels, pointer, dimensions, preview and marks.
+            // Cancel (or a workspace close) is checked after every post-provider await so a
+            // closed session is not archived into.
+            job.Cts.Token.ThrowIfCancellationRequested();
+            // The provider's raw reply is an audit copy only, kept verbatim and best-effort.
+            // It is never the job's SheetFile: the job shows the composite, not this.
+            var rawAudit = await ArchiveRawSheetAsync("rev", resultPng, job.Group.Name);
+            job.Cts.Token.ThrowIfCancellationRequested();
             // Composite needs real pixels for both sheets — the one deliberately heavy step
             // on the revision path (decode ×2, in-place region blend, re-encode). The blend
             // lands in originalSheet; the revised decode is released before the encode, and
             // nothing pins the pixels afterwards: slicing re-decodes from RawPng on demand
             // (EnsureJobSheetAsync), which costs a beat later instead of ~60MB forever.
             var originalSheet = await codec.DecodePngAsync(originalPng);
+            job.Cts.Token.ThrowIfCancellationRequested();
             var revised = await codec.DecodePngAsync(resultPng);
+            job.Cts.Token.ThrowIfCancellationRequested();
             var composite = RevisionTools.CompositeRegions(
                 originalSheet, revised, colored.Select(c => c.r).ToList());
             revised = null!;
-            await AttachSheetPngAsync(job, await codec.EncodePngAsync(composite));
+            var compositePng = await codec.EncodePngAsync(composite);
+            composite = null!;
+            originalSheet = null!;
+            job.Cts.Token.ThrowIfCancellationRequested();
+            var measured = await MeasureSheetPngAsync(compositePng);
+            job.Cts.Token.ThrowIfCancellationRequested();
+            // The composite is what reopening the job must show, so it gets its own archive
+            // file. Unique per revision (the stamp is only to the second) so an earlier
+            // revision's composite is never overwritten; "revised" stays the final kind.
+            var compositeFile = await ArchiveSheetAsync(
+                "revised", compositePng, job.Group.Name,
+                uniqueSuffix: $"{job.Id}-{Guid.NewGuid():N}",
+                label: "revised sheet");
+            job.Cts.Token.ThrowIfCancellationRequested();
+            // Commit: no await from here on. A null compositeFile drops the old pointer
+            // rather than leave one that would reload a sheet the job no longer shows.
+            CommitSheetPng(job, compositePng, measured);
+            job.SheetFile = compositeFile;
             job.Blocks.Clear();
-            SetStatus($"'{job.Group.Name}' revision composited into the marked regions.");
+            var rawNote = rawAudit is null ? " The provider's raw reply was not archived." : "";
+            SetStatus(compositeFile is null
+                ? $"⚠ '{job.Group.Name}' revision composited into the marked regions, but the " +
+                  "revised sheet could not be saved to the workspace. It is kept for this " +
+                  "session only and will not reopen after the project is closed." + rawNote
+                : $"'{job.Group.Name}' revision composited into the marked regions." + rawNote);
         }
         catch (OperationCanceledException)
         {
@@ -5077,29 +5509,90 @@ public sealed class StudioState(
         {
             SetStatus($"'{job.Group.Name}' revision failed: {FirstLine(ex.Message)}");
         }
-        if (holdingReviseSlot)
+        finally
         {
-            _runningJobs--;
+            // Every exit, annotation failure included, returns the sheet to review with its
+            // marks and pixels intact; the slot is released only if this revision took one.
+            if (holdingReviseSlot)
+            {
+                _runningJobs--;
+            }
+            _revisionsInFlight.Remove(job);
+            job.CancelRequested = false;
+            job.AttemptDeadline = null;
+            job.RetryNote = null;
+            job.State = JobState.Ready;
+            Notify();
         }
-        job.CancelRequested = false;
-        job.AttemptDeadline = null;
-        job.RetryNote = null;
-        job.State = JobState.Ready;
-        Notify();
     }
 
     // ---- Workspace ----
 
+    /// <summary>Pick a folder and load it. Refused (status only, no picker) while a workspace
+    /// is open or another open/close is in flight; switching goes through an awaited close.
+    /// Stays a plain Task: success is read off Workspace.IsOpen.</summary>
     public async Task OpenWorkspaceAsync()
     {
-        if (!await workspace.PickAsync())
+        if (!TryBeginWorkspaceOpen(interactive: true, out var opened))
         {
-            SetStatus("Workspace selection cancelled (or the browser lacks the File System Access API).",
-                kind: "Errors");
             return;
         }
-        await VerifyWorkspaceWritableAsync();
-        await LoadFromWorkspaceAsync();
+        try
+        {
+            // The picker is the first await, so the click's user activation is still live.
+            if (!await workspace.PickAsync())
+            {
+                SetStatus("Workspace selection cancelled (or the browser lacks the File System Access API).",
+                    kind: "Errors");
+                return;
+            }
+            await VerifyWorkspaceWritableAsync();
+            await LoadFromWorkspaceAsync();
+        }
+        finally
+        {
+            EndWorkspaceOpen(opened);
+        }
+    }
+
+    /// <summary>The synchronous gate every open entry passes before its picker/permission
+    /// call. Nothing here awaits or calls JS, so an allowed open reaches the browser inside the
+    /// click's activation and a refused one never reaches it at all. Refused while a workspace
+    /// is open (close it first), while another open is in flight, or while a close is pending
+    /// (<see cref="_closeTask"/> is published before the close body runs, so this covers a
+    /// close that is still waiting on an open, too).</summary>
+    private bool TryBeginWorkspaceOpen(bool interactive, out TaskCompletionSource opened)
+    {
+        var busy = _openingWorkspace || _closingWorkspace || _closeTask is { IsCompleted: false };
+        if (!busy && !workspace.IsOpen)
+        {
+            // A new open attempt: nothing is known about this folder's project.json yet, so no
+            // project.json write is allowed until the load has read it (see _projectSafeToSave).
+            _projectSafeToSave = false;
+            // Nor is anything known to have failed yet: a failure from an earlier folder does
+            // not describe this attempt.
+            ClearProjectLoadFailure();
+            _openingWorkspace = true;
+            opened = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _openTask = opened.Task;
+            return true;
+        }
+        opened = null!;
+        if (interactive)
+        {
+            Fail(busy
+                ? "A workspace is still opening or closing. Wait for it to finish, then try again."
+                : $"Workspace '{workspace.Name}' is already open. Close it before opening another.");
+        }
+        return false;
+    }
+
+    /// <summary>Every exit of an allowed open, failure and throw included: clear the flag,
+    /// then release any close waiting on it (asynchronously, never inline here).</summary>
+    private void EndWorkspaceOpen(TaskCompletionSource opened)
+    {
+        _openingWorkspace = false;
+        opened.TrySetResult();
     }
 
     /// <summary>Probe the connected workspace with a real write; a read-only handle gets
@@ -5108,26 +5601,143 @@ public sealed class StudioState(
     {
         if (!await workspace.ProbeWriteAsync())
         {
-            SetStatus($"⚠ Workspace '{workspace.Name}' is connected but the browser refused a " +
-                      "write. Persistence is disabled, close the workspace and re-open it (a " +
-                      "freshly picked folder usually regains write access), or run the app in " +
-                      "Chrome/Edge.");
+            SetStatus($"⚠ Workspace '{workspace.Name}' is read-only: the browser refused a test " +
+                      "write, so changes made here cannot be saved to it. The workspace stays " +
+                      "open to protect unsaved edits until write access returns.");
         }
     }
 
     /// <summary>Close the current workspace: flush a final save, then return the app to the
-    /// blank slate. Opening a different folder is done via Open workspace afterwards.</summary>
-    public async Task CloseWorkspaceAsync()
+    /// blank slate. Opening a different folder is done via Open workspace afterwards.
+    ///
+    /// A second call while one is in progress returns the same task, so every caller waits
+    /// until the workspace is actually closed and reset.
+    ///
+    /// When the final project.json save was due but did not land (the write failed, or the
+    /// folder still refuses writes after a fresh probe), the close is refused: it returns
+    /// normally with the workspace, project and session left open and a ⚠ warning in the
+    /// banner. Callers read the outcome off <see cref="WorkspaceService.IsOpen"/>. Calling it
+    /// again retries the save.</summary>
+    public Task CloseWorkspaceAsync()
     {
-        await FlushAsync();
-        var name = workspace.Name;
-        workspace.Close();
-        ResetSessionState();
-        SetStatus($"Workspace '{name}' closed. Open a workspace to continue.");
+        if (_closeTask is { IsCompleted: false } active)
+        {
+            return active;
+        }
+        // Published before the body runs (the body runs synchronously up to its first real
+        // await), so even a re-entrant call — an OnChange handler reacting to the close's own
+        // Notify — joins this close rather than starting a second one.
+        var done = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        _closeTask = done.Task;
+        _ = RunCloseAsync(done);
+        return done.Task;
+    }
+
+    private async Task RunCloseAsync(TaskCompletionSource done)
+    {
+        try
+        {
+            // An open still picking/probing/loading finishes first, so the reset never lands
+            // underneath a load and this close then closes whatever it loaded. The published
+            // _closeTask already refuses new opens while this waits. The open's task never
+            // faults and never waits on a close, so this cannot deadlock.
+            if (_openTask is { IsCompleted: false } opening)
+            {
+                await opening;
+            }
+            await CloseWorkspaceCoreAsync();
+            done.TrySetResult();
+        }
+        catch (OperationCanceledException oce)
+        {
+            done.TrySetCanceled(oce.CancellationToken);
+        }
+        catch (Exception ex)
+        {
+            done.TrySetException(ex); // surfaces to every joined caller, as before to the one
+        }
+    }
+
+    private async Task CloseWorkspaceCoreAsync()
+    {
+        _closingWorkspace = true;
+        try
+        {
+            var epoch = _sessionEpoch;
+            // Stop generating and packing first, while the jobs are still listed, so nothing
+            // starts new work for a session that is on its way out. Anything already mid
+            // request finishes on its own (see CancelActiveWork).
+            CancelActiveWork();
+            await SettlePendingAutoSaveAsync();
+            string? name;
+            await _projectWriteGate.WaitAsync();
+            try
+            {
+                // The final flush. Holding the gate across the close itself means no other
+                // writer can slip in between this write and the session ending: a save that
+                // held the gate first has finished, and any save that gets it after this one
+                // (queued earlier or later, whatever order the gate releases waiters in) sees
+                // the advanced epoch / closed workspace and drops itself.
+                if (await WriteProjectWhileGatedAsync(epoch, finalCloseWrite: true) ==
+                    ProjectWriteOutcome.NotSaved)
+                {
+                    // The save was due and did not land. Closing now would reset Project and
+                    // lose every change since the last good save, so the workspace, Project and
+                    // the epoch stay exactly as they are. The writer has already shown the
+                    // warning. The finallys release the gate and clear the closing flag, so the
+                    // session carries on, and the next Close retries the save. Work this close
+                    // cancelled stays cancelled.
+                    return;
+                }
+                name = workspace.Name;
+                workspace.Close();
+                _sessionEpoch++;
+                _autoSaveCts?.Cancel();
+            }
+            finally
+            {
+                _projectWriteGate.Release();
+            }
+            // Read before the reset clears it. The final write above dropped itself for a
+            // failed load, so the status must not suggest that anything was saved.
+            var loadHadFailed = ProjectLoadFailure is not null;
+            ResetSessionState();
+            if (loadHadFailed)
+            {
+                SetStatus($"Workspace '{name}' closed. Its project.json was left as it was; " +
+                          "nothing was saved to it.", "Workspace");
+            }
+            else
+            {
+                SetStatus($"Workspace '{name}' closed. Open a workspace to continue.");
+            }
+        }
+        finally
+        {
+            _closingWorkspace = false;
+        }
+    }
+
+    /// <summary>Cancel queued/running jobs and a running pack. Cancellation is cooperative:
+    /// work already past its last token check (a provider reply being archived, a pack PNG
+    /// being written) still completes.</summary>
+    private void CancelActiveWork()
+    {
+        // Cancel queued/running work while it is still listed, so nothing keeps generating
+        // for a session that no longer shows it. Snapshot first: cancellation callbacks may
+        // run inline. Batch siblings share a source (cancelling it twice is harmless); Ready
+        // jobs are left alone; each run's own finally releases its concurrency slot.
+        foreach (var job in Jobs.Where(j => j.State is JobState.Queued or JobState.Running).ToList())
+        {
+            job.CancelRequested = true;
+            job.Cts.Cancel();
+        }
+        _packCts?.Cancel();
     }
 
     private void ResetSessionState()
     {
+        CancelActiveWork();
         Archive = null;
         GameDataVia = GameDataRoute.None;
         _sourceFiles = [];
@@ -5136,43 +5746,80 @@ public sealed class StudioState(
         _redraws.Clear();
         _derivedDarks.Clear();
         ResetUrlCache();
+        // Style-reference previews are data URLs keyed by workspace-relative path, which a
+        // later folder can reuse for different bytes: they go with the session.
+        _styleRefUrls.Clear();
+        _styleRefFullUrls.Clear();
         Selection.Clear();
         ActiveGroup = null;
         Project = new Project();
         Jobs.Clear();
         OpenTabs.Clear();
         ActiveJob = null;
+        // The failed folder is closed, so its failure (and its banner) no longer describe
+        // anything on screen.
+        ClearProjectLoadFailure();
+        // Likewise a save warning: it described the session that has just ended.
+        ClearProjectSaveWarning();
     }
 
     /// <summary>Open a remembered project. Same tail as picking one: verify it is writable, then
     /// load. Failure is silent here because the browser has already told the user why — either it
     /// prompted and they declined, or the grant is gone and the wizard's folder picker is the
     /// next thing they see.</summary>
+    /// <remarks>Refused (false, with a status, no JS) under the same rule as
+    /// <see cref="OpenWorkspaceAsync"/>.</remarks>
     public async Task<bool> OpenRecentWorkspaceAsync(string id)
     {
-        if (!await workspace.OpenRecentAsync(id))
+        if (!TryBeginWorkspaceOpen(interactive: true, out var opened))
         {
             return false;
         }
-        await VerifyWorkspaceWritableAsync();
-        await LoadFromWorkspaceAsync();
-        return true;
-    }
-
-    public async Task ReconnectWorkspaceAsync(bool interactive)
-    {
-        if (await workspace.RestoreAsync(interactive))
+        try
         {
+            // First await is the permission-prompting reopen, inside the click's activation.
+            if (!await workspace.OpenRecentAsync(id))
+            {
+                return false;
+            }
             await VerifyWorkspaceWritableAsync();
             await LoadFromWorkspaceAsync();
+            return true;
         }
-        else if (interactive)
+        finally
         {
-            SetStatus("Workspace permission was not granted.");
+            EndWorkspaceOpen(opened);
         }
-        else if (await workspace.HasStoredHandleAsync())
+    }
+
+    /// <summary>Re-grant the remembered handle. Refused under the same rule as
+    /// <see cref="OpenWorkspaceAsync"/>: with a status when interactive, silently on the
+    /// startup (non-interactive) path.</summary>
+    public async Task ReconnectWorkspaceAsync(bool interactive)
+    {
+        if (!TryBeginWorkspaceOpen(interactive, out var opened))
         {
-            SetStatus("A workspace is remembered. Click 'Reconnect workspace' to re-grant access.");
+            return;
+        }
+        try
+        {
+            if (await workspace.RestoreAsync(interactive))
+            {
+                await VerifyWorkspaceWritableAsync();
+                await LoadFromWorkspaceAsync();
+            }
+            else if (interactive)
+            {
+                SetStatus("Workspace permission was not granted.");
+            }
+            else if (await workspace.HasStoredHandleAsync())
+            {
+                SetStatus("A workspace is remembered. Click 'Reconnect workspace' to re-grant access.");
+            }
+        }
+        finally
+        {
+            EndWorkspaceOpen(opened);
         }
     }
 
@@ -5193,13 +5840,18 @@ public sealed class StudioState(
         }
     }
 
-    private async Task LoadFromWorkspaceCoreAsync()
+    /// <summary>Read project.json and, when present, parse and migrate it into
+    /// <see cref="Project"/>. Absent (null) leaves the new project in place. Throws on a read
+    /// or parse failure; the caller keeps project saving disabled in that case.</summary>
+    private async Task LoadProjectFileAsync()
     {
-        SetLoading($"Reading '{workspace.Name}'…");
-        var projectJson = await workspace.ReadAsync("project.json");
+        var projectJson = await workspace.ReadStrictAsync("project.json");
         if (projectJson is not null)
         {
-            Project = JsonSerializer.Deserialize<Project>(projectJson, JsonOptions) ?? new Project();
+            // A present file holding the JSON literal null is not a new project: treating it as
+            // one would let the first save overwrite it. Fail the load so saving stays disabled.
+            Project = JsonSerializer.Deserialize<Project>(projectJson, JsonOptions)
+                ?? throw new JsonException("project.json contains JSON null, not a project object.");
             // A workspace saved before generation size became a factor carries an absolute cell
             // size; turn it into the factor that reproduces it, so nobody's sheets change size
             // because the setting was renamed.
@@ -5215,6 +5867,39 @@ public sealed class StudioState(
             ActiveGroup = Project.Groups.FirstOrDefault();
             RestoreJobHistory();
         }
+    }
+
+    private async Task LoadFromWorkspaceCoreAsync()
+    {
+        // Protection is in place before the first Notify below can arm a debounce; it is lifted
+        // only once project.json has been read and parsed, or found absent (a new project).
+        _projectSafeToSave = false;
+        SetLoading($"Reading '{workspace.Name}'…");
+        try
+        {
+            await LoadProjectFileAsync();
+        }
+        catch (Exception ex)
+        {
+            // Saving stays disabled for this session, so the file is left exactly as it was.
+            // The load stops here; the error is reported, not rethrown into the open's caller.
+            Console.Error.WriteLine($"project.json load failed in '{workspace.Name}': {ex}");
+            // Set directly rather than through Fail: a parse that succeeded before a migration
+            // threw may have loaded a notification filter that would hide this warning.
+            LoadingStep = null;
+            // Also kept apart from the banner, so dismissing it or a later Fail cannot hide
+            // the fact that this folder is open on a project that never loaded.
+            ProjectLoadFailure =
+                $"⚠ project.json in '{workspace.Name}' could not be loaded " +
+                $"({FirstLine(ex.Message)}). Project saving is disabled for this session so " +
+                "the file is not overwritten, and changes made now will not be saved to it. " +
+                "Close the workspace and re-open it to try again.";
+            Banner = ProjectLoadFailure;
+            Notify();
+            return;
+        }
+        _projectSafeToSave = true;
+        ClearProjectLoadFailure();
         // The reference table is per-game, so a workspace on a different game needs a reload.
         _metadataTask = null;
         var sources = await workspace.ListAsync("source");
@@ -5279,22 +5964,27 @@ public sealed class StudioState(
     /// older id scheme, which is skipped rather than guessed at.</summary>
     private string? KeyForFileName(string fileName) => _fileToTile.GetValueOrDefault(fileName);
 
-    /// <summary>Debounced project.json auto-save; a no-op without an open workspace.</summary>
+    /// <summary>Debounced project.json auto-save; a no-op without an open workspace, and while
+    /// a close is in progress (the close writes the final copy itself).</summary>
     public void ScheduleAutoSave()
     {
-        if (!workspace.IsOpen)
+        if (!workspace.IsOpen || _closingWorkspace || !_projectSafeToSave)
         {
             return;
         }
         _autoSaveCts?.Cancel();
         var cts = new CancellationTokenSource();
         _autoSaveCts = cts;
+        var epoch = _sessionEpoch;
         _autoSaveTask = Task.Run(async () =>
         {
             try
             {
                 await Task.Delay(1500, cts.Token);
-                await SaveProjectToWorkspaceAsync();
+                // The token also abandons the wait for the gate: a debounce superseded while
+                // queued behind another writer has nothing newer to say than its successor.
+                // Once it holds the gate it is not cancelled mid-write.
+                await SaveProjectAsync(epoch, cts.Token);
             }
             catch (OperationCanceledException)
             {
@@ -5302,11 +5992,10 @@ public sealed class StudioState(
         });
     }
 
-    /// <summary>Settle the workspace: cancel the pending debounce, let any save already in
-    /// flight finish, then write once more. Anything that ends the session — the Update
-    /// button's reload above all — must await this, or the last 1.5 seconds of edits go with
-    /// it. Awaiting the in-flight task first also stops two writers racing on project.json.</summary>
-    public async Task FlushAsync()
+    /// <summary>Cancel the pending debounce and let the newest auto-save task finish (it
+    /// either stops at its cancelled delay / gate wait, or completes the write it holds).
+    /// Older, superseded tasks are not tracked here; the write gate orders them instead.</summary>
+    private async Task SettlePendingAutoSaveAsync()
     {
         _autoSaveCts?.Cancel();
         if (_autoSaveTask is { } inFlight)
@@ -5319,17 +6008,72 @@ public sealed class StudioState(
             {
             }
         }
-        if (workspace.IsOpen && !workspace.WritesBlocked)
+    }
+
+    /// <summary>Settle the workspace: cancel the pending debounce, wait for every save already
+    /// in flight (the write gate queues this one behind all of them), then write once more.
+    /// Anything that ends the session — the Update button's reload above all — must await
+    /// this, or the last 1.5 seconds of edits go with it.</summary>
+    public async Task FlushAsync()
+    {
+        var epoch = _sessionEpoch;
+        await SettlePendingAutoSaveAsync();
+        await SaveProjectAsync(epoch);
+    }
+
+    public Task SaveProjectToWorkspaceAsync() => SaveProjectAsync(_sessionEpoch);
+
+    /// <summary>Take the write gate, then write project.json for the session that was current
+    /// when <paramref name="epoch"/> was captured. <paramref name="waitCancel"/> only abandons
+    /// the wait for the gate.</summary>
+    private async Task SaveProjectAsync(int epoch, CancellationToken waitCancel = default)
+    {
+        await _projectWriteGate.WaitAsync(waitCancel);
+        try
         {
-            await SaveProjectToWorkspaceAsync();
+            await WriteProjectWhileGatedAsync(epoch);
+        }
+        finally
+        {
+            _projectWriteGate.Release();
         }
     }
 
-    public async Task SaveProjectToWorkspaceAsync()
+    /// <summary>The project.json write itself. The caller must hold
+    /// <see cref="_projectWriteGate"/>; the state checks are made here, under it, so they
+    /// cannot go stale before the snapshot is taken.
+    ///
+    /// <paramref name="finalCloseWrite"/> marks the close's own write. Only that write
+    /// re-probes a folder already flagged <see cref="WorkspaceService.WritesBlocked"/>, because
+    /// the flag may be stale (write access can come back), and only that write words its warning
+    /// as a refused close. Other writers keep trusting the flag and return without a new warning,
+    /// as before.</summary>
+    private async Task<ProjectWriteOutcome> WriteProjectWhileGatedAsync(int epoch, bool finalCloseWrite = false)
     {
+        if (epoch != _sessionEpoch || !workspace.IsOpen)
+        {
+            return ProjectWriteOutcome.Skipped; // armed for a session that has since closed
+        }
+        // Checked before WritesBlocked, so a close after a failed load is a deliberate skip
+        // (it closes, with no probe and no write) even when the folder is also read-only.
+        if (!_projectSafeToSave)
+        {
+            // project.json has not loaded in this session (still loading, or the read/parse
+            // failed and a warning was shown): writing now would replace it with this model.
+            return ProjectWriteOutcome.Skipped;
+        }
         if (workspace.WritesBlocked)
         {
-            return; // probed read-only; a status warning was already shown
+            if (!finalCloseWrite)
+            {
+                return ProjectWriteOutcome.NotSaved; // probed read-only; a warning was already shown
+            }
+            if (!await ProbeProjectFolderAsync())
+            {
+                WarnProjectNotSaved("the folder still refuses writes", finalCloseWrite);
+                return ProjectWriteOutcome.NotSaved;
+            }
+            // Write access came back since the folder was flagged: go on and save.
         }
         SyncJobHistory();
         try
@@ -5339,10 +6083,70 @@ public sealed class StudioState(
         }
         catch (Exception ex)
         {
-            await workspace.ProbeWriteAsync();
-            SetStatus($"⚠ Could not write project.json to '{workspace.Name}': {FirstLine(ex.Message)} " +
-                      ", close and re-open the workspace, or run the app in Chrome/Edge.");
+            await ProbeProjectFolderAsync();
+            WarnProjectNotSaved(FirstLine(ex.Message), finalCloseWrite);
+            return ProjectWriteOutcome.NotSaved;
         }
+        if (ClearProjectSaveWarning())
+        {
+            OnChange?.Invoke(); // the "not saved" warning came down; no new save is armed
+        }
+        return ProjectWriteOutcome.Saved;
+    }
+
+    /// <summary>Probe the open folder after a failed or blocked project.json write. A probe that
+    /// itself throws counts as "not writable": it must not hide the warning or turn a refused
+    /// close into a closed one.</summary>
+    private async Task<bool> ProbeProjectFolderAsync()
+    {
+        try
+        {
+            return await workspace.ProbeWriteAsync();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Write probe failed in '{workspace.Name}': {ex}");
+            return false;
+        }
+    }
+
+    /// <summary>Show that project.json was not saved and that the changes are still in memory.
+    /// The banner is set directly, so the warning shows even when the Errors notification kind
+    /// is hidden. It raises OnChange but does NOT go through <see cref="Notify"/>: Notify arms a
+    /// debounced save, and a failed save that re-armed itself would retry every 1.5 seconds
+    /// forever. The next real change, an explicit save or flush, or Close retries instead.</summary>
+    private void WarnProjectNotSaved(string reason, bool finalCloseWrite)
+    {
+        var warning = finalCloseWrite
+            ? $"⚠ Workspace '{workspace.Name}' was not closed: project.json could not be saved " +
+              $"({reason}). Unsaved changes were kept in the open workspace. Close will save " +
+              "and close it once the folder accepts writes again."
+            : $"⚠ Could not write project.json to '{workspace.Name}' ({reason}). Unsaved " +
+              "changes were kept in the open workspace; " +
+              (workspace.WritesBlocked
+                  ? "the folder now refuses writes, so they are not saved automatically. Close " +
+                    "checks the folder again and saves them once it accepts writes."
+                  : "the next change tries the save again.");
+        _projectSaveWarning = warning;
+        Banner = warning;
+        OnChange?.Invoke();
+    }
+
+    /// <summary>Forget this session's save warning, and take it out of the banner if it is
+    /// still the one showing. Any other message is left alone. True when the banner changed.</summary>
+    private bool ClearProjectSaveWarning()
+    {
+        if (_projectSaveWarning is null)
+        {
+            return false;
+        }
+        var showing = Banner == _projectSaveWarning;
+        if (showing)
+        {
+            Banner = null;
+        }
+        _projectSaveWarning = null;
+        return showing;
     }
 
     private static string FirstLine(string s)

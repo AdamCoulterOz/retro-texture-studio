@@ -131,9 +131,21 @@ public static class ModelOutputSizes
         // Snapping to the 16px grid can land a step outside the budget window; nudge the
         // axis that disturbs the shape least back inside. Steps are 16px against a window
         // 12× wide, so each loop settles within a couple of iterations.
+        //
+        // Under the floor, both one-step growths are tried and the one nearer the SHEET's own
+        // shape wins — measured against the requested width/height, not the snapped size, as
+        // ResolveGemini does. Growing the short edge is usually right but not always: 600×1000
+        // snaps to 624×1040, and 624×1056 keeps 3:5 better than 640×1040 does. On an exact tie
+        // the short edge grows, as it always has. Both candidates are legal by construction:
+        // w and h are 16px multiples and the guard holds the longer one at or below
+        // 3840 − 16, so either +16 stays on the grid and inside the edge cap; and a sheet
+        // under 655,360 px gains at most 16 × 3840 from one step, nowhere near the ceiling.
         while ((long)w * h < OpenAiMinPixels && Math.Max(w, h) < OpenAiMaxEdge)
         {
-            if (w <= h) { w += OpenAiEdgeStep; } else { h += OpenAiEdgeStep; }
+            var shape = CompareShapeError(
+                w + OpenAiEdgeStep, h, w, h + OpenAiEdgeStep, width, height);
+            var growWidth = shape != 0 ? shape < 0 : w <= h;
+            if (growWidth) { w += OpenAiEdgeStep; } else { h += OpenAiEdgeStep; }
         }
         while ((long)w * h > OpenAiMaxPixels)
         {
@@ -147,6 +159,22 @@ public static class ModelOutputSizes
         static int Snap(int edge) => Math.Clamp(
             (int)Math.Round((double)edge / OpenAiEdgeStep, MidpointRounding.AwayFromZero) * OpenAiEdgeStep,
             OpenAiEdgeStep, OpenAiMaxEdge);
+
+        // Sign of err(a) − err(b), where err(cw, ch) = |ln((cw/ch) ÷ (sheetW/sheetH))| — the
+        // log-ratio distance ResolveGemini uses — computed exactly so near-ties (400×1200 is
+        // decided by about one part in 4,000) never hinge on floating-point rounding.
+        // err = ln(hi/lo) with p = cw·sheetH and q = ch·sheetW, and two such fractions compare
+        // by cross-multiplying. Ranges: candidate edges are at most 3840 and sheet edges at most
+        // int.MaxValue, so p and q stay below 2^43 in a long; the cross products stay below 2^86,
+        // which Int128 holds with room to spare. Every factor is positive, so lo is never zero.
+        static int CompareShapeError(int aw, int ah, int bw, int bh, int sheetW, int sheetH)
+        {
+            var (hiA, loA) = Spread((long)aw * sheetH, (long)ah * sheetW);
+            var (hiB, loB) = Spread((long)bw * sheetH, (long)bh * sheetW);
+            return ((Int128)hiA * loB).CompareTo((Int128)hiB * loA);
+
+            static (long Hi, long Lo) Spread(long p, long q) => p >= q ? (p, q) : (q, p);
+        }
     }
 
     /// <summary>Pick the tier and ratio whose result sits closest to the sheet.

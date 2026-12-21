@@ -170,7 +170,29 @@ public static class SpriteFootprint
             return canvas;
         }
         // Rotated path: inverse-map every destination pixel through rotate-about-placed-
-        // center then unscale/untranslate, sampling the source bilinearly.
+        // center then unscale/untranslate, sampling the source bilinearly. Taps outside the
+        // source read as transparent black (0, 0, 0, 0).
+        //
+        // Alpha is the plain bilinear blend sum(w * a), clamped and truncated, exactly as it
+        // has always been. RGB is weighted by alpha, sum(w * a * c) / sum(w * a), so neither
+        // the matte colour a key leaves under alpha 0 nor the transparent black outside the
+        // source tints or darkens visible output. Where every tap with non-zero weight has the
+        // same alpha the weighting cancels, but the quotient can land an ULP off the plain blend
+        // and truncate differently, so that case (which covers opaque interiors) keeps the plain
+        // blend and its legacy bytes. A zero-coverage blend has no visible colour to weight, so
+        // it keeps the plain blend too (and avoids dividing by zero).
+        static int TapOffset(RgbaImage img, int sx, int sy) =>
+            sx < 0 || sy < 0 || sx >= img.Width || sy >= img.Height ? -1 : img.Offset(sx, sy);
+        static int Tap(byte[] pixels, int offset, int channel) =>
+            offset < 0 ? 0 : pixels[offset + channel];
+        // The bilinear blend in the exact operation order this sampler has always used, so
+        // unchanged inputs give unchanged doubles.
+        static double Bilerp(double v00, double v10, double v01, double v11, double fx, double fy)
+        {
+            var top = v00 * (1 - fx) + v10 * fx;
+            var bottom = v01 * (1 - fx) + v11 * fx;
+            return top * (1 - fy) + bottom * fy;
+        }
         var result = new RgbaImage(w, h);
         var x0 = placement.OffsetX * w;
         var y0 = placement.OffsetY * h;
@@ -198,15 +220,37 @@ public static class SpriteFootprint
                 var fx = srcX - ix;
                 var fy = srcY - iy;
                 var d = result.Offset(x, y);
-                for (var c = 0; c < 4; c++)
+                var px = redraw.Pixels;
+                var o00 = TapOffset(redraw, ix, iy);
+                var o10 = TapOffset(redraw, ix + 1, iy);
+                var o01 = TapOffset(redraw, ix, iy + 1);
+                var o11 = TapOffset(redraw, ix + 1, iy + 1);
+                int a00 = Tap(px, o00, 3), a10 = Tap(px, o10, 3), a01 = Tap(px, o01, 3), a11 = Tap(px, o11, 3);
+
+                // sum(w * a): the output alpha exactly as before, and the RGB denominator.
+                var alpha = Bilerp(a00, a10, a01, a11, fx, fy);
+                result.Pixels[d + 3] = (byte)Math.Clamp(alpha, 0, 255);
+
+                // A tap has weight only when both of its blend factors are non-zero: column ix
+                // needs 1 - fx != 0, column ix + 1 needs fx != 0, and likewise for rows. At
+                // least one column and one row always qualify, so aRef is a real tap.
+                var col0 = 1 - fx != 0;
+                var col1 = fx != 0;
+                var row0 = 1 - fy != 0;
+                var row1 = fy != 0;
+                var aRef = col0 && row0 ? a00 : col1 && row0 ? a10 : col0 ? a01 : a11;
+                var uniform = (!(col0 && row0) || a00 == aRef) &&
+                              (!(col1 && row0) || a10 == aRef) &&
+                              (!(col0 && row1) || a01 == aRef) &&
+                              (!(col1 && row1) || a11 == aRef);
+                var plain = uniform || alpha == 0;
+                for (var c = 0; c < 3; c++)
                 {
-                    double Sample(int sx, int sy) =>
-                        sx < 0 || sy < 0 || sx >= w || sy >= h
-                            ? 0
-                            : redraw.Pixels[redraw.Offset(sx, sy) + c];
-                    var top = Sample(ix, iy) * (1 - fx) + Sample(ix + 1, iy) * fx;
-                    var bottom = Sample(ix, iy + 1) * (1 - fx) + Sample(ix + 1, iy + 1) * fx;
-                    result.Pixels[d + c] = (byte)Math.Clamp(top * (1 - fy) + bottom * fy, 0, 255);
+                    int c00 = Tap(px, o00, c), c10 = Tap(px, o10, c), c01 = Tap(px, o01, c), c11 = Tap(px, o11, c);
+                    var value = plain
+                        ? Bilerp(c00, c10, c01, c11, fx, fy)
+                        : Bilerp(a00 * c00, a10 * c10, a01 * c01, a11 * c11, fx, fy) / alpha;
+                    result.Pixels[d + c] = (byte)Math.Clamp(value, 0, 255);
                 }
             }
         }

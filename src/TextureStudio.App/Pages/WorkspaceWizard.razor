@@ -16,7 +16,15 @@
 <div class="gate-backdrop"></div>
 <div class="gate wizard" role="dialog" aria-modal="true" aria-labelledby="wizard-title">
     <div class="wizard-head">
-        @if (_step == Step.Choose)
+        @if (LoadFailed)
+        {
+            <h2 id="wizard-title">This project could not be opened</h2>
+            @* The same way out as the setup's ×, and the same awaited close. Here the close
+               writes nothing: saving stays off for a project that never loaded. *@
+            <button class="close-btn" title="close this folder and go back to the start"
+                    disabled="@Busy" @onclick="ReturnToChooseAsync"><IconDismiss /></button>
+        }
+        else if (_step == Step.Choose)
         {
             @* The fork is the floor. There is nothing behind this window to go back to — the
                studio cannot do anything without a workspace — so it carries no close. *@
@@ -25,13 +33,37 @@
         else
         {
             <h2 id="wizard-title">@Heading</h2>
-            @* Not a close: back to the fork. Leaving mid-setup is a change of mind about which
-               route to take, not a decision to use the studio without a workspace. *@
-            <button class="close-btn" title="back to the start"
-                    @onclick="() => _step = Step.Choose"><IconDismiss /></button>
+            @* Not a dismissal of the window: back to the fork. Leaving mid-setup is a change of
+               mind about which route to take, so the half-set-up folder is closed (and saved,
+               when its project loaded) on the way, and the fork is shown only once that has
+               finished. *@
+            <button class="close-btn" title="back to the start" disabled="@Busy"
+                    @onclick="ReturnToChooseAsync"><IconDismiss /></button>
         }
     </div>
 
+    @if (LoadFailed)
+    {
+        @* A folder whose project.json exists but did not load is not an empty folder, and it
+           is not a new project. This replaces every step: no setup, no Finish, nothing that
+           would write to it. The only move is to close it, and the fork is where it can be
+           re-opened once the file is put right, or where another folder can be chosen. *@
+        <div class="warn-card wizard-load-failed" role="alert">
+            <IconErrorCircle />
+            <span>@LoadFailureText</span>
+        </div>
+        <p>
+            Nothing has been written to <code>project.json</code> in
+            <strong>@State.Workspace.Name</strong>, and it will not be while the folder is open
+            like this. Close this folder to go back to the start. From there, re-open it once
+            the file has been restored (from a backup, say), or open a different folder.
+        </p>
+        <div class="wizard-action">
+            <button class="cta-btn" disabled="@Busy" @onclick="ReturnToChooseAsync">Close this folder</button>
+        </div>
+    }
+    else
+    {
     @if (_step != Step.Choose)
     {
         <ol class="wizard-steps">
@@ -54,12 +86,13 @@
             </p>
             @if (State.Workspace.IsOpen)
             {
-                @* Reachable by stepping back from a setup already under way. Without this the
-                   only moves left would reopen something, stranding a folder that is already
-                   open and half configured. *@
+                @* Stepping back to the fork closes the folder, so this is only reached when the
+                   window opens onto a folder that is already open. Without it the only moves
+                   left would reopen something, stranding a folder that is open and half
+                   configured. *@
                 <div class="wizard-resume">
                     <span class="hint">Setting up <strong>@State.Workspace.Name</strong>.</span>
-                    <button class="cta-btn" @onclick="ContinueAsync">Continue</button>
+                    <button class="cta-btn" disabled="@Busy" @onclick="ContinueAsync">Continue</button>
                 </div>
             }
             <div class="wizard-choices">
@@ -77,6 +110,7 @@
                             {
                                 <li class="recent-row">
                                     <button class="recent-open" title="open @recent.Name"
+                                            disabled="@Busy"
                                             @onclick="() => OpenRecentAsync(recent)">
                                         <IconFolderOpen />
                                         <span class="recent-name">@recent.Name</span>
@@ -86,6 +120,7 @@
                                        row of delete buttons. *@
                                     <button class="close-btn recent-forget"
                                             title="forget @recent.Name (the folder is left alone)"
+                                            disabled="@Busy"
                                             @onclick="() => ForgetRecentAsync(recent)"><IconDismiss /></button>
                                 </li>
                             }
@@ -95,11 +130,12 @@
                     {
                         <span class="hint">Projects you open will be listed here.</span>
                     }
-                    <button class="cta2-btn wizard-recents-pick" @onclick="PickExistingAsync">
+                    <button class="cta2-btn wizard-recents-pick" disabled="@Busy"
+                            @onclick="PickExistingAsync">
                         @(_recents.Count > 0 ? "Open another folder" : "Open a folder")
                     </button>
                 </div>
-                <button class="wizard-choice" @onclick="() => _step = Step.Folder">
+                <button class="wizard-choice" disabled="@Busy" @onclick="StartNew">
                     <IconFolderAdd Size="32" />
                     <strong>Start new project</strong>
                     <span class="hint">Pick an empty folder, choose the game, import its data.
@@ -122,7 +158,7 @@
                 }
                 else
                 {
-                    <button class="cta-btn" @onclick="PickExistingAsync">Choose folder</button>
+                    <button class="cta-btn" disabled="@Busy" @onclick="PickExistingAsync">Choose folder</button>
                 }
             </div>
             @if (State.Workspace.WritesBlocked)
@@ -130,8 +166,8 @@
                 <div class="warn-card">
                     <IconErrorCircle />
                     <span>The browser refused a test write here, so nothing would be saved.
-                        Close it from the status bar and pick it again, granting edit access
-                        when asked.</span>
+                        Write access must return before changes can be saved or safe Close
+                        can complete.</span>
                 </div>
             }
             break;
@@ -471,11 +507,12 @@
             }
             break;
     }
+    }
 
-    @if (_step != Step.Choose)
+    @if (_step != Step.Choose && !LoadFailed)
     {
         <div class="wizard-nav">
-            <button @onclick="Back">Back</button>
+            <button disabled="@Busy" @onclick="BackAsync">Back</button>
             <span class="wizard-nav-spacer"></span>
             @if (_step == Step.Data)
             {
@@ -549,6 +586,18 @@
 
     private bool _importing;
 
+    /// <summary>A workspace open, a return to the fork (with its close and final save) or a
+    /// forget is in flight. Set synchronously at the top of the handler, before anything is
+    /// awaited, so the render that follows the click's first await already shows the controls
+    /// disabled, and a second click that gets through anyway is turned away by the handler's
+    /// own check. Cleared in a finally, so a dismissed picker or a failure leaves a usable
+    /// window.</summary>
+    private bool _busy;
+
+    /// <summary>Anything in flight that the open, navigate and forget controls must not race:
+    /// the above, or an import, which a close underneath would cut off half way.</summary>
+    private bool Busy => _busy || _importing;
+
     /// <summary>The last attempt to grant a search folder produced nothing. Cleared as soon as
     /// one is granted, so it never outlives the situation it describes.</summary>
     private bool _folderRefused;
@@ -561,7 +610,17 @@
         _selected is { } pick && State.FoundSources?.Sources.Contains(pick) == true ? pick : null;
 
     /// <summary>Either the data is already in, or there is a copy chosen to bring in.</summary>
-    private bool CanFinish => !_importing && (State.Archive is not null || Selected is not null);
+    private bool CanFinish => !Busy && !LoadFailed && (State.Archive is not null || Selected is not null);
+
+    /// <summary>The open folder's project.json exists but could not be read or parsed. Taken
+    /// from StudioState's persistent failure, not from its dismissible banner. A load still
+    /// running is not a failure, and nor is a folder with no project.json. While this holds,
+    /// the window shows only the failure and the way out, whatever step it was on.</summary>
+    private bool LoadFailed => State.Workspace.IsOpen && State.ProjectLoadFailure is not null;
+
+    /// <summary>The failure as StudioState worded it (it names the file, the folder and the
+    /// reason), without the warning mark, which the card's icon already gives.</summary>
+    private string LoadFailureText => (State.ProjectLoadFailure ?? "").TrimStart('⚠', ' ');
 
     protected override async Task OnInitializedAsync()
     {
@@ -572,30 +631,67 @@
         _os = Enum.TryParse<HostOs>(os, out var parsed) ? parsed : HostOs.Unknown;
         // Opened onto a workspace that is already here but unfinished: start where it stopped
         // rather than at a fork whose every option is about choosing a folder it already has.
-        if (State.Workspace.IsOpen && State.Archive is null)
+        // Not when its project failed to load. That renders the failure state, and the step
+        // stays on the fork, which is where closing the folder leads.
+        if (State.Workspace.IsOpen && State.Archive is null && !LoadFailed)
         {
             _step = State.Project.Items.Count > 0 ? Step.Data : Step.Game;
         }
     }
 
     /// <summary>Straight off the click: the browser prompts for permission when the grant has
-    /// lapsed, and that prompt is only allowed while the click's activation is still live.</summary>
+    /// lapsed, and that prompt is only allowed while the click's activation is still live. So
+    /// nothing is awaited before the reopen. Any close already happened, and was waited for,
+    /// on the way back to the fork.</summary>
     private async Task OpenRecentAsync(RecentProject recent)
     {
-        if (await State.OpenRecentWorkspaceAsync(recent.Id))
+        if (Busy)
         {
-            await AfterOpenAsync();
             return;
         }
-        // Refused, or the handle has gone stale. Re-read the list — a stale one is dropped by
-        // the browser — and leave the user on the fork with the picker still offered.
-        _recents = await State.Workspace.RecentsAsync();
+        _busy = true;
+        try
+        {
+            if (await State.OpenRecentWorkspaceAsync(recent.Id))
+            {
+                await AfterOpenAsync();
+                return;
+            }
+            // Refused, or the handle has gone stale. Re-read the list — a stale one is dropped
+            // by the browser — and leave the user on the fork with the picker still offered.
+            _recents = await State.Workspace.RecentsAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     private async Task ForgetRecentAsync(RecentProject recent)
     {
-        await State.Workspace.ForgetRecentAsync(recent.Id);
-        _recents = await State.Workspace.RecentsAsync();
+        if (Busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await State.Workspace.ForgetRecentAsync(recent.Id);
+            _recents = await State.Workspace.RecentsAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private void StartNew()
+    {
+        if (Busy || LoadFailed)
+        {
+            return;
+        }
+        _step = Step.Folder;
     }
 
     private enum Step { Choose = 0, Folder = 1, Game = 2, Source = 3, Data = 4 }
@@ -620,8 +716,8 @@
     };
 
     /// <summary>Each step gates the next on its own outcome, so Next is never a way to skip
-    /// past something the following step depends on.</summary>
-    private bool CanAdvance => _step switch
+    /// past something the following step depends on. Nor while anything is in flight.</summary>
+    private bool CanAdvance => !Busy && !LoadFailed && _step switch
     {
         Step.Folder => State.Workspace.IsOpen,
         Step.Game => true,
@@ -634,6 +730,10 @@
     /// behind, and an empty step with a granted folder sitting behind it reads as broken.</summary>
     private async Task Next()
     {
+        if (Busy || LoadFailed)
+        {
+            return;
+        }
         _step = _step switch
         {
             Step.Folder => Step.Game,
@@ -647,21 +747,102 @@
         }
     }
 
-    private void Back() => _step = _step switch
+    /// <summary>Back within the setup only moves between pages: the folder stays open, because
+    /// changing the game or the copy is not changing the project. Back off the first page is
+    /// the way out to the fork, the same as the header's ×.</summary>
+    private async Task BackAsync()
     {
-        Step.Data => Step.Source,
-        Step.Source => Step.Game,
-        Step.Game => Step.Folder,
-        _ => Step.Choose,
-    };
+        if (Busy)
+        {
+            return;
+        }
+        switch (_step)
+        {
+            case Step.Data:
+                _step = Step.Source;
+                break;
+            case Step.Source:
+                _step = Step.Game;
+                break;
+            case Step.Game:
+                _step = Step.Folder;
+                break;
+            default:
+                await ReturnToChooseAsync();
+                break;
+        }
+    }
+
+    /// <summary>Back to the fork, closing the folder this setup opened. The close cancels its
+    /// running work and writes its final save, and the fork is not shown until that has
+    /// finished. So the next folder or recent picked there starts from a closed, reset
+    /// session, and its click reaches the browser's picker or permission prompt with nothing
+    /// awaited first. If the close leaves the folder open, the user stays where they were
+    /// rather than landing on a fork that cannot open anything.</summary>
+    private async Task ReturnToChooseAsync()
+    {
+        if (Busy)
+        {
+            return;
+        }
+        if (!State.Workspace.IsOpen)
+        {
+            _step = Step.Choose;
+            return;
+        }
+        _busy = true;
+        try
+        {
+            try
+            {
+                await State.CloseWorkspaceAsync();
+            }
+            catch (Exception ex)
+            {
+                State.Fail($"Closing '{State.Workspace.Name}' failed: {ex.Message}");
+            }
+            if (State.Workspace.IsOpen)
+            {
+                return;
+            }
+            try
+            {
+                // The list may have changed while this folder was open, so re-read it before
+                // the fork shows it.
+                _recents = await State.Workspace.RecentsAsync();
+            }
+            finally
+            {
+                _step = Step.Choose;
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
 
     /// <summary>Reconnecting is the same call the status bar used to make, interactive so the
     /// browser prompts for permission — that prompt is the whole reason this cannot happen on
-    /// load without a click behind it.</summary>
+    /// load without a click behind it. So the open is the first thing awaited: no flush or
+    /// close comes before it. A dismissed picker changes nothing and leaves the controls free
+    /// for another try.</summary>
     private async Task PickExistingAsync()
     {
-        await State.OpenWorkspaceAsync();
-        await AfterOpenAsync();
+        if (Busy)
+        {
+            return;
+        }
+        _busy = true;
+        try
+        {
+            await State.OpenWorkspaceAsync();
+            await AfterOpenAsync();
+        }
+        finally
+        {
+            _busy = false;
+        }
     }
 
     /// <summary>A folder that already holds a project is finished business — it comes back with
@@ -671,6 +852,14 @@
     {
         if (!State.Workspace.IsOpen)
         {
+            return;
+        }
+        // Open, but its project.json did not load. That is not an empty folder to set up, and
+        // not a finished project to leave for. Go back to the fork step underneath, so the only
+        // thing on screen is the failure state, and closing from it lands on a clean fork.
+        if (LoadFailed)
+        {
+            _step = Step.Choose;
             return;
         }
         if (State.Archive is not null)
@@ -686,6 +875,10 @@
     /// click that answered which copy.</summary>
     private async Task FinishAsync()
     {
+        if (Busy || LoadFailed)
+        {
+            return;
+        }
         if (State.Archive is null && Selected is { } source)
         {
             _importing = true;
@@ -710,6 +903,10 @@
     /// <summary>Back into a setup already under way, on whichever step is still outstanding.</summary>
     private async Task ContinueAsync()
     {
+        if (Busy || LoadFailed)
+        {
+            return;
+        }
         _step = State.Archive is null ? Step.Game : Step.Data;
         if (_step == Step.Data && State.ContentSearch.IsOpen &&
             State.FoundSources is null && !State.Searching)

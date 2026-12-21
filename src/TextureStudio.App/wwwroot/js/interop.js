@@ -524,14 +524,15 @@ window.studioInterop = {
       await Promise.all(Array.from({ length: Math.min(16, tiles.length) }, worker));
     },
 
-    async wsRead(path) {
+    async wsRead(path, strict = false) {
       try {
         const parts = path.split("/");
         const name = parts.pop();
         const d = await dir(parts.join("/"), false);
         const file = await (await d.getFileHandle(name)).getFile();
         return new Uint8Array(await file.arrayBuffer());
-      } catch {
+      } catch (e) {
+        if (strict && e?.name !== "NotFoundError") throw e;
         return null;
       }
     },
