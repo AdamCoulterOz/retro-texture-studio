@@ -198,9 +198,7 @@ public static class SpriteFootprint
         var y0 = placement.OffsetY * h;
         var cx = x0 + w * placement.Scale / 2;
         var cy = y0 + h * placement.Scale / 2;
-        var rad = placement.Rotation * Math.PI / 180.0;
-        var cos = Math.Cos(-rad);
-        var sin = Math.Sin(-rad);
+        var (cos, sin) = InverseRotation(placement.Rotation);
         for (var y = 0; y < h; y++)
         {
             for (var x = 0; x < w; x++)
@@ -255,6 +253,36 @@ public static class SpriteFootprint
             }
         }
         return result;
+    }
+
+    /// <summary>cos and sin of −<paramref name="degrees"/>, the inverse map's coefficients.
+    /// A whole multiple of 90° (either sign, any number of turns) gets exact 0/±1:
+    /// Math.Cos/Math.Sin leave ~1e−16 there (cos(−π/2) = 6.1e−17), which moved lattice
+    /// samples a few ulps off the source centre — the truncating byte cast then read 255 as
+    /// 254, even for a 360° no-op — and decided half-pixel edge inclusion asymmetrically.
+    /// Only the coefficients change: the turn still runs through the bilinear path with the
+    /// same centre, edge test and alpha handling. Fractional offsets and scale ≠ 1 go through
+    /// the same formulas and the same straight-alpha policy, but at quarter turns their output
+    /// bytes can still change, because the trig residue is gone: sampled values can differ
+    /// and so can which edge pixels the closed edge test includes. No bound (such as one
+    /// unit per channel) is promised. Every other angle is computed exactly as it always
+    /// was.</summary>
+    private static (double Cos, double Sin) InverseRotation(double degrees)
+    {
+        if (double.IsFinite(degrees) && degrees % 90 == 0)
+        {
+            // % is exact on doubles, so this is an integer in −3..3 with no rounding.
+            var quarter = ((int)(degrees % 360 / 90) % 4 + 4) % 4;
+            return quarter switch
+            {
+                0 => (1.0, 0.0),
+                1 => (0.0, -1.0),
+                2 => (-1.0, 0.0),
+                _ => (0.0, 1.0),
+            };
+        }
+        var rad = degrees * Math.PI / 180.0;
+        return (Math.Cos(-rad), Math.Sin(-rad));
     }
 
     /// <summary>When the original art occupies well under the full tile (small objects), the
