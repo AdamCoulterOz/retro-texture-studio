@@ -72,7 +72,10 @@ public sealed class GenerationJob
     public byte[]? RawPng { get; set; }
 
     /// <summary>Workspace-relative path of this sheet in the generations/ archive — how a
-    /// job restored from history reloads its sheet for review.</summary>
+    /// job restored from history reloads its sheet for review. It always names the bytes the
+    /// job shows (<see cref="RawPng"/>): after a revision that is the composite
+    /// (…-revised.png), never the provider's raw reply, which is only an audit copy. Null
+    /// when the shown sheet could not be archived and lives in this session only.</summary>
     public string? SheetFile { get; set; }
 
     public int SheetWidth { get; set; }

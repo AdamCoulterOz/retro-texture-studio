@@ -57,7 +57,8 @@ public sealed class GeminiImageClient(HttpClient http)
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
         {
-            throw new HttpRequestException($"Gemini API {(int)response.StatusCode}: {Truncate(body)}");
+            throw new HttpRequestException(
+                $"Gemini API {(int)response.StatusCode}: {Truncate(body)}", null, response.StatusCode);
         }
         // Blocked or refused responses omit "candidates"/"content"/"parts" — never assume
         // the happy-path shape; dig out the reason instead so the job error is actionable.

@@ -1,0 +1,8 @@
+<Project>
+  <!-- Isolation stub. MSBuild imports the nearest Directory.Build.props walking UP from
+       the project; this file stops that walk here, so nothing above the worktree can
+       inject settings into the harness. Intentionally holds no shared settings. -->
+  <PropertyGroup>
+    <ImportDirectoryPackagesProps>false</ImportDirectoryPackagesProps>
+  </PropertyGroup>
+</Project>

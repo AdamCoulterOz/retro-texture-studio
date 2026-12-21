@@ -708,7 +708,7 @@
         <span class="ws-split" title="workspace folder">
             <span class="ws-name @(State.Workspace.WritesBlocked ? "blocked" : "")"
                   title="@(State.Workspace.WritesBlocked
-                             ? $"Read-only: the browser refused a test write to {State.Workspace.Name}, so nothing you do here will be saved to disk: no redraws, no project file, no packs. Close the workspace with the × and reconnect it, granting edit access when the browser asks."
+                             ? $"Read-only: the browser refused a test write to {State.Workspace.Name}, so nothing you do here will be saved to disk: no redraws, no project file, no packs. Write access must return before changes can be saved or safe Close (×) can complete."
                              : null)">
                 @(State.Workspace.WritesBlocked ? "⚠" : "📁") @State.Workspace.Name
             </span>

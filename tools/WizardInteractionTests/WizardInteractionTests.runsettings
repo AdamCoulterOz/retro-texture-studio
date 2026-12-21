@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Run-level bounds for the WizardInteractionTests diagnostic. Every in-test wait is already
+     bounded to 3 s (WorkspaceBounds); this is the outer backstop. -->
+<RunSettings>
+  <RunConfiguration>
+    <!-- One test assembly, one testhost, no cross-assembly parallelism. -->
+    <MaxCpuCount>1</MaxCpuCount>
+    <DisableParallelization>true</DisableParallelization>
+    <!-- Whole session aborts after 2 minutes. Eight tiny in-memory tests. -->
+    <TestSessionTimeout>120000</TestSessionTimeout>
+    <TreatNoTestsAsError>true</TreatNoTestsAsError>
+  </RunConfiguration>
+</RunSettings>

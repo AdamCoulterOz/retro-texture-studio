@@ -66,8 +66,11 @@ public sealed class OpenAiImageClient(HttpClient http)
         var body = await response.Content.ReadAsStringAsync(ct);
         if (!response.IsSuccessStatusCode)
         {
-            // Message shape matters: the retry classifier looks for " 429"/" 5xx".
-            throw new HttpRequestException($"OpenAI API {(int)response.StatusCode}: {Truncate(body)}");
+            // StatusCode is what the App's retry classifier decides on (retrying only 429,
+            // 500, 502, 503 and 504); the message text is consulted only for exceptions with
+            // no StatusCode. Keep the message format unchanged for display and logs.
+            throw new HttpRequestException(
+                $"OpenAI API {(int)response.StatusCode}: {Truncate(body)}", null, response.StatusCode);
         }
         using var doc = JsonDocument.Parse(body);
         if (doc.RootElement.TryGetProperty("data", out var data) &&

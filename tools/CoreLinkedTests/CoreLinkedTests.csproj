@@ -1,0 +1,65 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Diagnostic only: compiles the UNCHANGED production Core sources and the UNCHANGED Core
+       xUnit tests into ONE net10.0 test assembly. Production projects stay net11.0; nothing
+       here is referenced by them. See README.md for scope, hazards and semantic differences. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>CoreLinkedTests</AssemblyName>
+    <RootNamespace>CoreLinkedTests</RootNamespace>
+    <!-- Only the explicitly linked files below; nothing picked up by globbing this folder. -->
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- Offline: no audit source to query. -->
+    <NuGetAudit>false</NuGetAudit>
+    <UseAppHost>false</UseAppHost>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+
+    <!-- Default test filter: the two tests that read REAL local game data (a hard-coded
+         Blake Stone VSWAP path and a Steam Stardew Content folder) are excluded. A
+         command-line `dotnet test (filter option) ...` REPLACES this value, so any custom filter
+         must restate both exclusions. -->
+    <VSTestTestCaseFilter Condition="'$(VSTestTestCaseFilter)' == ''">FullyQualifiedName!=TextureStudio.Core.Tests.CoreTests.BlakeStoneArchive_ParsesRealAogData&amp;FullyQualifiedName!=TextureStudio.Core.Tests.StardewTests.StardewArchive_SlicesRealContent</VSTestTestCaseFilter>
+
+    <!-- Session timeout and run-level settings. -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)CoreLinkedTests.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fail fast inside the testhost (1 GiB managed heap) well before the supervisor's
+         2 GiB process cap. The audited fixtures allocate a few MB at most. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exactly the versions in tests/TextureStudio.Core.Tests/TextureStudio.Core.Tests.csproj. -->
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- As in the real test project. NOTE: this global using now also applies to the
+         production sources, since they compile into the same assembly. -->
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="../../src/TextureStudio.Core/**/*.cs"
+             Exclude="../../src/TextureStudio.Core/obj/**;../../src/TextureStudio.Core/bin/**"
+             LinkBase="Linked/Core" />
+    <Compile Include="../../tests/TextureStudio.Core.Tests/**/*.cs"
+             Exclude="../../tests/TextureStudio.Core.Tests/obj/**;../../tests/TextureStudio.Core.Tests/bin/**"
+             LinkBase="Linked/Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

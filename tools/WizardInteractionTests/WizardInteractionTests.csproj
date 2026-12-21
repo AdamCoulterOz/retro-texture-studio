@@ -1,0 +1,102 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+
+  <!-- Diagnostic only: compiles the UNCHANGED production WorkspaceWizard.razor and the six icon
+       components it uses (by link, through the Razor SDK's source generator), the unchanged
+       Core sources and the same six App/Services sources AppWorkflowTests links, plus four
+       unchanged AppWorkflowTests workspace fakes (by link), into ONE net10.0 xUnit + bUnit
+       assembly. Production projects stay net11.0; nothing here references them and nothing
+       references this. See README.md. -->
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+    <AssemblyName>WizardInteractionTests</AssemblyName>
+    <!-- Razor derives a component's namespace from RootNamespace + the item's TargetPath folder.
+         With the links below (TargetPath Pages/...), the linked components land in
+         TextureStudio.App.Pages, the namespace they have in production. Harness C# files all
+         declare their own namespace explicitly. -->
+    <RootNamespace>TextureStudio.App</RootNamespace>
+    <!-- Only the explicitly listed items below; nothing picked up by globbing this folder. -->
+    <EnableDefaultItems>false</EnableDefaultItems>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultRazorComponentItems>false</EnableDefaultRazorComponentItems>
+    <EnableDefaultRazorGenerateItems>false</EnableDefaultRazorGenerateItems>
+    <!-- Offline: no audit source to query. -->
+    <NuGetAudit>false</NuGetAudit>
+    <UseAppHost>false</UseAppHost>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <!-- Run-level bounds: one testhost, no parallelism, 2-minute session timeout. -->
+    <RunSettingsFilePath>$(MSBuildThisFileDirectory)WizardInteractionTests.runsettings</RunSettingsFilePath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Fail fast inside the testhost (1 GiB managed heap). Every fixture here is a few bytes. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="1073741824" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Components, Forms (InputFile), Web (event args), JSInterop. A shared-framework
+         reference, not a NuGet package; no net11 / WebAssembly / FluentUI package. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Exact versions stated as already cached. No other package. -->
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+    <PackageReference Include="bunit" Version="1.40.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Production Core, unchanged, by link (same glob as tools/AppWorkflowTests). -->
+    <Compile Include="../../src/TextureStudio.Core/**/*.cs"
+             Exclude="../../src/TextureStudio.Core/obj/**;../../src/TextureStudio.Core/bin/**"
+             LinkBase="Linked/Core" />
+
+    <!-- Production App services, unchanged, by link: exactly the six AppWorkflowTests links
+         (StudioState's constructor closure). No Program.cs, no other page. -->
+    <Compile Include="../../src/TextureStudio.App/Services/StudioState.cs" Link="Linked/App/Services/StudioState.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/GenerationJob.cs" Link="Linked/App/Services/GenerationJob.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/ImageCodec.cs" Link="Linked/App/Services/ImageCodec.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/WorkspaceService.cs" Link="Linked/App/Services/WorkspaceService.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/ContentSearchService.cs" Link="Linked/App/Services/ContentSearchService.cs" />
+    <Compile Include="../../src/TextureStudio.App/Services/RecentProject.cs" Link="Linked/App/Services/RecentProject.cs" />
+
+    <!-- Existing AppWorkflowTests workspace fakes, unchanged, by link. WorkspaceHarness.cs is
+         NOT linked: it hands its WorkspaceJsRuntime straight to the services, which leaves no
+         seam to park a picker call (see README, "Why not WorkspaceHarness"). -->
+    <Compile Include="../AppWorkflowTests/Fakes/WorkspaceJsRuntime.cs" Link="Linked/AppWorkflowTests/Fakes/WorkspaceJsRuntime.cs" />
+    <Compile Include="../AppWorkflowTests/Fakes/WorkspaceFixtures.cs" Link="Linked/AppWorkflowTests/Fakes/WorkspaceFixtures.cs" />
+    <Compile Include="../AppWorkflowTests/Fakes/WorkspaceBounds.cs" Link="Linked/AppWorkflowTests/Fakes/WorkspaceBounds.cs" />
+    <Compile Include="../AppWorkflowTests/Fakes/WorkspaceRejectingHttpHandler.cs" Link="Linked/AppWorkflowTests/Fakes/WorkspaceRejectingHttpHandler.cs" />
+
+    <!-- This harness's own files. -->
+    <Compile Include="AssemblyAttributes.cs" />
+    <Compile Include="Fakes/*.cs" />
+    <Compile Include="Tests/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Razor inputs for the SDK's Razor source generator. Own minimal imports at the root;
+         the production component and EXACTLY the six icons it renders, unchanged, by link.
+         TargetPath is set as well as Link so the generator sees Pages/<name>.razor whichever
+         of the two the SDK's target-path assignment honours. -->
+    <RazorComponent Include="_Imports.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/WorkspaceWizard.razor" Link="Pages/WorkspaceWizard.razor" TargetPath="Pages/WorkspaceWizard.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconDismiss.razor" Link="Pages/IconDismiss.razor" TargetPath="Pages/IconDismiss.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconOpenFolder.razor" Link="Pages/IconOpenFolder.razor" TargetPath="Pages/IconOpenFolder.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconFolderOpen.razor" Link="Pages/IconFolderOpen.razor" TargetPath="Pages/IconFolderOpen.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconFolderAdd.razor" Link="Pages/IconFolderAdd.razor" TargetPath="Pages/IconFolderAdd.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconErrorCircle.razor" Link="Pages/IconErrorCircle.razor" TargetPath="Pages/IconErrorCircle.razor" />
+    <RazorComponent Include="../../src/TextureStudio.App/Pages/IconCheckmarkCircle.razor" Link="Pages/IconCheckmarkCircle.razor" TargetPath="Pages/IconCheckmarkCircle.razor" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>
