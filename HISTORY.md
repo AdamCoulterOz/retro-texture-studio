@@ -2274,3 +2274,16 @@ Notarised 2026-10-04: Apple accepted the app (submission 6c9e2502) and the DMG
 (39a6ed56); both are stapled and Gatekeeper reports "accepted, Notarized
 Developer ID". electron-builder signs and notarises the .app but not the .dmg
 around it, so `dist:mac` now finishes with `notarize-dmg.sh`.
+
+## 2026-12-21: Merge the Join-Contracts and Sprite-Regressions Worktrees
+
+- Merged two uncommitted worktrees: safer revisions, workspace close/open/save guards,
+  status-based retries and alpha-weighted resampling from one; exact quarter-turn
+  coefficients from the other. Scope and open items: `tools/REVIEW-AND-VALIDATION.md`.
+- The two disagreed only in their tests. Each pinned a detail the other changed on
+  purpose, so the merged tests expect both: exact coefficients at quarter turns, and
+  colour weighted by alpha at rotated edges.
+- Measured after the merge: Core 1603, App workflow 88, wizard 17 and interop 26 tests
+  pass; provider 81 and pack 9 checks pass; placement has no failures. The six
+  `JoinLayoutContractCheck` failures remain the documented open join-layout question.
+  Not checked: a real browser session or a live provider call.

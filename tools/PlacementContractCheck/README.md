@@ -1,5 +1,10 @@
 # PlacementContractCheck
 
+> **Updated 2026-12-21, on merge with the alpha-weighted resampling change.** Rotated placement now
+> weights colour by alpha, so the F2 straight-alpha fringe described below is gone. I02 and G04 expect
+> the weighted bytes: I02's fringe is `(90,90,90,127)`, and G04's hand values are `(220,30,40,127)` and
+> `(126,73,126,191)`. Text and run results below that give straight-alpha bytes predate the merge.
+
 A small, deterministic, synthetic contract harness for
 `SpriteFootprint.ApplyPlacement` (`src/TextureStudio.Core/Imaging/SpriteFootprint.cs`).
 The original part covers **scale-1 placements only**: integer translation, clipping, fully

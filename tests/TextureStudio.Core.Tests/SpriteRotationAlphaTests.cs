@@ -28,9 +28,8 @@ namespace TextureStudio.Core.Tests;
 /// </list>
 ///
 /// Hand geometry. <see cref="QuarterTurnHalfPixel"/> is (Scale 1, OffsetX .25, OffsetY 0, Rotation 90)
-/// on a 2x2 source. Reading ApplyPlacement, x0 = .5, y0 = 0, cx = 1.5 and cy = 1. In IEEE double,
-/// 90 * PI / 180 == PI / 2, sin(-rad) == -1 exactly, and cos(-rad) is about 6.1e-17. Every term cos
-/// multiplies is under half an ULP of the value it is added to, so it vanishes. That leaves the
+/// on a 2x2 source. Reading ApplyPlacement, x0 = .5, y0 = 0, cx = 1.5 and cy = 1. At a quarter
+/// turn ApplyPlacement uses exact coefficients, cos = 0 and sin = -1. That leaves the
 /// exact source point (srcX, srcY) = (y, 1.5 - x), with fx = 0 and fy = .5:
 /// <list type="bullet">
 /// <item>dest (1, y) = .5 * src(y, 0) + .5 * src(y, 1), two in-image taps.</item>
@@ -423,9 +422,15 @@ public class SpriteRotationAlphaTests
         var y0 = p.OffsetY * h;
         var cx = x0 + w * p.Scale / 2;
         var cy = y0 + h * p.Scale / 2;
+        // ApplyPlacement uses exact coefficients at quarter turns, so the oracle must too: trig
+        // residue there moves a truncated byte by one. The angles here are within +-90.
         var rad = p.Rotation * Math.PI / 180.0;
-        var cos = Math.Cos(-rad);
-        var sin = Math.Sin(-rad);
+        var (cos, sin) = p.Rotation switch
+        {
+            90 => (0.0, -1.0),
+            -90 => (0.0, 1.0),
+            _ => (Math.Cos(-rad), Math.Sin(-rad)),
+        };
         var relX = x + 0.5 - cx;
         var relY = y + 0.5 - cy;
         var ux = cx + relX * cos - relY * sin;

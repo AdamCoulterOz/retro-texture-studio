@@ -1271,16 +1271,16 @@ internal static class Program
         const string id = "I02";
         var title = $"{f.Name} rotate +90 about the centre: even x odd canvas, half-pixel sample grid (strict)";
         const string policyId = "I03";
-        var policyTitle = $"{f.Name} rotate +90: straight-alpha fringe policy (observation, not a repair target)";
+        var policyTitle = $"{f.Name} rotate +90: fringe colour policy (observation)";
         var lines = new List<string>();
         var hard = new List<string>();
         var policy = new List<string>();
 
         // Half-pixel oracle. Every source centre lands on a pixel CORNER (both doubled
         // coordinates even), so every destination centre sits at the middle of four corner
-        // points and the current sampling policy — straight-alpha bilinear, outside reads as
-        // (0,0,0,0), closed edge test, truncating cast — gives each channel
-        // floor((sum of whatever landed on those four corners) / 4). No trig, no production code.
+        // points and the current sampling policy — alpha-weighted bilinear colour, outside reads
+        // as (0,0,0,0), closed edge test, truncating cast — gives alpha floor(sum(a) / 4) and
+        // each colour floor(sum(a * c) / sum(a)). No trig, no production code.
         if (Forward(f, 0, 0, 1).Lattice)
         {
             hard.Add("HARNESS: oracle reports a lattice mapping; this probe expects half-pixel destinations");
@@ -1302,25 +1302,27 @@ internal static class Program
                     if (landed.TryGetValue((2L * tx + 1 + ddx, 2L * ty + 1 + ddy), out var s))
                     {
                         var col = f.ColorAt(s.SX, s.SY);
-                        sr += col.R;
-                        sg += col.G;
-                        sb += col.B;
+                        sr += col.A * col.R;
+                        sg += col.A * col.G;
+                        sb += col.A * col.B;
                         sa += col.A;
                         n++;
                     }
                 }
                 covered[ty * f.W + tx] = n > 0;
-                expected[ty * f.W + tx] = new Rgba((byte)(sr / 4), (byte)(sg / 4), (byte)(sb / 4), (byte)(sa / 4));
+                expected[ty * f.W + tx] = sa == 0
+                    ? new Rgba(0, 0, 0, 0)
+                    : new Rgba((byte)(sr / sa), (byte)(sg / sa), (byte)(sb / sa), (byte)(sa / 4));
             }
         }
 
         // Hand-written cross-checks for this fixture (C8x5, background (90,90,90,255), rows 0
         // and 4 plain): the rotated rect spans x 1.5..6.5, so columns 1..6 are covered in every
         // row and columns 0 and 7 are clear. Each fringe pixel sees two background corners and
-        // two outside corners: (90+90)/4 = 45 and (255+255)/4 = 127.5 -> 127. Both fringe
+        // two outside corners: colour stays 90 (outside has no weight) and (255+255)/4 = 127.5 -> 127. Both fringe
         // columns, all five rows, by mirror symmetry.
         var handCovered = new Rect(1, 0, 6, 4);
-        var handFringe = new Rgba(45, 45, 45, 127);
+        var handFringe = new Rgba(90, 90, 90, 127);
         var fringeCols = new[] { 1, 6 };
         var disagree = 0;
         for (var y = 0; y < f.H; y++)
@@ -1429,10 +1431,9 @@ internal static class Program
                 policy.Add($"fringe ({x},{y}) = {g}: {kind}");
             }
         }
-        policy.Add($"{darkened} fringe pixel(s) carry background RGB scaled by their alpha while stored as straight " +
-                   "alpha: the rotated path blends straight RGBA against transparent black. This is the CURRENT " +
-                   $"policy; I02 pins it as bytes ({handFringe}). It is not part of the quarter-turn repair, and no " +
-                   "premultiplied change was made. Whether a browser's CSS rotate matches it was not measured.");
+        policy.Add($"{darkened} fringe pixel(s) carry background RGB scaled down by their alpha. The current policy is " +
+                   $"alpha-weighted colour, so this should be 0; I02 pins the bytes ({handFringe}). Whether a " +
+                   "browser's CSS rotate matches it was not measured.");
 
         // Strict geometry: mirror-symmetric coverage of the two fringe columns. Before the
         // repair this was decided by ~1e-16 trig residue in the half-pixel edge test.
@@ -1633,8 +1634,9 @@ internal static class Program
     /// <summary>G04: A7x5, +0.5 px offset, rotate 360. A full turn must stay on the rotated
     /// (bilinear) path and must NOT be normalised into the translation path, which would snap
     /// +0.5 px to 0 (I01) and return the input bytes. With exact coefficients the rotated path
-    /// reads srcX = x - 0.5, srcY = y, so each channel is floor((S(x-1,y) + S(x,y)) / 2) with
-    /// S(-1,y) = (0,0,0,0) — computed here in integers.</summary>
+    /// reads srcX = x - 0.5, srcY = y, so alpha is floor((a0 + a1) / 2) and each colour is
+    /// floor((a0*c0 + a1*c1) / (a0 + a1)) over S(x-1,y) and S(x,y), with S(-1,y) = (0,0,0,0) —
+    /// computed here in integers.</summary>
     private static void RunFullTurnHalfPixel(Fixture f, Report report)
     {
         const string id = "G04";
@@ -1646,14 +1648,15 @@ internal static class Program
         {
             var p = S(x - 1, y);
             var q = S(x, y);
-            return new Rgba((byte)((p.R + q.R) / 2), (byte)((p.G + q.G) / 2),
-                (byte)((p.B + q.B) / 2), (byte)((p.A + q.A) / 2));
+            var a = p.A + q.A;
+            byte Colour(int pc, int qc) => (byte)(a == 0 ? 0 : (p.A * pc + q.A * qc) / a);
+            return new Rgba(Colour(p.R, q.R), Colour(p.G, q.G), Colour(p.B, q.B), (byte)(a / 2));
         }
 
         // Hand-written cross-checks (A7x5: R(0,0) = (220,30,40,255), background (90,90,90,255),
-        // M(3,2) = (200,40,200,128)): (0,0) = half of R against clear = (110,15,20,127);
-        // (3,2) = background and M averaged = (145,65,145,191).
-        foreach (var (x, y, want) in new[] { (0, 0, new Rgba(110, 15, 20, 127)), (3, 2, new Rgba(145, 65, 145, 191)) })
+        // M(3,2) = (200,40,200,128)): (0,0) = half-covered R = (220,30,40,127);
+        // (3,2) = background and M weighted 255:128 = (126,73,126,191).
+        foreach (var (x, y, want) in new[] { (0, 0, new Rgba(220, 30, 40, 127)), (3, 2, new Rgba(126, 73, 126, 191)) })
         {
             if (Expect(x, y) != want)
             {
