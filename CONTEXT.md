@@ -117,15 +117,15 @@ different engine system, out of scope for external textures).
   pack/                 # Pack output (rebuildable)
 ```
 
-The author's local data root is `../../../../RetroTextureStudio`. The primary Blake
+The author's local data root is `../RetroTextureStudio`. The primary Blake
 Stone workspace is
-`../../../../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures`; its isolated
+`../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures`; its isolated
 tooling-test copy is
-`../../../../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures-test`. Refresh
+`../RetroTextureStudio/Workspaces/BlakeStone/bstone-textures-test`. Refresh
 the test copy from the local data root using the command documented in its
 `CONTEXT.md`. **Both contain API keys** — never add them to a repo, and never fire
 real generations from automated tests. The distinct Stardew Valley workspaces
-live under `../../../../RetroTextureStudio/Workspaces/StardewValley`.
+live under `../RetroTextureStudio/Workspaces/StardewValley`.
 
 ## Build + Deploy Pipeline
 

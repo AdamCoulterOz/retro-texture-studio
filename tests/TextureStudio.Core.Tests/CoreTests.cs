@@ -10,7 +10,7 @@ public class CoreTests
     private static readonly string? VswapPath = new[]
     {
         Environment.GetEnvironmentVariable("BSTONE_VSWAP"),
-        "/Users/adam/Code/GitHub/AdamCoulterOz/bstone/data/VSWAP.BS6",
+        "/Users/adam/Projects/TextureStudio/bstone/data/VSWAP.BS6",
     }.FirstOrDefault(File.Exists);
 
     [Fact]

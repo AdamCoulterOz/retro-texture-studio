@@ -46,7 +46,7 @@ With the default filter, **172 cases** should run.
 
 1. `TextureStudio.Core.Tests.CoreTests.BlakeStoneArchive_ParsesRealAogData`
    - The static field `VswapPath` checks `$BSTONE_VSWAP`, then the hard-coded
-     `/Users/adam/Code/GitHub/AdamCoulterOz/bstone/data/VSWAP.BS6`. If the file exists, the
+     `/Users/adam/Projects/TextureStudio/bstone/data/VSWAP.BS6`. If the file exists, the
      test reads all of it and decodes every sprite.
    - It only reads, and its size is bounded (one VSWAP of a few MB). But it is real
      copyrighted game data at a personal path, which is outside the diagnostic's scope.
